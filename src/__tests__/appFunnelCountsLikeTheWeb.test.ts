@@ -13,6 +13,7 @@ describe("same step numbers as the website (never renumber)", () => {
       invite_shown: 1, invite_accepted: 2, invite_declined: 3,
       welcome_shown: 4, welcome_pick: 5, welcome_fresh: 6,
       checkin_opened: 7, quota_hit: 12,
+      input_mode_voice: 29, input_mode_type: 30,
     });
   });
   const web = join(__dirname, "../../../imotaraapp/src/lib/analytics/visitTally.ts");

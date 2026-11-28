@@ -47,6 +47,9 @@ export const FUNNEL_STEPS = {
     welcome_fresh: 6,
     checkin_opened: 7,
     quota_hit: 12,
+    // #185 voice first (owner 28 Nov 2026): the person switched the message box to voice / to typing.
+    input_mode_voice: 29,
+    input_mode_type: 30,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";

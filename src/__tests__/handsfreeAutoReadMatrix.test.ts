@@ -39,9 +39,10 @@ describe("the 2x2 matrix: who speaks, and who reopens the mic", () => {
     });
 
     it("nothing is spoken when BOTH are off", () => {
-        // The condition is a plain OR with no third disjunct — if someone adds
-        // one, silence-by-default stops being guaranteed.
-        const m = CODE.match(/if \(\(handsfreeRef\.current \|\| autoRead\w* === "1"\) && botMessage\.text\)/g);
+        // The condition is a plain OR with exactly ONE more disjunct: #185 voice mode with the
+        // speaker on (owner, 28 Nov 2026 — the person chose to talk, and the speaker switch sits
+        // right under the mic). Anything else added here breaks silence-by-default.
+        const m = CODE.match(/if \(\(handsfreeRef\.current \|\| autoRead\w* === "1" \|\| \(inputModeRef\.current === "voice" && voiceReadAloudRef\.current\)\) && botMessage\.text\)/g);
         expect(m).not.toBeNull();
     });
 
