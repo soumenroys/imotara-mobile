@@ -68,7 +68,8 @@ describe("🔴 D1 — every terminal path clears the spinner", () => {
         // fix, a spinner that outlived it. onUnavailable fires WITHOUT onStart.
         const s = code(CHAT);
         const toasts = [...s.matchAll(
-            /setPreparingSpeechId\(null\); toastRef\.current\?\.show\("Voice not available/g,
+            // #185: the automatic path may skip a repeat notice — but only AFTER the spinner is cleared.
+            /setPreparingSpeechId\(null\);\s*(?:if \(noVoiceToldRef\.current\.has\(l\)\) return;\s*noVoiceToldRef\.current\.add\(l\);\s*)?toastRef\.current\?\.show\("Voice not available/g,
         )].length;
         expect(toasts).toBe(3);
     });
