@@ -5,7 +5,7 @@
 // next open.
 
 import React from "react";
-import { Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { I18nManager, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
 import { isRtlLang } from "../../lib/lang/rtlLangs";
 import { STORE_URL, type StorePlatform } from "../../lib/update/updatePrompt";
 
@@ -43,7 +43,7 @@ export default function UpdateAvailableBanner(props: {
             <Text style={{ fontSize: 14, fontWeight: "600", color: props.colors.textPrimary, ...align }}>
                 ✨ {props.strings.title}
             </Text>
-            <View style={{ flexDirection: rtl ? "row-reverse" : "row", marginTop: 10, gap: 8 }}>
+            <View style={{ flexDirection: rtl !== I18nManager.isRTL ? "row-reverse" : "row", marginTop: 10, gap: 8 }}>{/* no double flip in an app already laid out right-to-left */}
                 <TouchableOpacity
                     onPress={props.onUpdate}
                     accessibilityRole="button"

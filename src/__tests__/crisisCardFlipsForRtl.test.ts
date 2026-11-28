@@ -69,7 +69,12 @@ describe("⚠️ the card actually reads that decision", () => {
         // If someone swaps this for I18nManager.isRTL, the card goes back to
         // obeying a setting the person never chose.
         expect(card).toMatch(/const rtl = isRtlLang\(lang\);/);
-        expect(card).not.toMatch(/I18nManager/);
+        // 28 Nov 2026: I18nManager may appear ONLY to avoid a double flip (the app already laid out
+        // right-to-left) — never as the source of the direction itself.
+        const uses = [...card.matchAll(/I18nManager[.\w]*/g)].map((m) => m[0]);
+        expect(uses.filter((u) => u === "I18nManager.isRTL")).toHaveLength(1);
+        expect(card).toContain("const flipRow = rtl !== I18nManager.isRTL;");
+        expect(card).not.toMatch(/const rtl\s*=\s*I18nManager/);
     });
 
     it("⛔ no row inside the card is hardcoded flexDirection: \"row\"", () => {
