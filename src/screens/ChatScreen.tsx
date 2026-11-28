@@ -2,7 +2,7 @@
 import { onPersonalDataChanged } from "../lib/personalData";
 import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
 import { noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
-import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode } from "../lib/voiceFirst";
+import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "../lib/voiceFirst";
 import {
   View,
   Text,
@@ -2031,6 +2031,9 @@ export default function ChatScreen() {
   // and the speaker switch. Read with the other settings below; the mode itself is derived.
   const [savedInputMode, setSavedInputMode] = useState<string | null>(null);
   const [voiceReadAloud, setVoiceReadAloud] = useState(true);
+  // 🔑 Owner, 29 Nov 2026: ask "which language will you speak?" ONCE, at the first mic tap with no language.
+  const [voiceLangAsked, setVoiceLangAsked] = useState<string | null>("1"); // "1" until settings load: never ask early
+  const [askVoiceLang, setAskVoiceLang] = useState(false);
   const voiceReadAloudRef = useRef(true);
   useEffect(() => { voiceReadAloudRef.current = voiceReadAloud; }, [voiceReadAloud]);
   const [relationshipBackdrop, setRelationshipBackdrop] = useState(false);
@@ -2076,6 +2079,7 @@ export default function ChatScreen() {
         "imotara.voice.autoSend.v1",
         INPUT_MODE_KEY,
         VOICE_READ_ALOUD_KEY,
+        VOICE_LANG_ASKED_KEY,
         "imotara.chat.relationshipBackdrop.v1",
         "imotara:handsfree.v1",
         "imotara.sentiment.chips.enabled.v1",
@@ -2128,6 +2132,7 @@ export default function ChatScreen() {
       setVoiceAutoSend(get("imotara.voice.autoSend.v1") === "1");
       setSavedInputMode(get(INPUT_MODE_KEY));
       setVoiceReadAloud(voiceReadAloudOn(get(VOICE_READ_ALOUD_KEY)));
+      setVoiceLangAsked(get(VOICE_LANG_ASKED_KEY));
       setRelationshipBackdrop(get("imotara.chat.relationshipBackdrop.v1") === "1");
 
       // Feature flags. Note the defaults differ: chips and recap are ON unless
@@ -2212,6 +2217,8 @@ export default function ChatScreen() {
   // #185: the live input mode for callbacks (onTranscript, speakReplyIfEnabled) — set below, once
   // toneContext (the chosen language) is known.
   const inputModeRef = useRef<InputMode>("type");
+  // True while the first mic tap should first ask which language will be spoken (set each render below).
+  const needsVoiceLangRef = useRef(false);
   // Languages already told "voice not available" by automatic reading this session (see speakReplyIfEnabled).
   const noVoiceToldRef = useRef<Set<string>>(new Set());
   React.useEffect(() => { voiceAutoSendRef.current = voiceAutoSend; }, [voiceAutoSend]);
@@ -2383,6 +2390,8 @@ export default function ChatScreen() {
   const handleMicPress = useCallback(async () => {
     if (voiceStateRef.current === "idle") {
       warmGuestTokenRef.current(); // (27 Nov 2026) guest identity on first use — ready before the transcript is sent
+      // First mic tap with no language chosen: ask once which language will be spoken (owner, 29 Nov 2026).
+      if (needsVoiceLangRef.current) { setAskVoiceLang(true); return; }
       // Stop any active TTS before recording — on Android, TTS audio bleeds
       // into the mic if it's still playing when recording begins.
       stopSpeaking();
@@ -2726,6 +2735,19 @@ export default function ChatScreen() {
     lang: toneContext?.user?.preferredLang ?? null,
   });
   inputModeRef.current = inputMode;
+  needsVoiceLangRef.current = needsVoiceLangChoice(toneContext?.user?.preferredLang, voiceLangAsked);
+  // The answer becomes the person's language — the speech hint, the replies and the voice. null = "Mixed / not
+  // sure" (keeps Auto). Either way never asked again; the recording then starts as if the mic was tapped.
+  const pickVoiceLang = (code: string | null) => {
+    if (code) {
+      setToneContext({ ...(toneContext || {}), user: { ...(toneContext?.user || {}), preferredLang: code as any } });
+    }
+    needsVoiceLangRef.current = false;
+    setVoiceLangAsked("1");
+    void AsyncStorage.setItem(VOICE_LANG_ASKED_KEY, "1").catch(() => {});
+    setAskVoiceLang(false);
+    setTimeout(() => { void handleMicPress(); }, 150);
+  };
   const voiceUiLang = welcomeLang(toneContext?.user?.preferredLang);
   const voiceUi = getVoiceFirstStrings(voiceUiLang);
   const chooseInputMode = useCallback((m: InputMode) => {
@@ -6800,6 +6822,37 @@ export default function ChatScreen() {
           onDismiss={dismissDiscoveryCard}
           onAction={handleDiscoveryAction}
         />
+      )}
+
+      {/* 🔑 Owner, 29 Nov 2026: asked once — which language will be spoken (the first sentence was mis-heard). */}
+      {askVoiceLang && (
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
+            <Text style={{ flex: 1, fontSize: 13, fontWeight: "600", color: colors.textPrimary, writingDirection: isRtlLang(voiceUiLang) ? "rtl" : "ltr" }}>{voiceUi.whichLang}</Text>
+            <TouchableOpacity onPress={() => setAskVoiceLang(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="close" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {LANG_NATIVE_NAMES.map((l) => (
+              <TouchableOpacity
+                key={l.code}
+                onPress={() => pickVoiceLang(l.code)}
+                accessibilityRole="button"
+                style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft }}
+              >
+                <Text style={{ fontSize: 13, color: colors.textPrimary }}>{l.name}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              onPress={() => pickVoiceLang(null)}
+              accessibilityRole="button"
+              style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border }}
+            >
+              <Text style={{ fontSize: 13, color: colors.textSecondary }}>{voiceUi.mixedLang}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
 
       <ChatInputBar
