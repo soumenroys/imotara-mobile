@@ -21,3 +21,29 @@
 - iPhone simulator, fresh install: voice mode in all 22 languages — 15 spoken by a test voice and transcribed, sent and read aloud; Punjabi/Odia open in typing; owner listened: all sounded right.
 - Android emulator: voice panel, typing switch, goodbye, exit question, read-aloud in English + 10 Indian languages (emulator microphone gives empty audio for the live 1.7.4 too — real-phone check in the internal build).
 - Unit tests: 2,574.
+
+## Google Play — "What's new" (≤500 characters, 370)
+
+```
+Talk instead of typing: tap the big mic and speak, and replies are read aloud (switch the speaker off anytime). The first time, choose the language you'll speak.
+
+Saying goodbye now gets a warm send-off.
+
+The crisis card appears however you type it, in all 22 languages.
+
+Hold any card to see its options. Tablets and foldables get a cleaner layout; phones stay upright.
+```
+
+## App Store — "What's New in This Version" (iPhone users come from 1.7.3, so 1.7.4's points are in too)
+
+```
+Talk instead of typing: tap the big mic and speak, and replies are read aloud (switch the speaker off anytime). The first time, choose the language you'll speak.
+
+Saying goodbye now gets a warm send-off.
+
+The crisis card appears however you type it, in all 22 languages, and even offline replies point you to a helpline in your country.
+
+Hold any card to see its options. Tablets and foldables get a cleaner layout; phones stay upright.
+
+Replies always finish their last sentence, and a payment that is still completing is no longer shown as a failure.
+```
