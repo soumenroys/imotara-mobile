@@ -3,7 +3,7 @@
 
 import React from "react";
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Platform, Linking, I18nManager } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
 import type { InputMode, VoiceFirstStrings } from "../../lib/voiceFirst";
 import { billingBannerText, billingButtonText, billingIsRtl, MANAGE_URL, type BillingIssue } from "../../licensing/billingIssue";
@@ -211,10 +211,12 @@ export function ChatInputBar({
             borderWidth: 1,
             borderColor: colors.border,
             backgroundColor: colors.surfaceSoft,
-            paddingHorizontal: 12,
+            paddingLeft: 12,
+            paddingRight: 4,
             paddingVertical: 4,
             minHeight: 40,
-            justifyContent: "center",
+            flexDirection: "row",
+            alignItems: "flex-end",
             overflow: "hidden",
           }}
         >
@@ -241,111 +243,88 @@ export function ChatInputBar({
             accessibilityLabel="Type your message"
             accessibilityHint="Send a message to Imotara"
             style={{
+              flex: 1,
+              alignSelf: "center",
               color: colors.textPrimary,
               fontSize: 14,
               maxHeight: 120,
               minHeight: inputHeight,
             }}
           />
+          {/* Mic button — INSIDE the box (owner, 29 Nov 2026, layout A): it fills the box; speak, then edit. */}
+          <TouchableOpacity
+            onPress={onMicPress}
+            disabled={voiceState === "transcribing"}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              marginLeft: 4,
+              marginBottom: 2,
+              backgroundColor: voiceState === "recording" ? "rgba(239,68,68,0.2)" : "transparent",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            // ⚠️ All three of these must cover "transcribing", not just the
+            // recording/idle pair. The button is already disabled and already
+            // shows a spinner in that state, so a SIGHTED user can see it is
+            // busy — but a screen-reader user was being told "Start voice input,
+            // tap to record your message" about a control that does nothing, and
+            // given no busy or disabled state at all. Raised by the owner
+            // 2026-09-16 as "the mic button does nothing while transcribing".
+            accessibilityLabel={
+              voiceState === "transcribing"
+                ? "Transcribing your recording"
+                : voiceState === "recording"
+                ? "Stop recording"
+                : "Start voice input"
+            }
+            accessibilityRole="button"
+            accessibilityHint={
+              voiceState === "transcribing"
+                ? "Please wait — your recording is being turned into text"
+                : voiceState === "recording"
+                ? "Tap to stop and transcribe"
+                : "Tap to record your message"
+            }
+            accessibilityState={{
+              disabled: voiceState === "transcribing",
+              busy: voiceState === "transcribing",
+            }}
+          >
+            {voiceState === "transcribing" ? (
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            ) : (
+              <Ionicons
+                name={voiceState === "recording" ? "stop-circle-outline" : "mic-outline"}
+                size={18}
+                color={voiceState === "recording" ? "rgba(239,68,68,0.9)" : colors.textPrimary}
+              />
+            )}
+          </TouchableOpacity>
         </View>
 
-        {/* Mic button */}
-        <TouchableOpacity
-          onPress={onMicPress}
-          disabled={voiceState === "transcribing"}
-          style={{
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderRadius: 999,
-            backgroundColor:
-              voiceState === "recording"
-                ? "rgba(239,68,68,0.2)"
-                : colors.surfaceSoft,
-            borderWidth: 1,
-            borderColor:
-              voiceState === "recording"
-                ? "rgba(239,68,68,0.6)"
-                : colors.border,
-            marginRight: 6,
-            marginBottom: 0,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-          // ⚠️ All three of these must cover "transcribing", not just the
-          // recording/idle pair. The button is already disabled and already
-          // shows a spinner in that state, so a SIGHTED user can see it is
-          // busy — but a screen-reader user was being told "Start voice input,
-          // tap to record your message" about a control that does nothing, and
-          // given no busy or disabled state at all. Raised by the owner
-          // 2026-09-16 as "the mic button does nothing while transcribing".
-          accessibilityLabel={
-            voiceState === "transcribing"
-              ? "Transcribing your recording"
-              : voiceState === "recording"
-              ? "Stop recording"
-              : "Start voice input"
-          }
-          accessibilityRole="button"
-          accessibilityHint={
-            voiceState === "transcribing"
-              ? "Please wait — your recording is being turned into text"
-              : voiceState === "recording"
-              ? "Tap to stop and transcribe"
-              : "Tap to record your message"
-          }
-          accessibilityState={{
-            disabled: voiceState === "transcribing",
-            busy: voiceState === "transcribing",
-          }}
-        >
-          {voiceState === "transcribing" ? (
-            <ActivityIndicator size="small" color={colors.textSecondary} />
-          ) : (
-            <Ionicons
-              name={voiceState === "recording" ? "stop-circle-outline" : "mic-outline"}
-              size={18}
-              color={voiceState === "recording" ? "rgba(239,68,68,0.9)" : colors.textPrimary}
-            />
-          )}
-        </TouchableOpacity>
-
-        {/* Send button — or, while the box is EMPTY in typing mode, "Talk": switches to voice mode
-            (owner, 29 Nov 2026: no extra line under the box). The small mic above stays: speak, then edit. */}
+        {/* ONE round button (layout A): while the box is EMPTY in typing mode it is "talk out loud" — switches to
+            voice mode (waveform); with text it is Send (arrow). */}
         {voiceFirst && voiceFirst.mode === "type" && !input.trim() && voiceState === "idle" ? (
           <TouchableOpacity
             onPress={() => voiceFirst.onChooseMode("voice")}
             accessibilityLabel={voiceFirst.strings.useVoice}
             accessibilityRole="button"
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              borderRadius: 999,
-              backgroundColor: colors.primary,
-              flexShrink: 0,
-            }}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, flexShrink: 0 }}
           >
-            <Ionicons name="pulse-outline" size={16} color="#fff" />
-            <Text style={{ marginLeft: 5, color: "#fff", fontWeight: "700" }} allowFontScaling={false}>{voiceFirst.strings.talk}</Text>
+            <MaterialCommunityIcons name="waveform" size={22} color="#fff" />
           </TouchableOpacity>
         ) : (
-        <TouchableOpacity
-          onPress={onSend}
-          disabled={isSendDisabled}
-          accessibilityLabel="Send message"
-          accessibilityRole="button"
-          style={{
-            opacity: isSendDisabled ? 0.4 : 1,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 999,
-            backgroundColor: colors.primary,
-            flexShrink: 0,
-          }}
-        >
-          <Text style={{ color: "#fff", fontWeight: "700" }} allowFontScaling={false}>Send</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            onPress={onSend}
+            disabled={isSendDisabled}
+            accessibilityLabel="Send message"
+            accessibilityRole="button"
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: isSendDisabled ? 0.4 : 1, flexShrink: 0 }}
+          >
+            <Ionicons name="send" size={18} color="#fff" style={{ marginLeft: 2 }} />
+          </TouchableOpacity>
         )}
       </View>
       )}

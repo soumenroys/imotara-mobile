@@ -103,12 +103,15 @@ describe("#185 the message box", () => {
     expect(panel).toContain('flexDirection: voiceRowReversed ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 32');
     expect(panel).not.toContain("marginTop: 8 }}>"); // the old second line of buttons
   });
-  it("29 Nov layout: typing mode has no extra line — 'Talk' sits in the empty Send slot, the small mic stays", () => {
+  it("29 Nov layout A: the mic is INSIDE the box; ONE round button — waveform (talk out loud) when empty, send arrow with text", () => {
+    const field = BAR.slice(BAR.indexOf("{/* Text field */}"), BAR.indexOf("{/* ONE round button"));
+    expect(field).toContain("<TextInput"); // the box…
+    expect(field).toContain("{/* Mic button — INSIDE the box"); // …holds the dictation mic (speak, then edit)
+    expect(field).toContain('"Start voice input"'); // its screen-reader words are unchanged
     expect(BAR).toContain('voiceFirst && voiceFirst.mode === "type" && !input.trim() && voiceState === "idle" ? (');
-    expect(BAR).toContain("{voiceFirst.strings.talk}");
-    expect(BAR).not.toContain("{voiceFirst.strings.useVoice}</Text>"); // the old capsule under the box
+    expect(BAR).toContain('<MaterialCommunityIcons name="waveform"');
     expect(BAR).toContain('accessibilityLabel="Send message"');
-    expect(BAR).toContain("{/* Mic button */}"); // speak-then-edit is kept (owner, 29 Nov)
+    expect(BAR).not.toContain("{voiceFirst.strings.useVoice}</Text>"); // no capsule line under the box
   });
   it("from typing, one tap back to voice", () => {
     expect(BAR).toContain('onPress={() => voiceFirst.onChooseMode("voice")}');
