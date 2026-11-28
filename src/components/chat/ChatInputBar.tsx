@@ -138,67 +138,65 @@ export function ChatInputBar({
 
       {/* 🎤 #185 Voice first — replaces the text row in voice mode. Nothing records until the tap. */}
       {voicePanelShown && voiceFirst ? (
-        <View style={{ alignItems: "center", paddingVertical: 2 }}>
+        // One compact row (owner, 29 Nov 2026: "give the messages the room"): [type] [big mic] [speaker].
+        <View style={{ flexDirection: voiceRowReversed ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 32 }}>
           <TouchableOpacity
-            onPress={onMicPress}
-            disabled={voiceState === "transcribing"}
+            onPress={() => voiceFirst.onChooseMode("type")}
             accessibilityRole="button"
-            accessibilityLabel={
-              voiceState === "transcribing" ? "Transcribing your recording"
-                : voiceState === "recording" ? voiceFirst.strings.listening
-                : voiceFirst.strings.tap
-            }
-            accessibilityState={{ disabled: voiceState === "transcribing", busy: voiceState === "transcribing" }}
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 32,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              backgroundColor: voiceState === "recording" ? "rgba(239,68,68,0.2)" : colors.primary,
-              borderColor: voiceState === "recording" ? "rgba(239,68,68,0.6)" : "rgba(255,255,255,0.2)",
-            }}
+            accessibilityLabel={voiceFirst.strings.typeInstead}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft }}
           >
-            {voiceState === "transcribing" ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Ionicons
-                name={voiceState === "recording" ? "stop-circle-outline" : "mic"}
-                size={28}
-                color={voiceState === "recording" ? "rgba(239,68,68,0.95)" : "#fff"}
-              />
-            )}
+            <Ionicons name="keypad-outline" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
-          <Text style={{ marginTop: 6, fontSize: 12, color: colors.textSecondary, writingDirection: voiceFirst.rtl ? "rtl" : "ltr" }}>
-            {voiceState === "recording"
-              ? `${voiceFirst.strings.listening} ${Math.round(voiceDurationMs / 1000)}s`
-              : voiceState === "transcribing"
-              ? "…"
-              : voiceFirst.strings.tap}
-          </Text>
-          <View style={{ flexDirection: voiceRowReversed ? "row-reverse" : "row", marginTop: 8 }}>
+          <View style={{ alignItems: "center" }}>
             <TouchableOpacity
-              onPress={() => voiceFirst.onChooseMode("type")}
+              onPress={onMicPress}
+              disabled={voiceState === "transcribing"}
               accessibilityRole="button"
-              style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, marginHorizontal: 4 }}
+              accessibilityLabel={
+                voiceState === "transcribing" ? "Transcribing your recording"
+                  : voiceState === "recording" ? voiceFirst.strings.listening
+                  : voiceFirst.strings.tap
+              }
+              accessibilityState={{ disabled: voiceState === "transcribing", busy: voiceState === "transcribing" }}
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 28,
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: 1,
+                backgroundColor: voiceState === "recording" ? "rgba(239,68,68,0.2)" : colors.primary,
+                borderColor: voiceState === "recording" ? "rgba(239,68,68,0.6)" : "rgba(255,255,255,0.2)",
+              }}
             >
-              <Ionicons name="keypad-outline" size={14} color={colors.textSecondary} />
-              <Text style={{ marginLeft: 6, fontSize: 12, color: colors.textSecondary }}>{voiceFirst.strings.typeInstead}</Text>
+              {voiceState === "transcribing" ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons
+                  name={voiceState === "recording" ? "stop-circle-outline" : "mic"}
+                  size={26}
+                  color={voiceState === "recording" ? "rgba(239,68,68,0.95)" : "#fff"}
+                />
+              )}
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={voiceFirst.onToggleReadAloud}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: voiceFirst.readAloud }}
-              accessibilityLabel={voiceFirst.readAloud ? voiceFirst.strings.speakerOn : voiceFirst.strings.speakerOff}
-              style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: voiceFirst.readAloud ? colors.primary : colors.border, backgroundColor: colors.surfaceSoft, marginHorizontal: 4 }}
-            >
-              <Ionicons name={voiceFirst.readAloud ? "volume-high-outline" : "volume-mute-outline"} size={14} color={voiceFirst.readAloud ? colors.textPrimary : colors.textSecondary} />
-              <Text style={{ marginLeft: 6, fontSize: 12, color: voiceFirst.readAloud ? colors.textPrimary : colors.textSecondary }}>
-                {voiceFirst.readAloud ? voiceFirst.strings.speakerOn : voiceFirst.strings.speakerOff}
-              </Text>
-            </TouchableOpacity>
+            <Text style={{ marginTop: 3, fontSize: 11, color: colors.textSecondary, writingDirection: voiceFirst.rtl ? "rtl" : "ltr" }}>
+              {voiceState === "recording"
+                ? `${voiceFirst.strings.listening} ${Math.round(voiceDurationMs / 1000)}s`
+                : voiceState === "transcribing"
+                ? "…"
+                : voiceFirst.strings.tap}
+            </Text>
           </View>
+          <TouchableOpacity
+            onPress={voiceFirst.onToggleReadAloud}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: voiceFirst.readAloud }}
+            accessibilityLabel={voiceFirst.readAloud ? voiceFirst.strings.speakerOn : voiceFirst.strings.speakerOff}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: voiceFirst.readAloud ? colors.primary : colors.border, backgroundColor: colors.surfaceSoft }}
+          >
+            <Ionicons name={voiceFirst.readAloud ? "volume-high-outline" : "volume-mute-outline"} size={18} color={voiceFirst.readAloud ? colors.textPrimary : colors.textSecondary} />
+          </TouchableOpacity>
         </View>
       ) : (
       <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
@@ -311,7 +309,27 @@ export function ChatInputBar({
           )}
         </TouchableOpacity>
 
-        {/* Send button */}
+        {/* Send button — or, while the box is EMPTY in typing mode, "Talk": switches to voice mode
+            (owner, 29 Nov 2026: no extra line under the box). The small mic above stays: speak, then edit. */}
+        {voiceFirst && voiceFirst.mode === "type" && !input.trim() && voiceState === "idle" ? (
+          <TouchableOpacity
+            onPress={() => voiceFirst.onChooseMode("voice")}
+            accessibilityLabel={voiceFirst.strings.useVoice}
+            accessibilityRole="button"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 999,
+              backgroundColor: colors.primary,
+              flexShrink: 0,
+            }}
+          >
+            <Ionicons name="pulse-outline" size={16} color="#fff" />
+            <Text style={{ marginLeft: 5, color: "#fff", fontWeight: "700" }} allowFontScaling={false}>{voiceFirst.strings.talk}</Text>
+          </TouchableOpacity>
+        ) : (
         <TouchableOpacity
           onPress={onSend}
           disabled={isSendDisabled}
@@ -328,21 +346,9 @@ export function ChatInputBar({
         >
           <Text style={{ color: "#fff", fontWeight: "700" }} allowFontScaling={false}>Send</Text>
         </TouchableOpacity>
+        )}
       </View>
       )}
-      {/* #185: from typing, one tap back to voice (only where the microphone can work). */}
-      {voiceFirst && voiceFirst.mode === "type" && !input.trim() ? (
-        <View style={{ alignItems: "center", marginTop: 6 }}>
-          <TouchableOpacity
-            onPress={() => voiceFirst.onChooseMode("voice")}
-            accessibilityRole="button"
-            style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.border }}
-          >
-            <Ionicons name="mic-outline" size={12} color={colors.textSecondary} />
-            <Text style={{ marginLeft: 5, fontSize: 11, color: colors.textSecondary }}>{voiceFirst.strings.useVoice}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
       </View>{/* end iPad centering wrapper */}
     </View>
   );

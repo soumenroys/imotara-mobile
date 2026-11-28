@@ -98,6 +98,18 @@ describe("#185 the message box", () => {
     expect(BAR).toContain('flexDirection: voiceRowReversed ? "row-reverse" : "row"');
     expect(BAR).not.toContain('flexDirection: voiceFirst.rtl ? "row-reverse"');
   });
+  it("29 Nov layout: voice panel is ONE row — type · big mic · speaker", () => {
+    const panel = BAR.slice(BAR.indexOf("{voicePanelShown && voiceFirst ? ("), BAR.indexOf("{/* Text field */}"));
+    expect(panel).toContain('flexDirection: voiceRowReversed ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 32');
+    expect(panel).not.toContain("marginTop: 8 }}>"); // the old second line of buttons
+  });
+  it("29 Nov layout: typing mode has no extra line — 'Talk' sits in the empty Send slot, the small mic stays", () => {
+    expect(BAR).toContain('voiceFirst && voiceFirst.mode === "type" && !input.trim() && voiceState === "idle" ? (');
+    expect(BAR).toContain("{voiceFirst.strings.talk}");
+    expect(BAR).not.toContain("{voiceFirst.strings.useVoice}</Text>"); // the old capsule under the box
+    expect(BAR).toContain('accessibilityLabel="Send message"');
+    expect(BAR).toContain("{/* Mic button */}"); // speak-then-edit is kept (owner, 29 Nov)
+  });
   it("from typing, one tap back to voice", () => {
     expect(BAR).toContain('onPress={() => voiceFirst.onChooseMode("voice")}');
   });
