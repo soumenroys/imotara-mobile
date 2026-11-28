@@ -311,7 +311,9 @@ export default function RootNavigator() {
                 <Tab.Navigator
                     backBehavior="history"
                     screenOptions={({ route }) => ({
-                        sceneStyle: { backgroundColor: colors.surfaceSoft },
+                        // Landscape on notched / Dynamic Island phones: keep every tab clear of the left and right edges
+                        // (29 Nov 2026 — on an iPhone Pro Max in landscape the mood chips sat under the island).
+                        sceneStyle: { backgroundColor: colors.surfaceSoft, paddingLeft: insets.left, paddingRight: insets.right },
                         headerStyle: {
                             backgroundColor: colors.background,
                         },
