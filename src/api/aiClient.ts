@@ -764,6 +764,19 @@ export async function streamChatReply(
 
     if (!res.ok) return { ok: false, text: "" };
 
+    // #199 (28 Nov 2026): a goodbye reply is not streamed — the server answers with JSON. The SSE
+    // reader found no "data:" lines, returned ok:false, and ChatScreen asked for the whole reply a
+    // SECOND time (2x wait, 2x OpenAI cost on every goodbye). Read the JSON reply as the reply.
+    if ((res.headers?.get?.("content-type") ?? "").includes("application/json")) {
+      let data: { text?: unknown } | null = null;
+      try { data = (await res.json()) as { text?: unknown }; } catch { data = null; }
+      const text = typeof data?.text === "string" ? data.text.trim() : "";
+      if (rafHandle) clearTimeout(rafHandle);
+      clearTimeout(timer);
+      if (text) onToken(text);
+      return { ok: isUsableReply(text), text };
+    }
+
     /**
      * 🔴 REACT NATIVE HAS NO `res.body`. THIS PATH IS THE ONLY ONE THAT RUNS
      * ON A DEVICE.
