@@ -28,7 +28,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { haptic, setHapticIntensity } from "../lib/haptics";
 import * as Clipboard from "expo-clipboard";
-import { Image, AppState } from "react-native";
+import { Image, AppState, I18nManager } from "react-native";
 import { resolveAvatarImage } from "../assets/avatarImages";
 
 import { useHistoryStore } from "../state/HistoryContext";
@@ -1600,11 +1600,16 @@ function MessageBubble({
         // ⇒ Direction is applied PER CARD, from the language the card is
         // already speaking. Scoped, immediate, and it touches nothing else.
         const rtl = isRtlLang(lang);
-        const rowDir: "row" | "row-reverse" = rtl ? "row-reverse" : "row";
+        // ⚠️ Reverse only when the card's language DIFFERS from the app's own layout direction. Once an
+        // Arabic/Hebrew/Urdu choice has taken effect (I18nManager, next cold start) every row is already
+        // right-to-left, and a second "row-reverse" put it back left-to-right (seen 28 Nov, simulator).
+        const flipRow = rtl !== I18nManager.isRTL;
+        const rowDir: "row" | "row-reverse" = flipRow ? "row-reverse" : "row";
         const textAlign: "left" | "right" = rtl ? "right" : "left";
         const writingDirection: "ltr" | "rtl" = rtl ? "rtl" : "ltr";
         // The dismiss "x" sits opposite the title, so its margin flips too.
-        const dismissMargin = rtl ? { marginRight: 8 } : { marginLeft: 8 };
+        // start/end follow the app's layout direction, so the gap always faces the title.
+        const dismissMargin = flipRow ? { marginEnd: 8 } : { marginStart: 8 };
 
         if (tier === 1) {
           return (

@@ -5,7 +5,7 @@
 //    itself. "Not now" and "Choose a time" both retire the card for good.
 
 import React, { useEffect, useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { I18nManager, Text, TouchableOpacity, View } from "react-native";
 import { isRtlLang } from "../../lib/lang/rtlLangs";
 import { acceptInvite, formatHour, getInviteStrings, INVITE_HOURS, INVITE_MINUTES, setInviteState } from "../../notifications/checkInInvite";
 import { tallyFunnel } from "../../lib/analytics/visitTally";
@@ -65,7 +65,7 @@ export default function CheckInInviteCard(props: {
             <Text style={{ fontSize: 12, color: props.colors.textSecondary, lineHeight: 18, marginTop: 6, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>
                 {s.sub}
             </Text>
-            <View style={{ flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap" }}>
+            <View style={{ flexDirection: rtl !== I18nManager.isRTL ? "row-reverse" : "row", flexWrap: "wrap" }}>{/* no double flip in an app already laid out right-to-left */}
                 {chip(`🌙 ${formatHour(INVITE_HOURS.evening, props.lang, INVITE_MINUTES.evening)}`, () => void pick(INVITE_HOURS.evening, INVITE_MINUTES.evening), true)}
                 {chip(`☀️ ${formatHour(INVITE_HOURS.morning, props.lang, INVITE_MINUTES.morning)}`, () => void pick(INVITE_HOURS.morning, INVITE_MINUTES.morning))}
                 {chip(s.choose, () => { void setInviteState("declined"); props.onChooseTime(); })}
