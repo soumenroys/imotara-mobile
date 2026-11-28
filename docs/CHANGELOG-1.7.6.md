@@ -1,6 +1,9 @@
-# Imotara app 1.7.5 (build 175) — 29 Nov 2026
+# Imotara app 1.7.6 (build 176) — 29 Nov 2026
+
+(1.7.5 / 175 was an internal TestFlight build only, never released — superseded by this one.)
 
 ## New
+- **Cleaner message box (owner, 29 Nov)** — typing mode: the 🎤 sits inside the text box (speak, then edit) and ONE round button sits beside it: a waveform (switch to talking out loud) while the box is empty, a send arrow once there is text. Voice mode: ⌨ · big mic · 🔊 in one row. No extra lines under the box.
 - **Voice first (#185)** — the message box opens in voice mode where the microphone can work: a big "Tap to talk", "Type instead" and a speaker on/off, in 22 languages. Nothing records until the tap; speaking sends; replies are read aloud unless the speaker is off. Typing stays the default for Punjabi and Odia and when online transcription is off. Hands-free, Confirm-before-sending and every voice setting keep priority.
 - **One gentle question (#191)** — once per device, after a goodbye or the 4th message: "what would make Imotara more useful for you?" — one tap, counted anonymously.
 
