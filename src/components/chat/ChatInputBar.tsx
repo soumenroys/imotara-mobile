@@ -2,7 +2,7 @@
 // Bottom input area for ChatScreen — text field, mic button, send button.
 
 import React from "react";
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Platform, Linking } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Platform, Linking, I18nManager } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
 import type { InputMode, VoiceFirstStrings } from "../../lib/voiceFirst";
@@ -55,6 +55,11 @@ export function ChatInputBar({
 }: Props) {
   // Voice panel only while the box is empty: words already in it (a draft, a starter) show the text row.
   const voicePanelShown = !!voiceFirst && voiceFirst.mode === "voice" && !input.trim();
+  // Button order for the label language. ⚠️ Reverse only when it DIFFERS from the app's own layout
+  // direction: an Arabic/Hebrew/Urdu app already lays rows out right-to-left (I18nManager), and a
+  // second "row-reverse" put "Type instead" on the wrong side (seen 28 Nov in the iPhone simulator;
+  // and the opposite for the first cold start of Russian after Arabic).
+  const voiceRowReversed = !!voiceFirst && voiceFirst.rtl !== I18nManager.isRTL;
   const paddingBottom = 8;
   const isPad = Platform.OS === "ios" && Platform.isPad;
   return (
@@ -172,7 +177,7 @@ export function ChatInputBar({
               ? "…"
               : voiceFirst.strings.tap}
           </Text>
-          <View style={{ flexDirection: voiceFirst.rtl ? "row-reverse" : "row", marginTop: 8 }}>
+          <View style={{ flexDirection: voiceRowReversed ? "row-reverse" : "row", marginTop: 8 }}>
             <TouchableOpacity
               onPress={() => voiceFirst.onChooseMode("type")}
               accessibilityRole="button"
