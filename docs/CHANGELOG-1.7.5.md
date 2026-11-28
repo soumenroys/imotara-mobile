@@ -1,0 +1,16 @@
+# Imotara app 1.7.5 (build 175) — 29 Nov 2026
+
+## New
+- **Voice first (#185)** — the message box opens in voice mode where the microphone can work: a big "Tap to talk", "Type instead" and a speaker on/off, in 22 languages. Nothing records until the tap; speaking sends; replies are read aloud unless the speaker is off. Typing stays the default for Punjabi and Odia and when online transcription is off. Hands-free, Confirm-before-sending and every voice setting keep priority.
+- **One gentle question (#191)** — once per device, after a goodbye or the 4th message: "what would make Imotara more useful for you?" — one tap, counted anonymously.
+
+## Fixed
+- **Crisis card with iPhone apostrophes** — "I don’t want to live anymore" typed with the iPhone's curly apostrophe (Smart Punctuation, on by default) showed no crisis card. Every crisis check now accepts every apostrophe form.
+- **Goodbye replies (#199)** — a goodbye reply sent as one piece is read once (no second request).
+- **Right-to-left screens** — in Arabic, Hebrew and Urdu the crisis card, check-in invite, update notice, voice panel and the new question show their buttons in the right order.
+- **"Voice not available" notice** — automatic reading tells it once per language per session, not after every reply.
+
+## Checked before release (28–29 Nov)
+- iPhone simulator, fresh install: voice mode in all 22 languages — 15 spoken by a test voice and transcribed, sent and read aloud; Punjabi/Odia open in typing; owner listened: all sounded right.
+- Android emulator: voice panel, typing switch, goodbye, exit question, read-aloud in English + 10 Indian languages (emulator microphone gives empty audio for the live 1.7.4 too — real-phone check in the internal build).
+- Unit tests: 2,574.
