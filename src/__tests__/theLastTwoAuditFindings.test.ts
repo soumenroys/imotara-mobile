@@ -71,21 +71,24 @@ describe("🔴 U12 — Azure retries plain before giving up", () => {
   it("there is a retry, and it drops the wrapper", () => {
     if (!fs.existsSync(WEB_TTS)) return;
     const s = raw(WEB_TTS);
-    expect(s).toMatch(/if \(!azureRes\.ok && bodyXml !== escapedText\) \{/);
-    expect(s).toMatch(/azureRes = await synthesize\(escapedText\);/);
+    // 29 Nov 2026 (loudness lift): the retry drops the EMOTION wrapper but keeps the voice's own lift.
+    expect(s).toMatch(/if \(!azureRes\.ok && hadEmotionWrapper\) \{/);
+    expect(s).toMatch(/azureRes = await synthesize\(plainXml\);/);
   });
 
   it("⛔ a PLAIN request that failed is not retried — it would fail again", () => {
-    // `bodyXml !== escapedText` is the whole guard: without it every genuine
-    // outage would take twice as long for no benefit.
+    // `hadEmotionWrapper` is the whole guard (was `bodyXml !== escapedText` before the 29 Nov loudness
+    // lift, which made even a plain body differ from the bare text): without it every genuine outage
+    // would take twice as long for no benefit.
     if (!fs.existsSync(WEB_TTS)) return;
-    expect(raw(WEB_TTS)).toMatch(/bodyXml !== escapedText/);
+    expect(raw(WEB_TTS)).toMatch(/const hadEmotionWrapper = !!\(style \|\| prosody\);/);
   });
 
   it("…and a still-failing retry ends in the same 502 as before", () => {
     if (!fs.existsSync(WEB_TTS)) return;
     const s = raw(WEB_TTS);
-    const i = s.indexOf("if (!azureRes.ok && bodyXml !== escapedText)");
+    const i = s.indexOf("if (!azureRes.ok && hadEmotionWrapper)");
+    expect(i).toBeGreaterThan(-1);
     expect(s.slice(i)).toMatch(/if \(!azureRes\.ok\) \{[\s\S]{0,400}?status: 502/);
   });
 
