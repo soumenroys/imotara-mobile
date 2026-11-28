@@ -2586,8 +2586,43 @@ export default function ChatScreen() {
       buttons.push({ text: "Dismiss for now", onPress: onDismiss });
     }
     buttons.push({ text: "Cancel", style: "cancel" });
+    // Never twice from one gesture (a hold on the capsule + the ⋮ under the finger).
+    const now = Date.now();
+    if (now - lastCapsuleMenuAtRef.current < 800) return;
+    lastCapsuleMenuAtRef.current = now;
     Alert.alert(label, "What would you like to do?", buttons);
   }
+
+  // 🔑 Owner, 29 Nov 2026: a LONG-PRESS anywhere on a capsule opens the same menu as its ⋮.
+  // Raw touch events on the capsule's own View, so its buttons keep working: a hold of 450 ms opens the
+  // menu; moving the finger (a scroll) or lifting it earlier cancels. Buttons inside a capsule get
+  // onLongPress={swallowHold} (400 ms) so a hold on them opens the menu INSTEAD of pressing them.
+  const lastCapsuleMenuAtRef = useRef(0);
+  const capsuleHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const capsuleHoldStartRef = useRef<{ x: number; y: number } | null>(null);
+  const cancelCapsuleHold = () => {
+    if (capsuleHoldTimerRef.current) clearTimeout(capsuleHoldTimerRef.current);
+    capsuleHoldTimerRef.current = null;
+    capsuleHoldStartRef.current = null;
+  };
+  const holdToOpen = (open: () => void) => ({
+    onTouchStart: (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+      cancelCapsuleHold();
+      capsuleHoldStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      capsuleHoldTimerRef.current = setTimeout(() => {
+        capsuleHoldTimerRef.current = null;
+        haptic.tap();
+        open();
+      }, 450);
+    },
+    onTouchMove: (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+      const st = capsuleHoldStartRef.current;
+      if (st && (Math.abs(e.nativeEvent.pageX - st.x) > 10 || Math.abs(e.nativeEvent.pageY - st.y) > 10)) cancelCapsuleHold();
+    },
+    onTouchEnd: cancelCapsuleHold,
+    onTouchCancel: cancelCapsuleHold,
+  });
+  const swallowHold = () => { /* the capsule's own hold opens the menu */ };
 
   const [discoveryCard, setDiscoveryCard] = useState<DiscoveryCardId | null>(null);
   // L-2: post-session tone reflection card
@@ -6135,10 +6170,10 @@ export default function ChatScreen() {
 
           {/* Return greeting — shown after >24h absence */}
           {activeTier2Banner === "returnGreeting" && (
-            <View style={{ marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: "rgba(99,102,241,0.35)", backgroundColor: "rgba(99,102,241,0.08)" }}>
+            <View {...holdToOpen(() => showCapsuleMenu("Return greeting", () => { setReturnGreetingEnabled(false); AsyncStorage.setItem(RETURN_GREETING_ENABLED_KEY, "0").catch(() => {}); }, () => setShowReturnGreeting(false)))} style={{ marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: "rgba(99,102,241,0.35)", backgroundColor: "rgba(99,102,241,0.08)" }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ fontSize: 13, color: colors.textPrimary }}>Welcome back 👋</Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for return greeting" onPress={() => showCapsuleMenu("Return greeting", () => { setReturnGreetingEnabled(false); AsyncStorage.setItem(RETURN_GREETING_ENABLED_KEY, "0").catch(() => {}); }, () => setShowReturnGreeting(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for return greeting" onPress={() => showCapsuleMenu("Return greeting", () => { setReturnGreetingEnabled(false); AsyncStorage.setItem(RETURN_GREETING_ENABLED_KEY, "0").catch(() => {}); }, () => setShowReturnGreeting(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                   <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -6150,10 +6185,14 @@ export default function ChatScreen() {
 
           {/* UX-4/EN-2 — emotion continuation / topic-specific session greeting */}
           {activeTier2Banner === "sessionGreeting" && sessionGreeting && (
-            <View style={{ marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: "rgba(100,116,139,0.3)", backgroundColor: "rgba(51,65,85,0.45)" }}>
+            <View {...holdToOpen(() => showCapsuleMenu(
+                    "Session greeting",
+                    () => { AsyncStorage.setItem(SESSION_GREETING_KEY, "0").catch(() => {}); setSessionGreetingEnabled(false); setSessionGreeting(null); },
+                    () => setSessionGreeting(null),
+                  ))} style={{ marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: "rgba(100,116,139,0.3)", backgroundColor: "rgba(51,65,85,0.45)" }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <Text style={{ fontSize: 13, color: colors.textPrimary, flex: 1, lineHeight: 19 }}>{sessionGreeting}</Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for session greeting"
+                <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for session greeting"
                   onPress={() => showCapsuleMenu(
                     "Session greeting",
                     () => { AsyncStorage.setItem(SESSION_GREETING_KEY, "0").catch(() => {}); setSessionGreetingEnabled(false); setSessionGreeting(null); },
@@ -6169,7 +6208,7 @@ export default function ChatScreen() {
           )}
 
           {emotionInsightsEnabled && latestMoodHint && moodGlimpseEnabled && !moodGlimpseDismissedSession && (
-            <View
+            <View {...holdToOpen(() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true)))}
               style={{
                 marginBottom: 12,
                 paddingHorizontal: 12,
@@ -6182,7 +6221,7 @@ export default function ChatScreen() {
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ fontSize: 11, color: colors.textSecondary }}>{moodGlimpseDisplay(latestMoodHint, chatSurface, effectiveCompanionName).label}</Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for mood glimpse" onPress={() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for mood glimpse" onPress={() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                   <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -6583,7 +6622,7 @@ export default function ChatScreen() {
 
       {/* P4 — Unsent Letter mode banner */}
       {unsentLetterSetup && (
-        <View style={{
+        <View {...holdToOpen(() => showCapsuleMenu("Unsent Letter mode", () => setUnsentLetterSetup(null), () => setUnsentLetterSetup(null)))} style={{
           marginHorizontal: 12, marginBottom: 6, borderRadius: 12, borderWidth: 1,
           borderColor: isDark ? "rgba(167,139,250,0.3)" : "rgba(139,92,246,0.35)",
           backgroundColor: isDark ? "rgba(167,139,250,0.08)" : "rgba(237,233,254,0.85)",
@@ -6593,7 +6632,7 @@ export default function ChatScreen() {
           <Text style={{ flex: 1, fontSize: 12, color: isDark ? "#a78bfa" : "#4c1d95" }}>
             Writing to <Text style={{ fontWeight: "700" }}>{unsentLetterSetup.recipientName}</Text> — {effectiveCompanionName} will respond in their voice.
           </Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for Unsent Letter mode" onPress={() => showCapsuleMenu("Unsent Letter mode", () => setUnsentLetterSetup(null), () => setUnsentLetterSetup(null))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for Unsent Letter mode" onPress={() => showCapsuleMenu("Unsent Letter mode", () => setUnsentLetterSetup(null), () => setUnsentLetterSetup(null))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "rgba(167,139,250,0.6)" : "rgba(109,40,217,0.5)"} />
           </TouchableOpacity>
         </View>
@@ -6601,7 +6640,7 @@ export default function ChatScreen() {
 
       {/* NF-2 — Grief & Loss space banner */}
       {griefMode && (
-        <View style={{
+        <View {...holdToOpen(() => showCapsuleMenu("Grief & Loss mode", () => setGriefMode(false), () => setGriefMode(false)))} style={{
           marginHorizontal: 12, marginBottom: 6, borderRadius: 12, borderWidth: 1,
           borderColor: isDark ? "rgba(251,113,133,0.3)" : "rgba(244,63,94,0.3)",
           backgroundColor: isDark ? "rgba(251,113,133,0.08)" : "rgba(255,228,230,0.85)",
@@ -6611,7 +6650,7 @@ export default function ChatScreen() {
           <Text style={{ flex: 1, fontSize: 12, color: isDark ? "#fda4af" : "#9f1239" }}>
             Grief &amp; Loss space — {effectiveCompanionName} will hold this with you, without rushing.
           </Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for Grief and Loss mode" onPress={() => showCapsuleMenu("Grief & Loss mode", () => setGriefMode(false), () => setGriefMode(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for Grief and Loss mode" onPress={() => showCapsuleMenu("Grief & Loss mode", () => setGriefMode(false), () => setGriefMode(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "rgba(253,164,175,0.6)" : "rgba(159,18,57,0.5)"} />
           </TouchableOpacity>
         </View>
@@ -6646,7 +6685,7 @@ export default function ChatScreen() {
         const daysLeft = Math.ceil((new Date(licenseExpiresAt).getTime() - Date.now()) / 86_400_000);
         if (daysLeft <= 0) return null;
         return (
-          <View style={{
+          <View {...holdToOpen(() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner))} style={{
             marginHorizontal: 12, marginBottom: 6,
             borderRadius: 14,
             backgroundColor: isDark ? "rgba(245,158,11,0.12)" : "rgba(255,251,235,0.9)",
@@ -6662,14 +6701,14 @@ export default function ChatScreen() {
               <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
                 After your trial, {effectiveCompanionName} keeps working with on-device replies.
               </Text>
-              <TouchableOpacity
+              <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
                 onPress={() => setShowUpgradeSheet(true)}
                 style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: isDark ? "rgba(245,158,11,0.20)" : "rgba(217,119,6,0.12)", borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.40)" : "rgba(217,119,6,0.35)" }}
               >
                 <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontSize: 12, fontWeight: "600" }}>Upgrade →</Text>
               </TouchableOpacity>
             </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for trial countdown" onPress={() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for trial countdown" onPress={() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -6718,7 +6757,7 @@ export default function ChatScreen() {
 
       {/* UX-3 — contextual unsent-letter hint */}
       {showUnsentHint && unsentHintEnabled && (
-        <View style={{
+        <View {...holdToOpen(() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false)))} style={{
           marginHorizontal: 12, marginBottom: 6, borderRadius: 12, borderWidth: 1,
           borderColor: isDark ? "rgba(167,139,250,0.3)" : "rgba(109,40,217,0.5)",
           backgroundColor: isDark ? "rgba(167,139,250,0.08)" : "#ede9fe",
@@ -6728,14 +6767,14 @@ export default function ChatScreen() {
           <Text style={{ flex: 1, fontSize: 11.5, color: isDark ? "rgba(196,181,253,0.9)" : "#3b0764", lineHeight: 16 }}>
             Sounds like there's something you might want to say to someone. The Unsent Letter space is here if you need it.
           </Text>
-          <TouchableOpacity
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
             onPress={() => { setShowUnsentHint(false); setUnsentLetterVisible(true); AsyncStorage.setItem(UNSENT_TRIED_KEY, "1").catch(() => {}); }}
             accessibilityRole="button"
             style={isDark ? undefined : { backgroundColor: "#7c3aed", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}
           >
             <Text style={{ fontSize: 11, color: isDark ? "#a78bfa" : "#ffffff", fontWeight: "700" }}>Try it →</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="More options" accessibilityRole="button">
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} onPress={() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="More options" accessibilityRole="button">
             <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "rgba(148,163,184,0.6)" : "rgba(91,33,182,0.5)"} />
           </TouchableOpacity>
         </View>
@@ -6743,7 +6782,8 @@ export default function ChatScreen() {
 
       {/* Daily check-in removed from Chat — use the Trends tab FeelSection instead */}
 
-      {/* Message undo toast — 5-second window before API fires */}
+      {/* Message undo toast — 5-second window before API fires. ⛔ No hold-to-open here (29 Nov): a slow
+          press on Undo must ALWAYS undo — the ⋮ still opens the menu. */}
       {pendingUndo && (
         <View style={{
           marginHorizontal: 12, marginBottom: 6, borderRadius: 14, overflow: "hidden", borderWidth: 1,
@@ -6766,10 +6806,10 @@ export default function ChatScreen() {
 
       {/* Sentiment seed chips — shown when chat has messages and input is empty */}
       {sentimentChipsEnabled && !sentimentChipsDismissedSession && messages.length > 0 && input.trim() === "" && (
-        <View style={{ flexDirection: "row", paddingHorizontal: 12, paddingBottom: 6, alignItems: "flex-start" }}>
+        <View {...holdToOpen(() => showCapsuleMenu("Sentiment chips", () => { setSentimentChipsEnabled(false); AsyncStorage.setItem("imotara.sentiment.chips.enabled.v1", "0").catch(() => {}); }, () => setSentimentChipsDismissedSession(true)))} style={{ flexDirection: "row", paddingHorizontal: 12, paddingBottom: 6, alignItems: "flex-start" }}>
           <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {(SENTIMENT_SEEDS_BY_LANG[chatSurface] ?? SENTIMENT_SEEDS_BY_LANG.en).map((seed) => (
-              <TouchableOpacity
+              <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
                 key={seed}
                 onPress={() => handleInputChange(seed)}
                 style={{
@@ -6783,7 +6823,7 @@ export default function ChatScreen() {
               </TouchableOpacity>
             ))}
           </View>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Options for sentiment chips" onPress={() => showCapsuleMenu("Sentiment chips", () => { setSentimentChipsEnabled(false); AsyncStorage.setItem("imotara.sentiment.chips.enabled.v1", "0").catch(() => {}); }, () => setSentimentChipsDismissedSession(true))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ paddingLeft: 6 }}>
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for sentiment chips" onPress={() => showCapsuleMenu("Sentiment chips", () => { setSentimentChipsEnabled(false); AsyncStorage.setItem("imotara.sentiment.chips.enabled.v1", "0").catch(() => {}); }, () => setSentimentChipsDismissedSession(true))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ paddingLeft: 6 }}>
             <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "rgba(161,161,170,0.5)" : "rgba(71,85,105,0.5)"} />
           </TouchableOpacity>
         </View>
