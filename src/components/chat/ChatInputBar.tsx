@@ -2,7 +2,7 @@
 // Bottom input area for ChatScreen — text field, mic button, send button.
 
 import React from "react";
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Platform, Linking, I18nManager } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Linking, I18nManager, useWindowDimensions } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
 import type { InputMode, VoiceFirstStrings } from "../../lib/voiceFirst";
@@ -61,7 +61,8 @@ export function ChatInputBar({
   // and the opposite for the first cold start of Russian after Arabic).
   const voiceRowReversed = !!voiceFirst && voiceFirst.rtl !== I18nManager.isRTL;
   const paddingBottom = 8;
-  const isPad = Platform.OS === "ios" && Platform.isPad;
+  // Wide screens (iPad, Android tablets, an opened foldable): centred 700-wide column — was iPad-only.
+  const isPad = useWindowDimensions().width >= 768;
   return (
     <View
       style={{

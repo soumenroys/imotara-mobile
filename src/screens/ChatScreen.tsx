@@ -1798,6 +1798,8 @@ export default function ChatScreen() {
   const colors = useColors();
   const { isDark, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
+  // Wide screens (iPad, Android tablets, an opened foldable): the chat sits in a centred 700-wide column.
+  const { width: winWidth } = useWindowDimensions();
 
   // ── Auth: get Supabase session token for mobile API calls ──────────────────
   // Declared early — used by useVoiceInput below, which is set up before the
@@ -5507,7 +5509,8 @@ export default function ChatScreen() {
   const isSendDisabled =
     input.trim().length === 0 || isTyping || isSendingRef.current;
 
-  const isPad = Platform.OS === "ios" && Platform.isPad;
+  // Was iPad-only (29 Nov 2026: an Android tablet / opened foldable stretched the chat across the whole width).
+  const isPad = winWidth >= 768;
 
   // What the hands-free indicator says. Mirrors what the loop is actually
   // doing, so "why is nothing happening" always has an answer on screen.
