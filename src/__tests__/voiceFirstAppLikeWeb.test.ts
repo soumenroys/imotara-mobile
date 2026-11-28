@@ -70,6 +70,15 @@ describe("#185 wiring in the chat screen", () => {
   it("in voice mode replies are read aloud unless the speaker is off — the same speakMessage as before", () => {
     expect(CHAT).toContain('if ((handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current)) && botMessage.text) {');
   });
+  it("automatic reading says 'voice not available' once per language per session; a speaker tap still says it every time", () => {
+    const auto = CHAT.slice(CHAT.indexOf("const speakReplyIfEnabled = async ("));
+    const body = auto.slice(0, auto.indexOf("mapUserEmotionForTTS(emotion),"));
+    expect(body).toContain("if (noVoiceToldRef.current.has(l)) return;");
+    expect(body).toContain("noVoiceToldRef.current.add(l);");
+    // the two manual (tap) paths are untouched: plain toast, no once-only guard
+    expect(CHAT.match(/noVoiceToldRef\.current\.has/g)).toHaveLength(1);
+    expect(CHAT.match(/toastRef\.current\?\.show\("Voice not available for this language/g)).toHaveLength(3);
+  });
   it("leaving voice while recording stops the microphone; every switch is counted", () => {
     expect(CHAT).toContain('if (m === "type" && voiceStateRef.current === "recording") void handleMicPress();');
     expect(CHAT).toContain('void tallyFunnel(m === "voice" ? "input_mode_voice" : "input_mode_type");');

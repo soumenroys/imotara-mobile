@@ -2198,6 +2198,8 @@ export default function ChatScreen() {
   // #185: the live input mode for callbacks (onTranscript, speakReplyIfEnabled) — set below, once
   // toneContext (the chosen language) is known.
   const inputModeRef = useRef<InputMode>("type");
+  // Languages already told "voice not available" by automatic reading this session (see speakReplyIfEnabled).
+  const noVoiceToldRef = useRef<Set<string>>(new Set());
   React.useEffect(() => { voiceAutoSendRef.current = voiceAutoSend; }, [voiceAutoSend]);
 
   // voiceLangRef is set to the user's preferredLang once toneContext loads (see effect below).
@@ -2805,7 +2807,15 @@ export default function ChatScreen() {
         ttsRate, ttsPitch, currentGuestToken(),
         () => { setPreparingSpeechId(null); setSpeakingMessageId(botMessage.id); },
         VOICE_QUALITY_IS_TIER_BLIND,
-        () => { setPreparingSpeechId(null); toastRef.current?.show("Voice not available for this language on your device. Either install this language in your mobile or login into Imotara account from Settings", "info"); },
+        () => {
+          setPreparingSpeechId(null);
+          // #185 (28 Nov 2026): AUTOMATIC reading (voice mode, auto-read, hands-free) tells this once per
+          // language per app session — voice mode is now the default, and a guest whose language has no
+          // device voice was told after EVERY reply. A tap on a reply's speaker still says it every time.
+          if (noVoiceToldRef.current.has(l)) return;
+          noVoiceToldRef.current.add(l);
+          toastRef.current?.show("Voice not available for this language on your device. Either install this language in your mobile or login into Imotara account from Settings", "info");
+        },
         mapUserEmotionForTTS(emotion),
         () => { toastRef.current?.show(VOICE_QUOTA_NUDGE, "info"); },
       ).catch((e: unknown) => {
