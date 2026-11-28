@@ -3,7 +3,7 @@
 // Tap one choice — counted anonymously (never the words, never who). Same look as the check-in invite.
 
 import React, { useEffect } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { I18nManager, Text, TouchableOpacity, View } from "react-native";
 import { isRtlLang } from "../../lib/lang/rtlLangs";
 import { EXIT_CHOICES, type ExitChoice, getExitStrings } from "../../lib/exitQuestion";
 import { tallyFunnel } from "../../lib/analytics/visitTally";
@@ -16,6 +16,9 @@ const STEP: Record<ExitChoice, "exitq_better_replies" | "exitq_voice" | "exitq_m
 export default function ExitQuestionCard(props: { lang?: string; colors: Colors; onDone: (thanks: string | null) => void }) {
     const s = getExitStrings(props.lang);
     const rtl = isRtlLang(props.lang ?? "");
+    // Reverse the chip row only when the language differs from the app's own layout direction —
+    // an app already laid out right-to-left (Arabic/Hebrew/Urdu chosen) must not be flipped twice.
+    const rowReversed = rtl !== I18nManager.isRTL;
     useEffect(() => { void tallyFunnel("exitq_shown"); }, []);
     const chip = (label: string, onPress: () => void, quiet = false) => (
         <TouchableOpacity
@@ -35,7 +38,7 @@ export default function ExitQuestionCard(props: { lang?: string; colors: Colors;
             <Text style={{ fontSize: 14, fontWeight: "600", color: props.colors.textPrimary, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>
                 💬 {s.q}
             </Text>
-            <View style={{ flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap" }}>
+            <View style={{ flexDirection: rowReversed ? "row-reverse" : "row", flexWrap: "wrap" }}>
                 {EXIT_CHOICES.map((c) => chip(s.choices[c], () => { void tallyFunnel(STEP[c]); props.onDone(s.thanks); }))}
                 {chip(s.notNow, () => { void tallyFunnel("exitq_not_now"); props.onDone(null); }, true)}
             </View>

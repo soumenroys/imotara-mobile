@@ -84,6 +84,11 @@ describe("#185 the message box", () => {
     expect(panel).toContain('onPress={() => voiceFirst.onChooseMode("type")}');
     expect(panel).toContain("onPress={voiceFirst.onToggleReadAloud}");
   });
+  it("RTL button order follows the language WITHOUT double-flipping an app already laid out right-to-left", () => {
+    expect(BAR).toContain("const voiceRowReversed = !!voiceFirst && voiceFirst.rtl !== I18nManager.isRTL;");
+    expect(BAR).toContain('flexDirection: voiceRowReversed ? "row-reverse" : "row"');
+    expect(BAR).not.toContain('flexDirection: voiceFirst.rtl ? "row-reverse"');
+  });
   it("from typing, one tap back to voice", () => {
     expect(BAR).toContain('onPress={() => voiceFirst.onChooseMode("voice")}');
   });
