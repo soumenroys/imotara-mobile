@@ -55,6 +55,8 @@ function welcomeLang(preferred?: string | null): string {
   }
 }
 import CheckInInviteCard from "../components/imotara/CheckInInviteCard";
+import ExitQuestionCard from "../components/imotara/ExitQuestionCard";
+import { exitQuestionSeen, isGoodbye, markExitQuestionSeen, shouldAskExitQuestion } from "../lib/exitQuestion";
 import { shouldShowWelcomeBack, welcomeBackText } from "../lib/welcome/welcomeBackTopic";
 import { noteSession, readDismissed, readLastSession, markDismissed, type PhoneLastSession } from "../lib/welcome/lastSession";
 import { keepTransientCards } from "../lib/chat/keepTransientCards";
@@ -319,6 +321,9 @@ type ChatMessage = {
   isQuotaNotice?: boolean;
   /** The one-time "Shall I check in with you tomorrow?" card ⇒ notifications/checkInInvite. */
   isCheckInInvite?: boolean;
+  /** #191: the one-time question card (lib/exitQuestion) — a card under a reply, never inside one. */
+  isExitQuestion?: boolean;
+  exitLang?: string;
   inviteLang?: string;
 };
 
@@ -2948,6 +2953,7 @@ export default function ChatScreen() {
   const [quotaLimited, setQuotaLimited] = useState(false);
   // Once per app run at most; the stored state makes it once EVER ⇒ checkInInvite.
   const inviteOfferedRef = useRef(false);
+  const exitAskedRef = useRef(false);
 
   // 🌿 #16 C (owner, 10 Nov 2026): "Welcome back — last time we talked about: <topic>".
   //    Decided once, on arrival; hidden as soon as they talk again ⇒ lib/welcome.
@@ -4680,6 +4686,34 @@ export default function ChatScreen() {
               }
             } catch { /* never let the invite get in the way of a reply */ }
           }
+          // 💬 #191 (owner, 28 Nov 2026): one gentle question, once per device ⇒ lib/exitQuestion.
+          //    On a goodbye or from the 4th message · never after a crisis · never in the same turn as
+          //    the invite or while an invite card is still open · never during hands-free voice.
+          if (!cloudQuotaHit && trailing.length === 0 && !handsfreeRef.current && !exitAskedRef.current) {
+            try {
+              const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
+              const ask = shouldAskExitQuestion({
+                seen: await exitQuestionSeen(),
+                userMessageCount: userTexts.length,
+                saidGoodbye: isGoodbye(trimmed),
+                crisisInThread: userTexts.some((t) => detectMobileCrisisTier(t) > 0),
+                otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion),
+              });
+              if (ask) {
+                exitAskedRef.current = true;
+                await markExitQuestionSeen();
+                const pref = toneContext?.user?.preferredLang;
+                trailing.push({
+                  id: `exit-question-${botTimestamp}`,
+                  from: "bot",
+                  text: "",
+                  timestamp: botTimestamp + 1,
+                  isExitQuestion: true,
+                  exitLang: pref && pref !== "auto" ? pref : detectLangFromScript(trimmed),
+                });
+              }
+            } catch { /* never let the question get in the way of a reply */ }
+          }
           // 🌿 #16 C: remember what this conversation is about (a topic KEY from a closed
           //    list, asked separately — the reply is untouched). Crisis ⇒ no card, ever.
           if (activeThreadId) {
@@ -5780,6 +5814,16 @@ export default function ChatScreen() {
           renderItem={({ item: message, index }) => {
             const prevMsg = index > 0 ? displayMessages[index - 1] ?? null : null;
             const prevPrevMsg = index > 1 ? displayMessages[index - 2] ?? null : null;
+            if (message.isExitQuestion) {
+              const retire = () => setMessages((prev) => prev.filter((m) => m.id !== message.id));
+              return (
+                <ExitQuestionCard
+                  lang={message.exitLang}
+                  colors={colors}
+                  onDone={(thanks) => { retire(); if (thanks) toastRef.current?.show(thanks, "info"); }}
+                />
+              );
+            }
             if (message.isCheckInInvite) {
               // Answering removes the card; its outcome is a toast, never a chat message.
               const retire = () => setMessages((prev) => prev.filter((m) => m.id !== message.id));
