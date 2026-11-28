@@ -2,6 +2,7 @@
 import { onPersonalDataChanged } from "../lib/personalData";
 import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
 import { noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
+import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode } from "../lib/voiceFirst";
 import {
   View,
   Text,
@@ -2017,6 +2018,12 @@ export default function ChatScreen() {
   const [ttsPitch, setTtsPitch] = useState(1.0);
   const [voiceConfirm, setVoiceConfirm] = useState(false);
   const [voiceAutoSend, setVoiceAutoSend] = useState(false);
+  // #185 voice first (owner, 28 Nov 2026): the person's saved choice ("voice" / "type" / none yet)
+  // and the speaker switch. Read with the other settings below; the mode itself is derived.
+  const [savedInputMode, setSavedInputMode] = useState<string | null>(null);
+  const [voiceReadAloud, setVoiceReadAloud] = useState(true);
+  const voiceReadAloudRef = useRef(true);
+  useEffect(() => { voiceReadAloudRef.current = voiceReadAloud; }, [voiceReadAloud]);
   const [relationshipBackdrop, setRelationshipBackdrop] = useState(false);
 
   // ONE list of the settings this screen obeys, re-read every time the screen
@@ -2058,6 +2065,8 @@ export default function ChatScreen() {
         "imotara.tts.pitch.v1",
         "imotara.voice.confirmTranscription.v1",
         "imotara.voice.autoSend.v1",
+        INPUT_MODE_KEY,
+        VOICE_READ_ALOUD_KEY,
         "imotara.chat.relationshipBackdrop.v1",
         "imotara:handsfree.v1",
         "imotara.sentiment.chips.enabled.v1",
@@ -2108,6 +2117,8 @@ export default function ChatScreen() {
       if (isFinite(pitch)) setTtsPitch(pitch);
       setVoiceConfirm(get("imotara.voice.confirmTranscription.v1") === "1");
       setVoiceAutoSend(get("imotara.voice.autoSend.v1") === "1");
+      setSavedInputMode(get(INPUT_MODE_KEY));
+      setVoiceReadAloud(voiceReadAloudOn(get(VOICE_READ_ALOUD_KEY)));
       setRelationshipBackdrop(get("imotara.chat.relationshipBackdrop.v1") === "1");
 
       // Feature flags. Note the defaults differ: chips and recap are ON unless
@@ -2189,6 +2200,9 @@ export default function ChatScreen() {
   const voiceConfirmRef = React.useRef(voiceConfirm);
   React.useEffect(() => { voiceConfirmRef.current = voiceConfirm; }, [voiceConfirm]);
   const voiceAutoSendRef = React.useRef(voiceAutoSend);
+  // #185: the live input mode for callbacks (onTranscript, speakReplyIfEnabled) — set below, once
+  // toneContext (the chosen language) is known.
+  const inputModeRef = useRef<InputMode>("type");
   React.useEffect(() => { voiceAutoSendRef.current = voiceAutoSend; }, [voiceAutoSend]);
 
   // voiceLangRef is set to the user's preferredLang once toneContext loads (see effect below).
@@ -2256,7 +2270,8 @@ export default function ChatScreen() {
       // is waiting"), so a failed send would stall the loop permanently.
       // Hands-free keeps its fire-and-forget send.
       const deliver = () => {
-        if (voiceAutoSendRef.current) {
+        // #185: in voice mode, speaking IS sending — the same path as Auto-send.
+        if (voiceAutoSendRef.current || inputModeRef.current === "voice") {
           // Send what the composer HOLDS, not just the new words. insertText
           // appends to an existing draft, and handleSend clears the composer
           // as it sends — so sending `text` alone would discard whatever the
@@ -2692,6 +2707,31 @@ export default function ChatScreen() {
     showConnect,
   } = useSettings();
 
+  // #185 voice first — same rule as the website (lib/voiceFirst.ts): a saved choice wins; otherwise
+  // voice where it can work. On a phone the mic works only with "Online transcription" on.
+  const inputMode: InputMode = initialInputMode({
+    saved: savedInputMode,
+    speechSupported: voiceCloudTranscription,
+    lang: toneContext?.user?.preferredLang ?? null,
+  });
+  inputModeRef.current = inputMode;
+  const voiceUiLang = welcomeLang(toneContext?.user?.preferredLang);
+  const voiceUi = getVoiceFirstStrings(voiceUiLang);
+  const chooseInputMode = useCallback((m: InputMode) => {
+    // Leaving voice while the mic is open: stop and transcribe — the words land in the box (type mode).
+    if (m === "type" && voiceStateRef.current === "recording") void handleMicPress();
+    setSavedInputMode(m);
+    inputModeRef.current = m;
+    void AsyncStorage.setItem(INPUT_MODE_KEY, m).catch(() => {});
+    void tallyFunnel(m === "voice" ? "input_mode_voice" : "input_mode_type");
+  }, [handleMicPress]);
+  const toggleVoiceReadAloud = useCallback(() => {
+    const v = !voiceReadAloudRef.current;
+    voiceReadAloudRef.current = v;
+    setVoiceReadAloud(v);
+    void AsyncStorage.setItem(VOICE_READ_ALOUD_KEY, v ? "1" : "0").catch(() => {});
+  }, []);
+
   // #105 (8 Nov 2026): report what each crisis card showed — language, tier,
   // country, line ids; ⛔ never text — with the token the reply used, so the
   // server fills in the episode chat-reply logged. Once per card.
@@ -2758,7 +2798,7 @@ export default function ChatScreen() {
     emotion: string | undefined,
   ) => {
     const autoRead = await AsyncStorage.getItem("imotara.tts.autoRead.v1").catch(() => "0");
-    if ((handsfreeRef.current || autoRead === "1") && botMessage.text) {
+    if ((handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current)) && botMessage.text) {
       const g = toneContext?.companion?.enabled
         ? toneContext?.companion?.gender
         : (toneContext?.user?.gender as string | undefined);
@@ -6754,6 +6794,14 @@ export default function ChatScreen() {
         onContentSizeChange={handleContentSizeChange}
         onSend={() => handleSend()}
         onMicPress={handleMicPress}
+        voiceFirst={voiceCloudTranscription ? {
+          mode: inputMode,
+          strings: voiceUi,
+          rtl: isRtlLang(voiceUiLang),
+          readAloud: voiceReadAloud,
+          onChooseMode: chooseInputMode,
+          onToggleReadAloud: toggleVoiceReadAloud,
+        } : null}
         firstTimeTip={showFirstTimeTip ? `Just talk — ${effectiveCompanionName} listens without judgment.` : null}
         billingIssue={billingIssue}
         billingLang={toneContext?.user?.preferredLang && toneContext.user.preferredLang !== "auto" ? toneContext.user.preferredLang : null}

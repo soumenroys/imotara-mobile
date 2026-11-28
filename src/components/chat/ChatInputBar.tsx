@@ -5,6 +5,7 @@ import React from "react";
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Platform, Linking } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
+import type { InputMode, VoiceFirstStrings } from "../../lib/voiceFirst";
 import { billingBannerText, billingButtonText, billingIsRtl, MANAGE_URL, type BillingIssue } from "../../licensing/billingIssue";
 
 export type VoiceInputState = "idle" | "recording" | "transcribing";
@@ -25,6 +26,15 @@ type Props = {
   billingIssue?: BillingIssue | null;
   /** The person's chosen language for that notice (#85: 22 languages). */
   billingLang?: string | null;
+  /** #185 voice first (owner, 28 Nov 2026). null = the microphone cannot work here (online transcription off). */
+  voiceFirst?: {
+    mode: InputMode;
+    strings: VoiceFirstStrings;
+    rtl: boolean;
+    readAloud: boolean;
+    onChooseMode: (m: InputMode) => void;
+    onToggleReadAloud: () => void;
+  } | null;
 };
 
 export function ChatInputBar({
@@ -41,7 +51,10 @@ export function ChatInputBar({
   firstTimeTip,
   billingIssue,
   billingLang,
+  voiceFirst,
 }: Props) {
+  // Voice panel only while the box is empty: words already in it (a draft, a starter) show the text row.
+  const voicePanelShown = !!voiceFirst && voiceFirst.mode === "voice" && !input.trim();
   const paddingBottom = 8;
   const isPad = Platform.OS === "ios" && Platform.isPad;
   return (
@@ -118,6 +131,71 @@ export function ChatInputBar({
         </Text>
       )}
 
+      {/* 🎤 #185 Voice first — replaces the text row in voice mode. Nothing records until the tap. */}
+      {voicePanelShown && voiceFirst ? (
+        <View style={{ alignItems: "center", paddingVertical: 2 }}>
+          <TouchableOpacity
+            onPress={onMicPress}
+            disabled={voiceState === "transcribing"}
+            accessibilityRole="button"
+            accessibilityLabel={
+              voiceState === "transcribing" ? "Transcribing your recording"
+                : voiceState === "recording" ? voiceFirst.strings.listening
+                : voiceFirst.strings.tap
+            }
+            accessibilityState={{ disabled: voiceState === "transcribing", busy: voiceState === "transcribing" }}
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: 1,
+              backgroundColor: voiceState === "recording" ? "rgba(239,68,68,0.2)" : colors.primary,
+              borderColor: voiceState === "recording" ? "rgba(239,68,68,0.6)" : "rgba(255,255,255,0.2)",
+            }}
+          >
+            {voiceState === "transcribing" ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Ionicons
+                name={voiceState === "recording" ? "stop-circle-outline" : "mic"}
+                size={28}
+                color={voiceState === "recording" ? "rgba(239,68,68,0.95)" : "#fff"}
+              />
+            )}
+          </TouchableOpacity>
+          <Text style={{ marginTop: 6, fontSize: 12, color: colors.textSecondary, writingDirection: voiceFirst.rtl ? "rtl" : "ltr" }}>
+            {voiceState === "recording"
+              ? `${voiceFirst.strings.listening} ${Math.round(voiceDurationMs / 1000)}s`
+              : voiceState === "transcribing"
+              ? "…"
+              : voiceFirst.strings.tap}
+          </Text>
+          <View style={{ flexDirection: voiceFirst.rtl ? "row-reverse" : "row", marginTop: 8 }}>
+            <TouchableOpacity
+              onPress={() => voiceFirst.onChooseMode("type")}
+              accessibilityRole="button"
+              style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, marginHorizontal: 4 }}
+            >
+              <Ionicons name="keypad-outline" size={14} color={colors.textSecondary} />
+              <Text style={{ marginLeft: 6, fontSize: 12, color: colors.textSecondary }}>{voiceFirst.strings.typeInstead}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={voiceFirst.onToggleReadAloud}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: voiceFirst.readAloud }}
+              accessibilityLabel={voiceFirst.readAloud ? voiceFirst.strings.speakerOn : voiceFirst.strings.speakerOff}
+              style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: voiceFirst.readAloud ? colors.primary : colors.border, backgroundColor: colors.surfaceSoft, marginHorizontal: 4 }}
+            >
+              <Ionicons name={voiceFirst.readAloud ? "volume-high-outline" : "volume-mute-outline"} size={14} color={voiceFirst.readAloud ? colors.textPrimary : colors.textSecondary} />
+              <Text style={{ marginLeft: 6, fontSize: 12, color: voiceFirst.readAloud ? colors.textPrimary : colors.textSecondary }}>
+                {voiceFirst.readAloud ? voiceFirst.strings.speakerOn : voiceFirst.strings.speakerOff}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
       <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
         {/* Text field */}
         <View
@@ -246,6 +324,20 @@ export function ChatInputBar({
           <Text style={{ color: "#fff", fontWeight: "700" }} allowFontScaling={false}>Send</Text>
         </TouchableOpacity>
       </View>
+      )}
+      {/* #185: from typing, one tap back to voice (only where the microphone can work). */}
+      {voiceFirst && voiceFirst.mode === "type" && !input.trim() ? (
+        <View style={{ alignItems: "center", marginTop: 6 }}>
+          <TouchableOpacity
+            onPress={() => voiceFirst.onChooseMode("voice")}
+            accessibilityRole="button"
+            style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.border }}
+          >
+            <Ionicons name="mic-outline" size={12} color={colors.textSecondary} />
+            <Text style={{ marginLeft: 5, fontSize: 11, color: colors.textSecondary }}>{voiceFirst.strings.useVoice}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       </View>{/* end iPad centering wrapper */}
     </View>
   );

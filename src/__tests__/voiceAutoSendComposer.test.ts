@@ -33,7 +33,8 @@ function onTranscriptBody(): string {
 describe("auto-send shows the words before sending them", () => {
     it("writes to the composer and THEN sends, in that order", () => {
         const body = onTranscriptBody();
-        const branch = body.slice(body.indexOf("if (voiceAutoSendRef.current)"));
+        // #185: voice mode shares this branch with Auto-send.
+        const branch = body.slice(body.indexOf('if (voiceAutoSendRef.current || inputModeRef.current === "voice")'));
         const insertAt = branch.indexOf("insertText()");
         const sendAt = branch.indexOf("handleSendRef.current");
         expect(insertAt).toBeGreaterThan(-1);

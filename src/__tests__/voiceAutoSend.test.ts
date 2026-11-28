@@ -41,7 +41,8 @@ describe("voice transcription delivery", () => {
     });
 
     it("falls back to inserting when auto-send is off", () => {
-        expect(onTranscript).toMatch(/if \(voiceAutoSendRef\.current\)[\s\S]*?else \{\s*insertText\(\);/);
+        // #185: voice mode sends through the same branch as Auto-send; typing mode with Auto-send off inserts.
+        expect(onTranscript).toMatch(/if \(voiceAutoSendRef\.current \|\| inputModeRef\.current === "voice"\)[\s\S]*?else \{\s*insertText\(\);/);
     });
 
     it("reads both settings through refs so the callback can keep [] deps", () => {
