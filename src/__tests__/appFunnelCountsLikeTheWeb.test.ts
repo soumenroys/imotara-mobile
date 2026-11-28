@@ -13,6 +13,8 @@ describe("same step numbers as the website (never renumber)", () => {
       invite_shown: 1, invite_accepted: 2, invite_declined: 3,
       welcome_shown: 4, welcome_pick: 5, welcome_fresh: 6,
       checkin_opened: 7, quota_hit: 12,
+      // #191 exit question (28 Nov 2026)
+      exitq_shown: 31, exitq_better_replies: 32, exitq_voice: 33, exitq_memory: 34, exitq_checkin: 35, exitq_other: 36, exitq_not_now: 37,
     });
   });
   const web = join(__dirname, "../../../imotaraapp/src/lib/analytics/visitTally.ts");

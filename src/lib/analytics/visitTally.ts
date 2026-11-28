@@ -47,6 +47,14 @@ export const FUNNEL_STEPS = {
     welcome_fresh: 6,
     checkin_opened: 7,
     quota_hit: 12,
+    // #191 exit question (owner 28 Nov 2026) — same numbers as the website. Never the words.
+    exitq_shown: 31,
+    exitq_better_replies: 32,
+    exitq_voice: 33,
+    exitq_memory: 34,
+    exitq_checkin: 35,
+    exitq_other: 36,
+    exitq_not_now: 37,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";
