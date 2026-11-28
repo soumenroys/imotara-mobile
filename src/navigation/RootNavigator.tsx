@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getBadgeCount } from "../lib/pendingInsights";
 import { View, Text, TouchableOpacity, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { keepPhonesUpright } from "../lib/orientation";
 
 import ChatScreen from "../screens/ChatScreen";
 import HistoryScreen from "../screens/HistoryScreen";
@@ -130,6 +131,8 @@ export default function RootNavigator() {
     const colors = useColors();
     const { isDark } = useTheme();
     const insets = useSafeAreaInsets();
+    // Phones upright, tablets / an opened foldable free to turn (owner, 29 Nov 2026).
+    useEffect(() => keepPhonesUpright(), []);
 
     // Set nav bar button style (light/dark icons). Background color is a no-op on
     // edge-to-edge apps (API 35+) and silently fails on older APIs — skip it and
