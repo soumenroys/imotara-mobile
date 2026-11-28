@@ -124,6 +124,7 @@ import {
   isSadText,
   CONFUSED_EN_REGEX,
   isCrisisTier2,
+  anyApostrophe,
   isConfusedText,
   isStressText,
   detectPositiveText,
@@ -214,11 +215,12 @@ function getWeeklyRecapText(topEmotion: string, count: number, lang: string): st
 // isCrisisTier2 is the union of both, so neither can lose a phrase it used to
 // catch. ⛔ Do not narrow this back to one regex.
 
-const MOBILE_CRISIS_TIER1_RE =
+const MOBILE_CRISIS_TIER1_RE_RAW =
   /\b(hopeless|helpless|worthless|nothing matters|give up|can'?t take (it|this) anymore|breaking down|falling apart|no one cares|all alone|empty inside|numbing|disappear|feel like a burden|i'?m a burden|everyone (would be )?better off without me|trapped|feel(ing)? trapped|no way out|no escape|can'?t see a future|thinking about (death|ending|disappearing)|thoughts of (death|ending it)|pointless|life is pointless|don'?t deserve to (live|be here)|i\s+am\s+nothing)\b/i;
+const MOBILE_CRISIS_TIER1_RE = anyApostrophe(MOBILE_CRISIS_TIER1_RE_RAW); // ’ = ' (iPhone Smart Punctuation)
 
 // Indic tier-1 distress (Unicode scripts)
-const MOBILE_CRISIS_INDIC_TIER1_RE = new RegExp(
+const MOBILE_CRISIS_INDIC_TIER1_RE_RAW = new RegExp(
   ["उम्मीद नहीं","बेकार हूं","निराश हूं","थक गया","थक गई","सब बेकार है",
    "आशा नाही","निराश आहे","थकलोय",
    "আশা নেই","হতাশ","একা","কেউ নেই",
@@ -230,10 +232,12 @@ const MOBILE_CRISIS_INDIC_TIER1_RE = new RegExp(
    "ਉਮੀਦ ਨਹੀਂ","ਇਕੱਲਾ",
   ].join("|"),
 );
+const MOBILE_CRISIS_INDIC_TIER1_RE = anyApostrophe(MOBILE_CRISIS_INDIC_TIER1_RE_RAW); // ’ = ' (iPhone Smart Punctuation)
 
 // Romanised Indian distress tier-1
-const MOBILE_CRISIS_ROMAN_INDIC_TIER1_RE =
+const MOBILE_CRISIS_ROMAN_INDIC_TIER1_RE_RAW =
   /umeed\s+nahi|bekaar\s+hoon|nirash\s+hoon|thak\s+gay[ao]|asha\s+nahi|akela\s+hoon|akeli\s+hoon/i;
+const MOBILE_CRISIS_ROMAN_INDIC_TIER1_RE = anyApostrophe(MOBILE_CRISIS_ROMAN_INDIC_TIER1_RE_RAW); // ’ = ' (iPhone Smart Punctuation)
 
 type CrisisTier = 0 | 1 | 2;
 
