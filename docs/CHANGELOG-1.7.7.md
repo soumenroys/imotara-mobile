@@ -1,13 +1,17 @@
-# Imotara app 1.7.6 (build 176) — 29 Nov 2026
+# Imotara app 1.7.7 (build 177) — 29 Nov 2026
 
-(1.7.5 / 175 was an internal TestFlight build only, never released — superseded by this one.)
+(1.7.5 / 175 and 1.7.6 / 176 were internal TestFlight builds only, never released — superseded by this one.)
 
 ## New
+- **Which language will you speak?** — asked once, the first time the mic is used with no language chosen (the first spoken sentence was mis-heard on 'Auto'). 22 languages + 'Mixed / not sure'; becomes the person's language.
+- **Long-press on a capsule** opens the same menu as its ⋮ (mood chips, greetings, mood glimpse, banners) — the Undo strip excluded.
+- **Phones stay upright**; tablets and an opened foldable turn freely. Wide screens (Android tablets, opened foldables) get the centred chat column like the iPad.
 - **Cleaner message box (owner, 29 Nov)** — typing mode: the 🎤 sits inside the text box (speak, then edit) and ONE round button sits beside it: a waveform (switch to talking out loud) while the box is empty, a send arrow once there is text. Voice mode: ⌨ · big mic · 🔊 in one row. No extra lines under the box.
 - **Voice first (#185)** — the message box opens in voice mode where the microphone can work: a big "Tap to talk", "Type instead" and a speaker on/off, in 22 languages. Nothing records until the tap; speaking sends; replies are read aloud unless the speaker is off. Typing stays the default for Punjabi and Odia and when online transcription is off. Hands-free, Confirm-before-sending and every voice setting keep priority.
 - **One gentle question (#191)** — once per device, after a goodbye or the 4th message: "what would make Imotara more useful for you?" — one tap, counted anonymously.
 
 ## Fixed
+- **Landscape on Dynamic Island iPhones (iPad too)** — content no longer slides under the island.
 - **Crisis card with iPhone apostrophes** — "I don’t want to live anymore" typed with the iPhone's curly apostrophe (Smart Punctuation, on by default) showed no crisis card. Every crisis check now accepts every apostrophe form.
 - **Goodbye replies (#199)** — a goodbye reply sent as one piece is read once (no second request).
 - **Right-to-left screens** — in Arabic, Hebrew and Urdu the crisis card, check-in invite, update notice, voice panel and the new question show their buttons in the right order.
