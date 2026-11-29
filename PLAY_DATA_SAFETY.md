@@ -366,7 +366,7 @@ data for its own purposes, this answer becomes FALSE.
 | Razorpay / Google Play / Apple | payment and purchase confirmation | payment processors (exempt) |
 | Expo push service | push token, for Connect notifications only | service provider |
 
-⚠️ **Open question (29 Nov 2026, owner decides):** Connect stores an **Expo push token** per signed-in
+✅ **DECIDED + ENTERED 29 Nov 2026 (owner: add it):** Play form now declares **Device or other IDs — Collected (not shared), not ephemeral, optional (users can choose), App functionality**; saved, owner sends it from Publishing overview. Was the open question: Connect stores an **Expo push token** per signed-in
 Connect user / counsellor (`ConnectScreen.tsx` `registerUserPushToken` → `/api/connect/user/push-token`).
 Google's "Device or other IDs" covers app-instance identifiers (its examples include a Firebase installation
 ID) ⇒ it is probably **undeclared collection**. Not on the Apple label either (Apple's "Device ID" is the
