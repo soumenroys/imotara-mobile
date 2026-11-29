@@ -151,7 +151,7 @@ Google asks these for every ticked type:
 | Emails or text messages | No | No | — | — |
 | In-app messages (chat) | Yes | No (shared only with our own server) | Required | Emotional companion replies & history sync |
 
-> Chat messages are sent to imotaraapp.vercel.app (owned by the developer) for generating replies and optional cross-device sync. Data is NOT shared with any third party.
+> ⛔ STALE (29 Nov 2026): replies are written by an outside service provider, not only our server — see §6. ~~Chat messages are sent to imotaraapp.vercel.app (owned by the developer) for generating replies and optional cross-device sync. Data is NOT shared with any third party.~~
 
 ---
 
@@ -161,7 +161,7 @@ Google asks these for every ticked type:
 |-----------|-----------|--------|----------------------|---------|
 | Voice or sound recordings | Yes (temporary) | No (sent only to our own server) | Optional | Voice-to-text transcription for chat input |
 
-> Audio is recorded only when the user taps the mic button. The file is sent to imotaraapp.vercel.app for transcription and is not permanently stored.
+> ⛔ STALE (29 Nov 2026): transcription is done by an outside speech-to-text provider — see §6. ~~Audio is recorded only when the user taps the mic button. The file is sent to imotaraapp.vercel.app for transcription and is not permanently stored.~~
 
 ---
 
@@ -342,12 +342,35 @@ other — deriving one from the other is the mistake, in either direction.
 
 ---
 
-## 6. Data Sharing Summary
+## 6. Data Sharing Summary — ✅ RE-CHECKED 29 Nov 2026 against the LIVE public page
 
-| Shared With | What | Why |
-|-------------|------|-----|
-| Razorpay | Payment amount, order ID (via native SDK) | Process optional donation payment |
-| imotaraapp.vercel.app (developer's own server) | Chat messages, voice audio, user scope ID | Generating replies, history sync, transcription |
+The live Play page (play.google.com/store/apps/datasafety?id=com.imotara.imotara, read 29 Nov 2026) says
+**"No data shared with third parties"** and lists: Messages · App interactions · Health info · Photos ·
+Purchase history · Name, Email, User IDs, Address, Other info · Approximate location; encrypted in transit;
+deletion can be requested. That matches the 16 Oct audit table in §4.
+
+**Why "not shared" is TRUE — and the condition that keeps it true:** Google does not count a transfer to a
+**service provider that processes data on our behalf** as "sharing". Messages DO leave our server — to an
+outside reply service (USA, plus a backup), a speech-to-text service (USA) and Azure Speech (read-aloud) —
+and payments go through Razorpay / the stores. That is allowed under "not shared" ONLY because the privacy
+policy names these as service providers (imotaraapp `src/app/privacy/page.tsx`, §"service providers",
+lines ~421–449). ⛔ If a new outside service is added, list it there FIRST; if any of them ever uses the
+data for its own purposes, this answer becomes FALSE.
+
+| Goes to | What | Role |
+|---|---|---|
+| Our server (Vercel, database in Seoul) | chat text, history, profile, anonymous counts | us |
+| Reply service (USA) + backup | message text only — no account, name or device data | service provider |
+| Speech-to-text service (USA) | voice recordings you choose to make; not kept | service provider |
+| Azure Speech | reply text to read aloud | service provider |
+| Razorpay / Google Play / Apple | payment and purchase confirmation | payment processors (exempt) |
+| Expo push service | push token, for Connect notifications only | service provider |
+
+⚠️ **Open question (29 Nov 2026, owner decides):** Connect stores an **Expo push token** per signed-in
+Connect user / counsellor (`ConnectScreen.tsx` `registerUserPushToken` → `/api/connect/user/push-token`).
+Google's "Device or other IDs" covers app-instance identifiers (its examples include a Firebase installation
+ID) ⇒ it is probably **undeclared collection**. Not on the Apple label either (Apple's "Device ID" is the
+advertising-type ID; push tokens are commonly not declared there).
 
 **No data is sold. No data is shared with advertisers or data brokers.**
 
@@ -370,6 +393,11 @@ Suggested URL: https://imotaraapp.vercel.app/privacy
 
 ---
 
-## Summary Statement (for your reference)
+## Summary Statement (for your reference) — ✅ corrected 29 Nov 2026
 
-> Imotara collects chat messages and optional voice input to provide a private emotional support companion. Data is stored locally on the device or optionally synced to the developer's own server. No analytics SDKs, advertising networks, or third-party trackers are used. Payment is handled by Razorpay for optional donations. No user data is sold or shared with third parties.
+> Imotara collects chat messages and optional voice input to provide a private emotional-support companion.
+> Data is kept on the device and, for replies and optional sync, on our own server. Outside service providers
+> process messages and voice on our behalf to write replies and transcribe speech (named in the privacy
+> policy); payments go through Razorpay and the app stores. No advertising networks or third-party trackers
+> are used, and no user data is sold. ⛔ The old line "No user data is shared with third parties … stored
+> locally or on the developer's own server" was WRONG in its reasoning: messages do reach service providers.
