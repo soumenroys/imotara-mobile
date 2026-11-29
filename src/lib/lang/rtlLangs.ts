@@ -43,3 +43,16 @@ export function isRtlLang(lang: string | null | undefined): boolean {
     if (!lang) return false;
     return RTL_LANGS.has(String(lang).trim().toLowerCase().split(/[-_]/)[0]);
 }
+
+/**
+ * #207 (owner, 29 Nov 2026): does this TEXT read right-to-left? Decided by its first letter,
+ * the way the Unicode "first strong character" rule does — so an Arabic reply in an app
+ * laid out left-to-right still lines up on the right, whatever language is stored.
+ * Digits, emoji and punctuation are skipped. Empty / no letters ⇒ false.
+ */
+export function textIsRtl(text: string | null | undefined): boolean {
+    if (!text) return false;
+    const m = String(text).match(/\p{L}/u);
+    if (!m) return false;
+    return /[֐-ࣿיִ-﷿ﹰ-﻿]/.test(m[0]);
+}
