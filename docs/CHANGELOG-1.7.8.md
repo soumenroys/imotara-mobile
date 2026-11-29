@@ -1,0 +1,45 @@
+# Imotara app 1.7.8 (build 178) — prepared 29 Nov 2026
+
+Release branch `release/1.7.8` = main (1.7.7) + the four branches below. NOT built, NOT submitted — owner decides when.
+
+## New
+- **Imotara is not a general chatbot (#214)** — one line on the first-visit welcome screen; now and then a "Why Imotara is different" tip above the message box (never on the first day, at most once a day, closable, never beside a crisis card); once, a quiet line under a calm or happy reply ("Imotara noticed how you're feeling, not just your words…"). 22 languages, same wording as the website. Counted anonymously (steps 38–40).
+- **Your local time (#213)** — every reply request carries the phone's hour and minute (nothing else), so a reply never calls 3:50 at night "a quiet afternoon", and a direct "what time of day is it?" is answered correctly (server #215, already live).
+
+## Fixed
+- **Arabic, Hebrew, Urdu (#207)** — the whole screen no longer flips right-to-left while the app's own labels are English; replies and translated cards keep their own direction. Anyone flipped by an earlier version is reset on the next launch.
+- **iPhone apostrophes (#204)** — "I’m lonely", "it’s too much", "I can’t go on" typed with the iPhone's curly apostrophe are now understood by every on-phone check (feelings, tone, offline replies — incl. the offline crisis reply). The crisis card already accepted both (1.7.7).
+- **Newest reply fully visible** — after a reply the list keeps following it while it grows, so the reply's buttons and any line under it are no longer hidden behind the suggestion chips (a finger on the list stops it at once).
+
+## Checked before release (29 Nov)
+- Each change: iPhone simulator + Android emulator (see the board rows #207, #213, #214, #204).
+- Combined release branch: typecheck ✓, version sync ✓, unit tests 2,619 / 2,619 ✓.
+- ▶️ Still to do before building: a combined pass on the iPhone simulator and the Android emulator (fresh install), then the owner's OK for EAS builds.
+
+## Google Play — "What's new" (≤500 characters)
+
+```
+Imotara now shows, now and then, what makes it different from a general chatbot.
+
+Replies know the time of day where you are.
+
+Your feelings are understood however your keyboard types apostrophes, like I’m or can’t.
+
+Arabic, Hebrew and Urdu: the screen stays easy to read, and your messages and replies keep their own direction.
+
+The newest reply now always scrolls fully into view.
+```
+
+## App Store — "What's New in This Version"
+
+```
+Imotara now shows, now and then, what makes it different from a general chatbot.
+
+Replies know the time of day where you are.
+
+Your feelings are understood however your keyboard types apostrophes, like I’m or can’t.
+
+Arabic, Hebrew and Urdu: the screen stays easy to read, and your messages and replies keep their own direction.
+
+The newest reply now always scrolls fully into view.
+```
