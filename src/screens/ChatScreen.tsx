@@ -89,7 +89,7 @@ import { getConversationDepth } from "../lib/imotara/companionLetter";
 import { useIsOnline, setConnectivityCheckInterval, isDefinitelyOffline } from "../lib/network/online";
 import { localSourceLabel, type LocalReason } from "../lib/chat/localSourceLabel";
 import { normalizeReplyPunctuation } from "../lib/chat/replyPunctuation";
-import { isRtlLang } from "../lib/lang/rtlLangs";
+import { isRtlLang, textIsRtl } from "../lib/lang/rtlLangs";
 import { getReflectionSeedCard } from "../lib/reflectionSeedContract";
 import { BreathingModal } from "../components/imotara/BreathingModal";
 import { ChatInputBar } from "../components/chat/ChatInputBar";
@@ -1327,7 +1327,8 @@ function MessageBubble({
           })()
         : null}
 
-      <Text style={{ fontSize: 14, color: colors.textPrimary }} selectable>
+      {/* #207: the app is no longer mirrored for ar/he/ur — each bubble lines up by its OWN text */}
+      <Text style={[{ fontSize: 14, color: colors.textPrimary }, textIsRtl(message.text) ? { textAlign: "right", writingDirection: "rtl" } : null]} selectable>
         {(() => {
           if (isUser) return message.text;
           const seed = getReflectionSeedCard({ message: message.text, reflectionSeed: message.reflectionSeed } as any);
@@ -1337,7 +1338,7 @@ function MessageBubble({
       </Text>
 
       {!isUser && typeof message.followUp === "string" && message.followUp.trim() ? (
-        <Text style={{ fontSize: 13, color: colors.textPrimary, marginTop: 8, opacity: 0.92 }}>
+        <Text style={[{ fontSize: 13, color: colors.textPrimary, marginTop: 8, opacity: 0.92 }, textIsRtl(message.followUp) ? { textAlign: "right", writingDirection: "rtl" } : null]}>
           {message.followUp.trim()}
         </Text>
       ) : null}

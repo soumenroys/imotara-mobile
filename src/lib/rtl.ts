@@ -20,10 +20,6 @@
 // visually — left as a follow-up for whoever can test on a real device.
 
 import { I18nManager } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { RTL_LANGS as RTL_LANG_SET } from "./lang/rtlLangs";
-
-const SETTINGS_STORAGE_KEY = "imotara_settings_v1";
 
 // 🔑 The RTL language set lives in lib/lang/rtlLangs.ts, with no native imports,
 // so a test can ask "is Arabic RTL?" without booting AsyncStorage. Re-exported
@@ -32,28 +28,17 @@ export { isRtlLang, RTL_LANGS } from "./lang/rtlLangs";
 
 export async function syncI18nManagerFromStoredSettings(): Promise<void> {
   try {
-    const raw = await AsyncStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    // The persisted shape is { toneContext: { user: { preferredLang } }, ... }
-    // (see src/state/SettingsContext.tsx's `payload` object) — every other
-    // call site in the app (ChatScreen, SettingsScreen, TrendsScreen,
-    // CompanionQuickPanel) reads it via toneContext.user.preferredLang.
-    // A prior version of this file read parsed.user.preferredLang directly,
-    // which is always undefined against the real payload shape — RTL never
-    // activated, and on a device whose OS locale is already ar/he/ur (where
-    // I18nManager.isRTL defaults to true natively) this would have detected
-    // a false mismatch and force-disabled RTL, actively breaking correct
-    // native rendering. Fixed 2026-08-14 before first release of this file.
-    const lang: string | undefined = parsed?.toneContext?.user?.preferredLang;
-    const shouldBeRtl = !!lang && RTL_LANG_SET.has(lang);
-
-    if (I18nManager.isRTL !== shouldBeRtl) {
-      I18nManager.allowRTL(shouldBeRtl);
-      I18nManager.forceRTL(shouldBeRtl);
-      // Effect applies on the NEXT app launch — see module comment above.
-    }
+    // #207 (owner, 29 Nov 2026): STOP mirroring the WHOLE app for Arabic/Hebrew/Urdu. The app's own
+    // labels are English, so a mirrored screen looked broken (owner saw it on the iPhone simulator).
+    // Replies and translated cards set their own direction (lib/lang/rtlLangs.ts: isRtlLang,
+    // textIsRtl). Whole-screen mirroring comes back only once the labels are translated.
+    // ⚠️ No early return on "no settings saved": a fresh install on a phone whose SYSTEM language is
+    // Arabic/Hebrew/Urdu must also stay left-to-right (allowRTL(false)).
+    // A person who already had it forced (1.5.8–1.7.7) is reset here — RN applies it from the NEXT
+    // launch (module comment above).
+    I18nManager.allowRTL(false);
+    if (I18nManager.isRTL) I18nManager.forceRTL(false);
   } catch {
-    // Fail silently — RTL sync is a progressive enhancement, never a startup blocker.
+    // Fail silently — never a startup blocker.
   }
 }
