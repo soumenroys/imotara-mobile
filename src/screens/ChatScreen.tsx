@@ -141,6 +141,7 @@ import { returningFeeling, returningLangOf, returningLine, type FeelingDetectors
 import { getCrisisResourcesForCountry } from "../lib/safety/crisisResources";
 import { hydrateCrisisCountry, resolveCrisisCountry } from "../lib/safety/resolveCrisisCountry";
 import { getCrisisCopy } from "../lib/safety/crisisCopy";
+import { emergencyLabel } from "../lib/safety/emergencyLabel";
 import { isSoftDistress22 } from "../lib/safety/softDistress22";
 import { crisisCardLangFor } from "../lib/safety/crisisCardLang";
 import { buildCrisisShownReport, crisisCardsToReport, sendCrisisShownReport } from "../lib/safety/reportCrisisShown";
@@ -1685,7 +1686,9 @@ function MessageBubble({
                 // directory. The international entry has no `emergency`, so
                 // that part legitimately stays conditional.
                 const lines: { label: string; number: string; url?: string }[] = [];
-                if (resources.emergency) lines.push({ label: resources.emergency.label, number: resources.emergency.contact });
+                // #205 (29 Nov 2026): "Emergency" was English inside every translated card (seen on the Arabic card) — the word is
+                // translated for all 22 in emergencyLabel.ts, already used by the welcome and under-13 screens.
+                if (resources.emergency) lines.push({ label: emergencyLabel(lang), number: resources.emergency.contact });
                 resources.primary.slice(0, 2).forEach((r) => lines.push({ label: r.label, number: r.contact, url: r.url }));
                 return lines.map(({ label, number, url }) => (
                   <TouchableOpacity
@@ -6185,9 +6188,16 @@ export default function ChatScreen() {
                 <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textPrimary, opacity: 0.75, marginBottom: 2 }}>
                   {effectiveCompanionName}
                 </Text>
-                <Text style={{ fontSize: 15, color: colors.textPrimary }}>
-                  {warmWelcomeText(welcomeLang(toneContext?.user?.preferredLang), toneContext?.user?.name)}
-                </Text>
+                {/* #205 (29 Nov 2026): an Arabic / Hebrew / Urdu greeting wrapped onto a LEFT-aligned second line
+                    (seen in the simulator) — same right-to-left rule as the message bubbles. */}
+                {(() => {
+                  const greet = warmWelcomeText(welcomeLang(toneContext?.user?.preferredLang), toneContext?.user?.name);
+                  return (
+                    <Text style={[{ fontSize: 15, color: colors.textPrimary }, textIsRtl(greet) ? { textAlign: "right", writingDirection: "rtl" } : null]}>
+                      {greet}
+                    </Text>
+                  );
+                })()}
               </View>
 
               {/* Conversation starters */}

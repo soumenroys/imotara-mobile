@@ -42,7 +42,9 @@ describe("companion-voice strings follow the chosen name", () => {
         ["offline banner",   /You're offline — \$\{effectiveCompanionName\} will reply using on-device mode/],
         // RE-POINTED 26 Oct 2026: the grey empty-state line became the warm welcome bubble,
         // which is labelled with the companion's name (lib/welcome/warmWelcome).
-        ["empty-state welcome", /marginBottom: 2 \}\}>\s*\{effectiveCompanionName\}\s*<\/Text>\s*<Text style=\{\{ fontSize: 15, color: colors\.textPrimary \}\}>\s*\{warmWelcomeText\(/],
+        // RE-POINTED 29 Nov 2026 (#205): the greeting text moved into a small block so an Arabic / Hebrew / Urdu
+        // greeting can be right-aligned; it still sits directly under the companion's name.
+        ["empty-state welcome", /marginBottom: 2 \}\}>\s*\{effectiveCompanionName\}\s*<\/Text>[\s\S]{0,400}?const greet = warmWelcomeText\(/],
         ["first-time tip",   /Just talk — \$\{effectiveCompanionName\} listens without judgment\./],
         ["unsent letter",    /— \{effectiveCompanionName\} will/],
         ["grief space",      /Grief &amp; Loss space — \{effectiveCompanionName\} will hold this with you/],
