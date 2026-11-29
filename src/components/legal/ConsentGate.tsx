@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getConsentCopy } from "../../lib/legal/consentCopy";
+import { getDifferentStrings } from "../../lib/imotara/imotaraDifferentStrings";
 import {
     TERMS_ACCEPTANCE_KEY,
     buildAcceptance,
@@ -98,6 +99,7 @@ export default function ConsentGate({ lang, countryCode, onAccepted, surface }: 
 
     const styles = makeStyles(c);
     const copy = getConsentCopy(lang);
+    const different = getDifferentStrings(lang);
     const rtl = isRtlLang(lang);
     const resources = getCrisisResourcesForCountry(countryCode ?? askedCountry);
     const emergency = resources?.emergency;
@@ -141,6 +143,9 @@ export default function ConsentGate({ lang, countryCode, onAccepted, surface }: 
                                 it is not, so the first thing someone in distress reads
                                 is not a legal shield. */}
                             <Text style={styles.warm}>{copy.warm}</Text>
+
+                            {/* #214 (owner, 29 Nov 2026): not a general chatbot — said once, here, under the warm line */}
+                            <Text style={[styles.different, { writingDirection: dir }]}>{different.welcome}</Text>
 
                             {/* The disclaimer. ⛔ Demoted in WEIGHT only — still
                                 explicit, still above the fold. */}
@@ -255,6 +260,14 @@ const makeStyles = (c: ReturnType<typeof useColors>) =>
             color: c.textPrimary,
             textAlign: "center",
             lineHeight: 24,
+            marginBottom: 12,
+        },
+        different: {
+            fontSize: 14,
+            fontWeight: "500",
+            color: c.primary,
+            textAlign: "center",
+            lineHeight: 21,
             marginBottom: 12,
         },
         disclaimer: {
