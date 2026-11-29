@@ -141,6 +141,7 @@ import { returningFeeling, returningLangOf, returningLine, type FeelingDetectors
 import { getCrisisResourcesForCountry } from "../lib/safety/crisisResources";
 import { hydrateCrisisCountry, resolveCrisisCountry } from "../lib/safety/resolveCrisisCountry";
 import { getCrisisCopy } from "../lib/safety/crisisCopy";
+import { isSoftDistress22 } from "../lib/safety/softDistress22";
 import { crisisCardLangFor } from "../lib/safety/crisisCardLang";
 import { buildCrisisShownReport, crisisCardsToReport, sendCrisisShownReport } from "../lib/safety/reportCrisisShown";
 import { CRISIS_CARD_COLORS } from "../lib/safety/crisisCardColors";
@@ -251,7 +252,10 @@ function detectMobileCrisisTier(text: string): CrisisTier {
   if (
     MOBILE_CRISIS_TIER1_RE.test(text) ||
     MOBILE_CRISIS_INDIC_TIER1_RE.test(text) ||
-    MOBILE_CRISIS_ROMAN_INDIC_TIER1_RE.test(text)
+    MOBILE_CRISIS_ROMAN_INDIC_TIER1_RE.test(text) ||
+    // #222 (owner, 29 Nov 2026): the gentle card fired for English + a short Indic list only ⇒ 12 languages
+    // never saw it. Same list as the website (lib/safety/softDistress22.ts, kept identical).
+    isSoftDistress22(text)
   ) return 1;
   return 0;
 }
