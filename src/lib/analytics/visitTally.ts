@@ -58,6 +58,10 @@ export const FUNNEL_STEPS = {
     exitq_checkin: 35,
     exitq_other: 36,
     exitq_not_now: 37,
+    // #214 Imotara is not a general chatbot (owner 29 Nov 2026) — same numbers as the website.
+    different_tip_shown: 38,
+    different_tip_close: 39,
+    feeling_hint_shown: 40,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";

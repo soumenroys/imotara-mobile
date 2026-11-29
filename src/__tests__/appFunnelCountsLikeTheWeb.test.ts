@@ -16,6 +16,8 @@ describe("same step numbers as the website (never renumber)", () => {
       input_mode_voice: 29, input_mode_type: 30,
       // #191 exit question (28 Nov 2026)
       exitq_shown: 31, exitq_better_replies: 32, exitq_voice: 33, exitq_memory: 34, exitq_checkin: 35, exitq_other: 36, exitq_not_now: 37,
+      // #214 Imotara is not a general chatbot (29 Nov 2026)
+      different_tip_shown: 38, different_tip_close: 39, feeling_hint_shown: 40,
     });
   });
   const web = join(__dirname, "../../../imotaraapp/src/lib/analytics/visitTally.ts");

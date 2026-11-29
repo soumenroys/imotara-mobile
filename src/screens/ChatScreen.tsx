@@ -58,6 +58,7 @@ function welcomeLang(preferred?: string | null): string {
 import CheckInInviteCard from "../components/imotara/CheckInInviteCard";
 import ExitQuestionCard from "../components/imotara/ExitQuestionCard";
 import { exitQuestionSeen, isGoodbye, markExitQuestionSeen, shouldAskExitQuestion } from "../lib/exitQuestion";
+import { DIFFERENT_TIP_KEY, FEELING_HINT_KEY, getDifferentStrings, parseDifferentTipState, pickDifferentTip, shouldShowFeelingHint } from "../lib/imotara/imotaraDifferentStrings";
 import { shouldShowWelcomeBack, welcomeBackText } from "../lib/welcome/welcomeBackTopic";
 import { noteSession, readDismissed, readLastSession, markDismissed, type PhoneLastSession } from "../lib/welcome/lastSession";
 import { keepTransientCards } from "../lib/chat/keepTransientCards";
@@ -329,6 +330,9 @@ type ChatMessage = {
   /** #191: the one-time question card (lib/exitQuestion) — a card under a reply, never inside one. */
   isExitQuestion?: boolean;
   exitLang?: string;
+  /** #214 ④: the one-time grey line under a calm/happy reply ("Imotara noticed how you're feeling…"). */
+  isFeelingHint?: boolean;
+  hintLang?: string;
   inviteLang?: string;
 };
 
@@ -3072,6 +3076,7 @@ export default function ChatScreen() {
   // Once per app run at most; the stored state makes it once EVER ⇒ checkInInvite.
   const inviteOfferedRef = useRef(false);
   const exitAskedRef = useRef(false);
+  const feelingHintRef = useRef(false);
 
   // 🌿 #16 C (owner, 10 Nov 2026): "Welcome back — last time we talked about: <topic>".
   //    Decided once, on arrival; hidden as soon as they talk again ⇒ lib/welcome.
@@ -3084,7 +3089,47 @@ export default function ChatScreen() {
       if (alive && shouldShowWelcomeBack(last, Date.now(), dismissed)) { setWelcomeBack(last); void tallyFunnel("welcome_shown"); }
     })().catch(() => {});
     return () => { alive = false; };
-  }, []);  const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
+  }, []);
+
+  // ✨ #214 ② (owner, 29 Nov 2026): "Why Imotara is different" — ONE tip, never on the first day,
+  //    at most once a day, every 3 days after all six ⇒ lib/imotara/imotaraDifferentStrings (same as web).
+  const [differentTip, setDifferentTip] = useState<number | null>(null);
+  const [differentTipClosed, setDifferentTipClosed] = useState(false);
+  const differentTipRecordedRef = useRef(false);
+  const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const today = localToday();
+      const state = parseDifferentTipState(await AsyncStorage.getItem(DIFFERENT_TIP_KEY));
+      if (!state) { await AsyncStorage.setItem(DIFFERENT_TIP_KEY, JSON.stringify({ first: today, last: "", shown: 0 })); return; }
+      const idx = pickDifferentTip(state, today);
+      if (alive && idx !== null) setDifferentTip(idx);
+    })().catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  // One card at a time above the message box: "welcome back", a discovery card and the
+  // spoken-language question go first; never in a conversation with a crisis signal.
+  const differentTipCrisis = useMemo(
+    () => messages.some((m) => m.from === "user" && detectMobileCrisisTier(m.text ?? "") > 0),
+    [messages],
+  );
+  const differentTipVisible = differentTip !== null && !differentTipClosed && !welcomeBack && !discoveryCard && !askVoiceLang && !differentTipCrisis;
+  // Counted only once it has STAYED on screen 1.5 s — a card that takes the place a moment later cancels it (web, 29 Nov).
+  useEffect(() => {
+    if (!differentTipVisible || differentTipRecordedRef.current) return;
+    const timer = setTimeout(() => {
+      differentTipRecordedRef.current = true;
+      void (async () => {
+        const state = parseDifferentTipState(await AsyncStorage.getItem(DIFFERENT_TIP_KEY));
+        if (!state) return;
+        await AsyncStorage.setItem(DIFFERENT_TIP_KEY, JSON.stringify({ ...state, last: localToday(), shown: state.shown + 1 }));
+        void tallyFunnel("different_tip_shown");
+      })().catch(() => {});
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [differentTipVisible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
   useEffect(() => {
     if (!licenseExpiresAt || cloudSyncAllowed) return;
     const msLeft = new Date(licenseExpiresAt).getTime() - Date.now();
@@ -4832,6 +4877,36 @@ export default function ChatScreen() {
               }
             } catch { /* never let the question get in the way of a reply */ }
           }
+          // ✨ #214 ④ (owner, 29 Nov 2026): once per device, a grey line under a CALM / HAPPY reply only
+          //    ("only when not distressed") · never after a crisis · never with another card · not hands-free.
+          if (trailing.length === 0 && !handsfreeRef.current && !feelingHintRef.current) {
+            try {
+              const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
+              const show = shouldShowFeelingHint({
+                seen: (await AsyncStorage.getItem(FEELING_HINT_KEY)) === "1",
+                // the server's feeling when it sent one, else the phone's own reading (the "Mood glimpse") —
+                // on the simulator 29 Nov the server sent none for 3 happy replies, the phone said "joy".
+                emotion: finalEmotion ?? userEmotion,
+                crisisInThread: userTexts.some((t) => detectMobileCrisisTier(t) > 0),
+                otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isFeelingHint),
+                userMessageCount: userTexts.length,
+              });
+              if (show) {
+                feelingHintRef.current = true;
+                await AsyncStorage.setItem(FEELING_HINT_KEY, "1");
+                void tallyFunnel("feeling_hint_shown");
+                const pref = toneContext?.user?.preferredLang;
+                trailing.push({
+                  id: `feeling-hint-${botTimestamp}`,
+                  from: "bot",
+                  text: "",
+                  timestamp: botTimestamp + 1,
+                  isFeelingHint: true,
+                  hintLang: pref && pref !== "auto" ? pref : detectLangFromScript(trimmed),
+                });
+              }
+            } catch { /* never let the hint get in the way of a reply */ }
+          }
           // 🌿 #16 C: remember what this conversation is about (a topic KEY from a closed
           //    list, asked separately — the reply is untouched). Crisis ⇒ no card, ever.
           if (activeThreadId) {
@@ -4896,6 +4971,10 @@ export default function ChatScreen() {
             // #44 (28 Nov 2026): the history rebuild may already hold this reply (same id) ⇒ never twice.
             setMessages((prev) => appendOnce(prev, [...extraMessages, botMessage, ...trailing]));
           }
+          // #214 (29 Nov 2026, simulator): one scroll 30 ms after the reply stopped SHORT of what grew after it —
+          // the reply's ⧉/🔊/⋯ row and a line under it ended behind the suggestion chips. Stay pinned while the
+          // list grows (same window as "New messages ↓"); a finger on the list cancels it at once.
+          pinToBottomUntilRef.current = Date.now() + PIN_TO_BOTTOM_MS;
           smoothScrollToBottom(scrollViewRef);
           await speakReplyIfEnabled(botMessage, finalEmotion);
         } catch (error) {
@@ -5943,6 +6022,14 @@ export default function ChatScreen() {
                 />
               );
             }
+            if (message.isFeelingHint) {
+              const t = getDifferentStrings(message.hintLang);
+              return (
+                <Text accessibilityRole="text" style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginStart: 44, marginEnd: 16, marginTop: -4, marginBottom: 10, writingDirection: isRtlLang(message.hintLang) ? "rtl" : "ltr", textAlign: isRtlLang(message.hintLang) ? "right" : "left" }}>
+                  {t.hint}
+                </Text>
+              );
+            }
             if (message.isCheckInInvite) {
               // Answering removes the card; its outcome is a toast, never a chat message.
               const retire = () => setMessages((prev) => prev.filter((m) => m.id !== message.id));
@@ -6853,6 +6940,26 @@ export default function ChatScreen() {
                 <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textPrimary }}>{w.fresh}</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        );
+      })()}
+
+      {/* ✨ #214 ②: "Why Imotara is different" — one tip, closable */}
+      {differentTipVisible && differentTip !== null && (() => {
+        const pref = toneContext?.user?.preferredLang;
+        const tl = pref && pref !== "auto" ? pref : "en";
+        const t = getDifferentStrings(tl);
+        const rtl = isRtlLang(tl);
+        return (
+          <View accessibilityRole="summary" style={{ marginHorizontal: 12, marginBottom: 8, borderRadius: 16, borderWidth: 1, borderColor: "rgba(99,102,241,0.30)", backgroundColor: isDark ? "rgba(99,102,241,0.12)" : "rgba(99,102,241,0.08)", paddingHorizontal: 14, paddingVertical: 10, flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-start" }}>
+            <Text style={{ fontSize: 15, marginEnd: rtl ? 0 : 10, marginStart: rtl ? 10 : 0 }}>✨</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>{t.tipTitle}</Text>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textPrimary, opacity: 0.85, marginTop: 2, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>{t.tips[differentTip]}</Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => { setDifferentTipClosed(true); void tallyFunnel("different_tip_close"); }} style={{ marginStart: rtl ? 0 : 8, marginEnd: rtl ? 8 : 0 }}>
+              <Ionicons name="close" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
           </View>
         );
       })()}
