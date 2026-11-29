@@ -718,6 +718,16 @@ function streamingFetch(): typeof fetch | null {
   }
 }
 
+/**
+ * #213 / #211 app part (owner, 29 Nov 2026): the person's LOCAL clock, so a reply never calls 3:50 at
+ * night "a quiet afternoon". Same fields the website sends (imotaraapp respondRemote.ts) and the server
+ * reads (replyNameAndTime.ts clientLocalTime). Only hour + minute: no date, no time zone, no place.
+ * Added in ONE place for both requests (stream + fallback) so neither can miss it.
+ */
+export function withLocalTime<T extends Record<string, unknown>>(payload: T, now: Date = new Date()): T & { clientLocalHour: number; clientLocalMinute: number } {
+  return { ...payload, clientLocalHour: now.getHours(), clientLocalMinute: now.getMinutes() };
+}
+
 export async function streamChatReply(
   payload: Record<string, unknown>,
   accessToken: string | undefined,
@@ -758,7 +768,7 @@ export async function streamChatReply(
         // went stale the day DEFAULT_REMOTE_TIMEOUT_MS became 10s.
         "x-imotara-client-timeout-ms": String(timeoutMs),
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(withLocalTime(payload)),
       signal: ctrl.signal,
     });
 
@@ -1000,7 +1010,7 @@ export async function callImotaraAI(
             // Same contract as streamChatReply above.
             "x-imotara-client-timeout-ms": String(opts?.timeoutMs ?? DEFAULT_REMOTE_TIMEOUT_MS),
           },
-          body: JSON.stringify(chatReplyPayload),
+          body: JSON.stringify(withLocalTime(chatReplyPayload)),
         },
         opts?.timeoutMs ?? DEFAULT_REMOTE_TIMEOUT_MS,
       );
