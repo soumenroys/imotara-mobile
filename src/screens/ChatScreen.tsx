@@ -128,6 +128,7 @@ import {
   CONFUSED_EN_REGEX,
   isCrisisTier2,
   anyApostrophe,
+  straightApostrophes,
   isConfusedText,
   isStressText,
   detectPositiveText,
@@ -4066,7 +4067,10 @@ export default function ChatScreen() {
 
   const handleSend = (overrideText?: string) => {
     // Use ref value (always current) instead of state (may be stale due to async setState)
-    const trimmed = (overrideText ?? latestInputRef.current).trim();
+    // #204 (29 Nov 2026): ’ ‘ ʼ ＇ → ' ONCE, where the message enters — iPhone Smart Punctuation types
+    // "I’m lonely", and ~40 on-phone feeling / tone / offline-reply patterns (incl. the offline crisis reply's
+    // "can't go on") were written with a plain '. Crisis-card patterns accept both (#201).
+    const trimmed = straightApostrophes((overrideText ?? latestInputRef.current).trim());
     if (!trimmed) return;
     if (trimmed.length > CHAR_LIMIT) {
       Alert.alert("Message too long", `Please shorten your message to under ${CHAR_LIMIT} characters.`);
