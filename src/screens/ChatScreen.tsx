@@ -40,6 +40,7 @@ import { concreteLang, transcriptionLangHint, resolveReplyLang, callImotaraAI, s
 import { getInviteState, shouldOfferInvite } from "../notifications/checkInInvite";
 import { askForRating, getRatingState, shouldAskForRating } from "../feedback/ratingPrompt";
 import { warmWelcomeText } from "../lib/welcome/warmWelcome";
+import { STARTER_EMOJI, startersFor } from "../lib/welcome/starters";
 
 /**
  * Which language the welcome speaks before the person has typed anything.
@@ -6202,24 +6203,20 @@ export default function ChatScreen() {
 
               {/* Conversation starters */}
               <Text
-                style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 10, opacity: 0.7 }}
+                style={[{ fontSize: 11, color: colors.textSecondary, marginBottom: 10, opacity: 0.7 }, isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? { textAlign: "right", writingDirection: "rtl" } : null]}
               >
-                Not sure where to begin? Tap one:
+                {/* #205 (30 Nov 2026): heading + starters in the greeting's language ⇒ lib/welcome/starters.ts */}
+                {startersFor(welcomeLang(toneContext?.user?.preferredLang)).heading}
               </Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {[
-                  { emoji: "😔", label: "I'm feeling low today" },
-                  { emoji: "😰", label: "I'm stressed and overwhelmed" },
-                  { emoji: "😡", label: "Something really upset me" },
-                  { emoji: "😕", label: "I feel stuck and don't know what to do" },
-                  { emoji: "💬", label: "I just need to talk" },
-                  { emoji: "🌟", label: "Something good happened today" },
-                ].map(({ emoji, label }) => (
+              {/* Arabic / Hebrew / Urdu: the buttons line up from the right, like the greeting above them. */}
+              <View style={{ flexDirection: isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? "row-reverse" : "row", flexWrap: "wrap", gap: 8 }}>
+                {startersFor(welcomeLang(toneContext?.user?.preferredLang)).items.map((label, i) => ({ emoji: STARTER_EMOJI[i], label })).map(({ emoji, label }) => (
                   <TouchableOpacity
                     key={label}
                     onPress={() => handleSend(label)}
                     style={{
-                      flexDirection: "row",
+                      // #205: right-to-left starters put the emoji first, on the right
+                      flexDirection: isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? "row-reverse" : "row",
                       alignItems: "center",
                       paddingHorizontal: 12,
                       paddingVertical: 8,
@@ -6230,13 +6227,16 @@ export default function ChatScreen() {
                       marginBottom: 4,
                     }}
                   >
-                    <Text style={{ fontSize: 14, marginRight: 6 }}>{emoji}</Text>
+                    <Text style={[{ fontSize: 14 }, isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? { marginLeft: 6 } : { marginRight: 6 }]}>{emoji}</Text>
                     <Text style={{ fontSize: 12, color: colors.textPrimary }}>{label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              {/* Multilingual starters — shows Imotara understands Indian languages */}
+              {/* Multilingual starters — shows Imotara understands Indian languages.
+                  #205: only beside the ENGLISH starters — someone whose greeting and starters are already in
+                  their own language does not need a row of other languages. */}
+              {startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang === "en" && (<>
               <Text
                 style={{ fontSize: 11, color: colors.textSecondary, marginTop: 16, marginBottom: 8, opacity: 0.7 }}
               >
@@ -6274,6 +6274,7 @@ export default function ChatScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+              </>)}
             </View>
           )}
 
