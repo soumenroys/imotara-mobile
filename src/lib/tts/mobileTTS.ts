@@ -26,6 +26,7 @@ import { File, Paths }    from "expo-file-system";
 import { fetchWithTimeout } from "../fetchWithTimeout";
 import { MARATHI_HINT } from "../lang/devanagariHint";
 import { detectLangFromRomanHints } from "../../api/aiClient";
+import { ttsLangWithPunjabi } from "./punjabiRomanVoice";
 
 // ── BCP-47 map ────────────────────────────────────────────────────────────────
 // Only consulted for the on-device native-fallback path (Azure request
@@ -207,7 +208,8 @@ export function detectMessageLang(text: string, fallbackLang: string): string {
         // detection found nothing, and the detector returns "en" for genuine
         // English, so English replies are unaffected.
         const fromRoman = detectLangFromRomanHints(text);
-        if (fromRoman && fromRoman !== "en") return fromRoman;
+        // #205 (30 Nov 2026): Punjabi in English letters was read in a HINDI voice (0/3) ⇒ read-aloud only.
+        if (fromRoman && fromRoman !== "en") return ttsLangWithPunjabi(fromRoman, text);
         return fallbackLang; // genuinely English-looking — trust the app setting
     }
 
