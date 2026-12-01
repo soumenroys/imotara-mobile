@@ -491,7 +491,8 @@ function playChunkAndWait(file: File, rate: number, onStart?: () => void): Promi
                     allowsRecordingIOS:         false,
                     playsInSilentModeIOS:       true,
                     playThroughEarpieceAndroid: false,
-                    staysActiveInBackground:    true,
+                    // #227: false — Apple rejected 1.7.7 (2.5.4): no background audio mode, replies play only while open.
+                    staysActiveInBackground:    false,
                 });
                 const { sound } = await Audio.Sound.createAsync(
                     { uri: file.uri },
@@ -570,7 +571,7 @@ async function playSound(uri: string, onDone?: () => void, rate = 0.95): Promise
         allowsRecordingIOS:         false,
         playsInSilentModeIOS:       true,
         playThroughEarpieceAndroid: false, // loudspeaker, not earpiece
-        staysActiveInBackground:    true,  // keep session alive between plays
+        staysActiveInBackground:    false, // #227: no background audio (Apple 2.5.4); plays while the app is open
     });
     const { sound } = await Audio.Sound.createAsync(
         { uri },
@@ -845,7 +846,7 @@ export async function speakMessage(
         allowsRecordingIOS:         false,
         playsInSilentModeIOS:       true,
         playThroughEarpieceAndroid: false,
-        staysActiveInBackground:    true,
+        staysActiveInBackground:    false, // #227: no background audio (Apple 2.5.4)
     }).catch(() => {});
     // 🔑 The SETTLE GAP, which is the whole point of doing this here. iOS
     // moves the output route asynchronously, so what matters is how long it
