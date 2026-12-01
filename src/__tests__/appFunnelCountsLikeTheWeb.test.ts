@@ -18,6 +18,8 @@ describe("same step numbers as the website (never renumber)", () => {
       exitq_shown: 31, exitq_better_replies: 32, exitq_voice: 33, exitq_memory: 34, exitq_checkin: 35, exitq_other: 36, exitq_not_now: 37,
       // #214 Imotara is not a general chatbot (29 Nov 2026)
       different_tip_shown: 38, different_tip_close: 39, feeling_hint_shown: 40,
+      // #196 Share Imotara (1 Dec 2026) — 44 (arrival) is counted on the website
+      share_shown: 41, share_click: 42, share_menu_click: 43, share_arrival: 44,
     });
   });
   const web = join(__dirname, "../../../imotaraapp/src/lib/analytics/visitTally.ts");

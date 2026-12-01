@@ -45,7 +45,7 @@ describe("#191 app — when", () => {
   });
   it("the screen never asks during hands-free, in the invite's turn, or while an invite card is open", () => {
     expect(SCREEN).toContain("if (!cloudQuotaHit && trailing.length === 0 && !handsfreeRef.current && !exitAskedRef.current) {");
-    expect(SCREEN).toContain("otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion),");
+    expect(SCREEN).toContain("otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isShareLine),");
     expect(SCREEN).toContain("crisisInThread: userTexts.some((t) => detectMobileCrisisTier(t) > 0),");
   });
 });
