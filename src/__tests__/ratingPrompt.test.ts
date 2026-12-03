@@ -95,4 +95,10 @@ describe("ChatScreen asks only at a safe moment", () => {
     it("comes after the check-in invite decision, so the invite always wins the turn", () => {
         expect(src.indexOf("// ⭐ The rating prompt")).toBeGreaterThan(src.indexOf("const offer = shouldOfferInvite({"));
     });
+
+    it("#196 (owner 3 Dec, A): on a day the Share Imotara line was shown, the rating sheet waits", () => {
+        const block = src.slice(src.indexOf("// ⭐ The rating prompt"), src.indexOf("void askForRating();"));
+        expect(block).toContain("(await AsyncStorage.getItem(SHARE_LINE_KEY)) === localDay(now)");
+        expect(block).toMatch(/if \(!shareShownToday && shouldAskForRating\(\{/);
+    });
 });

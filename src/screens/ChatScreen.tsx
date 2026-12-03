@@ -4989,7 +4989,10 @@ export default function ChatScreen() {
             try {
               const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
               const now = Date.now();
-              if (shouldAskForRating({
+              // #196 (owner, 3 Dec 2026: A): one ask at a time — on a day the "Share Imotara" line
+              // was shown (even if closed with ×), the rating sheet waits for another day.
+              const shareShownToday = (await AsyncStorage.getItem(SHARE_LINE_KEY)) === localDay(now);
+              if (!shareShownToday && shouldAskForRating({
                 state: await getRatingState(now),
                 now,
                 userMessageCount: userTexts.length,
