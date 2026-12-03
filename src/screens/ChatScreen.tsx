@@ -7335,7 +7335,9 @@ export default function ChatScreen() {
                 haptic.tap();
                 void tallyFunnel("share_menu_click");
                 const pref = toneContext?.user?.preferredLang;
-                void shareImotara(pref && pref !== "auto" ? pref : "en");
+                // ⚠️ iOS drops a share sheet asked for while this menu (a Modal) is still fading out —
+                // simulator 3 Dec: the menu closed and nothing opened, twice. Ask after the fade.
+                setTimeout(() => { void shareImotara(pref && pref !== "auto" ? pref : "en"); }, 450);
               }}
               accessibilityRole="button"
               accessibilityLabel={shareCopy("en").menu}
