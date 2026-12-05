@@ -4,7 +4,7 @@ Paste the block below into **App Store Connect → App Review Information → No
 The demo sign-in lives in its own fields there — never put it in this file.
 Background for the payments wording: `docs/app-review-notes.md` (Connect, Guideline 3.1.3(d)).
 Approved by the owner 5 Dec 2026. Paths checked in the 1.7.8 code: Show Connect = Settings → Advanced (off by default);
-Hands-free mode = Settings → Experience; leaving the app pauses hands-free; cloud backup off by default.
+Hands-free = Settings → Experience → Voice input → 'Hands-free conversation' (seen on the iPhone simulator 5 Dec); leaving the app pauses hands-free; cloud backup off by default.
 
 ```
 Imotara 1.7.8 — notes for App Review
@@ -14,7 +14,7 @@ Fixed. 1.7.8 no longer declares "audio" in UIBackgroundModes. Spoken replies pla
 
 2. How to try voice
 - Voice: in Chat, tap the microphone, speak, and tap it again to send. Each reply has a speaker button to hear it read aloud.
-- Hands-free: Settings → Experience → Hands-free mode. After each reply the app listens for the next message, and it sends only when it actually heard speech. Tap the microphone to stop.
+- Hands-free: Settings → Experience → Voice input → Hands-free conversation. After each reply the app listens for the next message, and it sends only when it actually heard speech. Tap the microphone to stop.
 - New in 1.7.8: when someone talks instead of typing, the first replies are short, so they are easy to listen to.
 
 3. What else is new in 1.7.8
