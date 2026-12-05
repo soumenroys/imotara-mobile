@@ -62,6 +62,11 @@ export const FUNNEL_STEPS = {
     different_tip_shown: 38,
     different_tip_close: 39,
     feeling_hint_shown: 40,
+    // #196 (owner 1 Dec 2026): 'Share Imotara' — line shown · its button · the menu item · (44 = arrival via a shared link, counted on the website)
+    share_shown: 41,
+    share_click: 42,
+    share_menu_click: 43,
+    share_arrival: 44,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";
@@ -167,6 +172,11 @@ function touch(s: State, now: number): Visit {
     if (v && !v.sent) sendEvents(visitEvents(v, v.last).events);
     s.visit = { start: now, last: now, messages: 0, sent: null };
     return s.visit;
+}
+
+/** #196: the phone's first day with Imotara (its own calendar), or null if unknown. Read-only; ⛔ never sent. */
+export async function firstVisitDay(): Promise<string | null> {
+    return (await load()).firstDay ?? null;
 }
 
 /** App opened or back in the foreground: once per day, report "day N since first visit". */

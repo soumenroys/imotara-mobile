@@ -1,7 +1,8 @@
 // src/screens/ChatScreen.tsx
 import { onPersonalDataChanged } from "../lib/personalData";
 import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
-import { noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
+import { firstVisitDay, localDay, noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
+import { SHARE_LINE_KEY, isThanks, shareCopy, shareImotara, shouldOfferShare } from "../lib/growth/shareImotara";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "../lib/voiceFirst";
 import {
   View,
@@ -340,6 +341,9 @@ type ChatMessage = {
   /** #214 ④: the one-time grey line under a calm/happy reply ("Imotara noticed how you're feeling…"). */
   isFeelingHint?: boolean;
   hintLang?: string;
+  /** #196: the quiet "Share Imotara" line under a reply (after ❤️ or a thank-you). */
+  isShareLine?: boolean;
+  shareLang?: string;
   inviteLang?: string;
 };
 
@@ -2706,13 +2710,18 @@ export default function ChatScreen() {
     }).catch(() => { });
   }, []);
 
+  // #196 ①: a ❤️ on the newest reply may bring the "Share Imotara" line (rules in offerShareOnHeartRef).
+  const offerShareOnHeartRef = useRef<(messageId: string) => void>(() => {});
   const addReaction = useCallback((messageId: string, emoji: string) => {
     // Batch both state updates in a single React render to prevent UI jitter on Android.
     React.startTransition(() => {
       setReactions((prev) => {
         const next = new Map(prev);
         if (next.get(messageId) === emoji) next.delete(messageId);
-        else next.set(messageId, emoji);
+        else {
+          next.set(messageId, emoji);
+          if (emoji === "heart") setTimeout(() => offerShareOnHeartRef.current(messageId), 0);
+        }
         AsyncStorage.setItem(REACTIONS_KEY, JSON.stringify(Object.fromEntries(next))).catch(() => {});
         return next;
       });
@@ -2777,6 +2786,38 @@ export default function ChatScreen() {
     // #17 (26 Nov 2026): replies may name Imotara Connect only when this is on
     showConnect,
   } = useSettings();
+
+  // #196 "Share Imotara" (owner, 1 Dec 2026) — same words and rules as the website ⇒ lib/growth/shareImotara.
+  // ⛔ crisis anywhere in the conversation · first day · beside another card · hands-free · once per 30 days.
+  const isCardMessage = (m: ChatMessage) => Boolean(m.isCheckInInvite || m.isExitQuestion || m.isFeelingHint || m.isShareLine || m.isQuotaNotice);
+  async function shareLineFor(msgs: ChatMessage[], lastUserText: string): Promise<ChatMessage | null> {
+    if (handsfreeRef.current || msgs.some((m) => m.isShareLine)) return null;
+    const userTexts = msgs.filter((m) => m.from === "user").map((m) => m.text ?? "");
+    const offer = shouldOfferShare({
+      lastShownDay: await AsyncStorage.getItem(SHARE_LINE_KEY),
+      firstDay: await firstVisitDay(),
+      today: localDay(Date.now()),
+      crisisInThread: [...userTexts, lastUserText].some((t) => detectMobileCrisisTier(t) > 0),
+      otherCardShowing: msgs.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isFeelingHint),
+    });
+    if (!offer) return null;
+    await AsyncStorage.setItem(SHARE_LINE_KEY, localDay(Date.now()));
+    void tallyFunnel("share_shown");
+    const pref = toneContext?.user?.preferredLang;
+    return { id: `share-line-${Date.now()}`, from: "bot", text: "", timestamp: Date.now(), isShareLine: true, shareLang: pref && pref !== "auto" ? pref : detectLangFromScript(lastUserText) };
+  }
+  offerShareOnHeartRef.current = (messageId: string) => {
+    void (async () => {
+      try {
+        const real = messages.filter((m) => !isCardMessage(m));
+        const last = real[real.length - 1];
+        if (!last || last.id !== messageId || last.from !== "bot") return;
+        const lastUser = [...real].reverse().find((m) => m.from === "user")?.text ?? "";
+        const line = await shareLineFor(messages, lastUser);
+        if (line) setMessages((prev) => [...prev, { ...line, timestamp: (last.timestamp ?? Date.now()) + 2 }]);
+      } catch { /* never in the way of the conversation */ }
+    })();
+  };
 
   // #185 voice first — same rule as the website (lib/voiceFirst.ts): a saved choice wins; otherwise
   // voice where it can work. On a phone the mic works only with "Online transcription" on.
@@ -4873,7 +4914,7 @@ export default function ChatScreen() {
                 userMessageCount: userTexts.length,
                 saidGoodbye: isGoodbye(trimmed),
                 crisisInThread: userTexts.some((t) => detectMobileCrisisTier(t) > 0),
-                otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion),
+                otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isShareLine),
               });
               if (ask) {
                 exitAskedRef.current = true;
@@ -4901,7 +4942,7 @@ export default function ChatScreen() {
                 // on the simulator 29 Nov the server sent none for 3 happy replies, the phone said "joy".
                 emotion: finalEmotion ?? userEmotion,
                 crisisInThread: userTexts.some((t) => detectMobileCrisisTier(t) > 0),
-                otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isFeelingHint),
+                otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isFeelingHint || m.isShareLine),
                 userMessageCount: userTexts.length,
               });
               if (show) {
@@ -4919,6 +4960,13 @@ export default function ChatScreen() {
                 });
               }
             } catch { /* never let the hint get in the way of a reply */ }
+          }
+          // 💌 #196 ②: a thank-you ⇒ maybe the quiet "Share Imotara" line under this reply (rules in shareLineFor).
+          if (trailing.length === 0 && isThanks(trimmed)) {
+            try {
+              const line = await shareLineFor(messages, trimmed);
+              if (line) trailing.push({ ...line, timestamp: botTimestamp + 1 });
+            } catch { /* never let it get in the way of a reply */ }
           }
           // 🌿 #16 C: remember what this conversation is about (a topic KEY from a closed
           //    list, asked separately — the reply is untouched). Crisis ⇒ no card, ever.
@@ -4941,7 +4989,10 @@ export default function ChatScreen() {
             try {
               const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
               const now = Date.now();
-              if (shouldAskForRating({
+              // #196 (owner, 3 Dec 2026: A): one ask at a time — on a day the "Share Imotara" line
+              // was shown (even if closed with ×), the rating sheet waits for another day.
+              const shareShownToday = (await AsyncStorage.getItem(SHARE_LINE_KEY)) === localDay(now);
+              if (!shareShownToday && shouldAskForRating({
                 state: await getRatingState(now),
                 now,
                 userMessageCount: userTexts.length,
@@ -6033,6 +6084,30 @@ export default function ChatScreen() {
                   colors={colors}
                   onDone={(thanks) => { retire(); if (thanks) toastRef.current?.show(thanks, "info"); }}
                 />
+              );
+            }
+            if (message.isShareLine) {
+              const sc = shareCopy(message.shareLang);
+              const rtl = sc.dir === "rtl";
+              return (
+                <View style={{ marginStart: 44, marginEnd: 16, marginTop: -4, marginBottom: 10, flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                  <Text style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, writingDirection: sc.dir, textAlign: rtl ? "right" : "left" }}>{sc.line}</Text>
+                  <TouchableOpacity
+                    onPress={() => { void tallyFunnel("share_click"); void shareImotara(sc.lang); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={sc.button}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>{sc.button}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setMessages((prev) => prev.filter((m) => m.id !== message.id))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>×</Text>
+                  </TouchableOpacity>
+                </View>
               );
             }
             if (message.isFeelingHint) {
@@ -7254,6 +7329,25 @@ export default function ChatScreen() {
               <Text style={{ color: user ? colors.textPrimary : colors.primary, fontSize: 14 }} numberOfLines={1}>
                 {user ? `Sign out${user.email ? ` (${user.email})` : ""}` : "Sign in"}
               </Text>
+            </TouchableOpacity>
+
+            {/* #196 (owner, 1 Dec 2026): Share Imotara — always here, share without being asked */}
+            <TouchableOpacity
+              onPress={() => {
+                setShowHeaderMenu(false);
+                haptic.tap();
+                void tallyFunnel("share_menu_click");
+                const pref = toneContext?.user?.preferredLang;
+                // ⚠️ iOS drops a share sheet asked for while this menu (a Modal) is still fading out —
+                // simulator 3 Dec: the menu closed and nothing opened, twice. Ask after the fade.
+                setTimeout(() => { void shareImotara(pref && pref !== "auto" ? pref : "en"); }, 450);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={shareCopy("en").menu}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+            >
+              <Ionicons name="share-social-outline" size={17} color={colors.textSecondary} />
+              <Text style={{ color: colors.textPrimary, fontSize: 14 }} numberOfLines={1}>{shareCopy("en").menu}</Text>
             </TouchableOpacity>
 
             {/* Search */}
