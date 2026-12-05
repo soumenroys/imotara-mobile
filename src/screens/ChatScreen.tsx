@@ -65,6 +65,7 @@ import { shouldShowWelcomeBack, welcomeBackText } from "../lib/welcome/welcomeBa
 import { noteSession, readDismissed, readLastSession, markDismissed, type PhoneLastSession } from "../lib/welcome/lastSession";
 import { keepTransientCards } from "../lib/chat/keepTransientCards";
 import { appendOnce } from "../lib/chat/appendOnce";
+import { nextSpokenState, spokenFields, type SpokenState } from "../lib/chat/spokenTurn";
 import { syncDotState } from "../lib/chat/syncDot";
 import { chatSurfaceLang, moodGlimpseDisplay } from "../lib/chat/moodGlimpseText";
 import { isCheckInReminderEnabled, isSnoozed } from "../notifications/checkInReminder";
@@ -2266,6 +2267,10 @@ export default function ChatScreen() {
   // handleSend closure from the moment recording started — stale isTyping state —
   // which could bypass the double-send guard on timer-triggered stops.
   const handleSendRef = useRef<(overrideText?: string) => void>(() => {});
+  // #229 (owner, 5 Dec 2026): set by the mic / hands-free paths just before they send, read
+  // once by handleSend ⇒ the server keeps the first replies of a SPOKEN conversation short.
+  const pendingSpokenRef = useRef(false);
+  const spokenStateRef = useRef<SpokenState | null>(null);
   useEffect(() => { handleSendRef.current = handleSend; }); // no dep array — every render
 
   // Stable callback ([] deps) so stopRecording's useCallback doesn't re-create on
@@ -2273,7 +2278,7 @@ export default function ChatScreen() {
   const onTranscript = useCallback((text: string) => {
       emptyTurnsRef.current = 0; // a turn produced words — start the count over
       if (handsfreeRef.current) {
-        setTimeout(() => handleSendRef.current(text), 80);
+        setTimeout(() => { pendingSpokenRef.current = true; handleSendRef.current(text); }, 80);
         return;
       }
       // Returns what the composer now holds, so a caller that also sends can
@@ -2315,7 +2320,7 @@ export default function ChatScreen() {
           // as it sends — so sending `text` alone would discard whatever the
           // person had already typed, without ever showing that it was lost.
           const toSend = insertText();
-          setTimeout(() => handleSendRef.current(toSend), 80);
+          setTimeout(() => { pendingSpokenRef.current = true; handleSendRef.current(toSend); }, 80);
         } else {
           insertText();
         }
@@ -4161,6 +4166,10 @@ export default function ChatScreen() {
   const CHAR_LIMIT = 2000;
 
   const handleSend = (overrideText?: string) => {
+    // #229: read the "spoken" mark ONCE and clear it before any early return, so it can
+    // never stick to a later typed message.
+    const spokenNow = pendingSpokenRef.current;
+    pendingSpokenRef.current = false;
     // Use ref value (always current) instead of state (may be stale due to async setState)
     // #204 (29 Nov 2026): ’ ‘ ʼ ＇ → ' ONCE, where the message enters — iPhone Smart Punctuation types
     // "I’m lonely", and ~40 on-phone feeling / tone / offline-reply patterns (incl. the offline crisis reply's
@@ -4176,6 +4185,9 @@ export default function ChatScreen() {
     if (isTyping || isSendingRef.current) return;
     // #77d: anonymous count only (+1 message in this visit) — no text, no id.
     void noteMessageSent();
+    // #229: spoken messages in a row (a typed one or a 30-min pause starts over).
+    spokenStateRef.current = nextSpokenState(spokenStateRef.current, spokenNow, Date.now());
+    const spokenExtra = spokenFields(spokenStateRef.current, spokenNow);
 
     // The person has moved on, so stop reading the previous reply aloud.
     //
@@ -4434,6 +4446,8 @@ export default function ChatScreen() {
             threadId: localUserScopeId || undefined,
             userId: localUserScopeId || undefined,
             // #17 (26 Nov 2026): the reply may name Imotara Connect only when this person can see it
+            // #229: spoken + spokenTurn, only for a message from the mic / hands-free
+            ...spokenExtra,
             connectVisible: showConnect === true,
           };
 
@@ -4548,6 +4562,7 @@ export default function ChatScreen() {
                 threadId: localUserScopeId || undefined,
                 userId: localUserScopeId || undefined,
                 accessToken: sendToken, // same reason as the stream above
+                spoken: spokenExtra, // #229
                 timeoutMs: apiTimeoutMs,
                 connectVisible: showConnect === true,
               });
