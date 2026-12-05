@@ -191,6 +191,10 @@ type CallAIOptions = {
   // #17 (26 Nov 2026): the person's Show Connect switch (#108, off by default).
   // The server names Imotara Connect only when this is true AND a companion exists.
   connectVisible?: boolean;
+
+  // #229 (5 Dec 2026): only for a message that came from the mic / hands-free — see
+  // lib/chat/spokenTurn.ts. Missing ⇒ the server replies exactly as before.
+  spoken?: { spoken?: true; spokenTurn?: number };
 };
 
 function normalizeToneContext(
@@ -998,6 +1002,10 @@ export async function callImotaraAI(
         ...(toneContext?.user?.responseStyle ? { responseStyle: toneContext.user.responseStyle } : {}),
         // #17 (26 Nov 2026): see CallAIOptions.connectVisible
         connectVisible: opts?.connectVisible === true,
+        // #229: see CallAIOptions.spoken
+        ...(opts?.spoken?.spoken === true && typeof opts.spoken.spokenTurn === "number"
+          ? { spoken: true, spokenTurn: opts.spoken.spokenTurn }
+          : {}),
       };
 
       const chatRes = await fetchWithTimeout(
