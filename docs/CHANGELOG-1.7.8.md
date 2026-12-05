@@ -1,10 +1,12 @@
 # Imotara app 1.7.8 (build 178) — prepared 29 Nov 2026
 
-Release branch `release/1.7.8` = main (1.7.7) + the four branches below. NOT built, NOT submitted — owner decides when.
+Release branch `release/1.7.8` = main (1.7.7) + the branches below (5 Dec: + #196 share, + #229 spoken). NOT built, NOT submitted — owner decides when.
 
 ## New
 - **Imotara is not a general chatbot (#214)** — one line on the first-visit welcome screen; now and then a "Why Imotara is different" tip above the message box (never on the first day, at most once a day, closable, never beside a crisis card); once, a quiet line under a calm or happy reply ("Imotara noticed how you're feeling, not just your words…"). 22 languages, same wording as the website. Counted anonymously (steps 38–40).
 - **Your local time (#213)** — every reply request carries the phone's hour and minute (nothing else), so a reply never calls 3:50 at night "a quiet afternoon", and a direct "what time of day is it?" is answered correctly (server #215, already live).
+- **Short replies at the start of a spoken conversation (#229)** — a mic / voice-mode / hands-free message tells the server it was spoken and which spoken message in a row it is (a typed message, or a gap over 30 minutes, starts the count again). Server switch `IMOTARA_SPOKEN_OPENING` goes on with the next web batch. Proof 5 Dec: 22 languages, 264 replies — replies 1–2 ≈ 2 sentences, no stories in replies 1–5.
+- **Share Imotara (#196)** — a quiet line after ❤️ or a thank-you, plus a menu item; never near a crisis, never on the first day, at most once in 30 days, closable. No rating request on a day the share line showed. The menu item opens the share sheet on iPhone too.
 
 ## Fixed
 - **Arabic, Hebrew, Urdu (#207)** — the whole screen no longer flips right-to-left while the app's own labels are English; replies and translated cards keep their own direction. Anyone flipped by an earlier version is reset on the next launch.
@@ -25,27 +27,39 @@ Release branch `release/1.7.8` = main (1.7.7) + the four branches below. NOT bui
 ## Google Play — "What's new" (≤500 characters)
 
 ```
-Imotara now shows, now and then, what makes it different from a general chatbot.
+See what makes Imotara different from a general chatbot.
+
+Talking instead of typing? The first replies are now short and easy to listen to.
+
+Share Imotara with a friend from the menu.
+
+The first screen comes in your language, and support cards appear in all 22 languages.
 
 Replies know the time of day where you are.
 
-Your feelings are understood however your keyboard types apostrophes, like I’m or can’t.
+Apostrophes like I’m or can’t are understood on every keyboard.
 
-Arabic, Hebrew and Urdu: the screen stays easy to read, and your messages and replies keep their own direction.
+Arabic, Hebrew and Urdu: the screen stays easy to read.
 
-The newest reply now always scrolls fully into view.
+The newest reply always scrolls fully into view.
 ```
 
 ## App Store — "What's New in This Version"
 
 ```
-Imotara now shows, now and then, what makes it different from a general chatbot.
+See what makes Imotara different from a general chatbot.
+
+Talking instead of typing? The first replies are now short and easy to listen to.
+
+Share Imotara with a friend from the menu.
+
+The first screen comes in your language, and support cards appear in all 22 languages.
 
 Replies know the time of day where you are.
 
-Your feelings are understood however your keyboard types apostrophes, like I’m or can’t.
+Apostrophes like I’m or can’t are understood on every keyboard.
 
-Arabic, Hebrew and Urdu: the screen stays easy to read, and your messages and replies keep their own direction.
+Arabic, Hebrew and Urdu: the screen stays easy to read.
 
-The newest reply now always scrolls fully into view.
+The newest reply always scrolls fully into view.
 ```
