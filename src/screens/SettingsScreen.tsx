@@ -3340,7 +3340,7 @@ function SettingsScreenContent() {
                                 user: { ...(toneContext?.user || {}), name: t },
                             })
                         }
-                        placeholder="e.g., Soumen"
+                        placeholder="e.g., Sam"
                         placeholderTextColor={colors.textSecondary}
                         autoCorrect={false}
                         style={{

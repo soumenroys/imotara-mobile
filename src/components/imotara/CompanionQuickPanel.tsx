@@ -248,7 +248,7 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
               <TextInput
                 value={toneContext?.user?.name ?? ""}
                 onChangeText={(t) => setUser({ name: t })}
-                placeholder="e.g., Soumen"
+                placeholder="e.g., Sam"
                 placeholderTextColor={colors.textSecondary}
                 autoCorrect={false}
                 style={[styles.input, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.surface }]}
