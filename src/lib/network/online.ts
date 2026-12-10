@@ -18,7 +18,37 @@ import { useEffect, useState } from "react";
 export type Connectivity = "online" | "offline" | "unknown";
 
 let current: Connectivity = "unknown";
+/**
+ * 🔴 #235 (owner, 10 Dec 2026): "it says the network is not available while
+ * every other app works, and replies on the device."
+ *
+ * "offline" has two very different sources, and only ONE of them may stop the
+ * app from TRYING:
+ *
+ *   no_connection — the OS says there is no network at all (airplane mode, no
+ *                   wifi and no data). A request cannot leave the phone, so
+ *                   skipping it costs nothing and keeps the on-device reply
+ *                   instant (UX-10, the reason fetchWithTimeout checks first).
+ *   unreachable   — there IS a network, but a reachability CHECK said no:
+ *                   Android's own "validated" flag (false behind many VPNs,
+ *                   Private DNS, some ISPs/wifi that block Google's check,
+ *                   and for a moment at every wifi<->data handover) or, on
+ *                   iOS, one probe of /api/health. Other apps don't consult
+ *                   that flag — they just try, and they work.
+ *
+ * ⚠️ Before this, both meant "skip": fetchWithTimeout threw OfflineError
+ * without sending anything, so no real request could ever succeed and prove
+ * the network was fine (noteReachedTheInternet is only called on success) —
+ * the app LOCKED ITSELF offline until the OS flag changed. That is exactly the
+ * expensive error the note below names. The banner still follows `current`.
+ */
+export type OfflineKind = "no_connection" | "unreachable";
+let offlineKind: OfflineKind | null = null;
 const listeners = new Set<(c: Connectivity) => void>();
+
+function offlineKindOf(state: { isConnected: boolean | null }): OfflineKind {
+  return state.isConnected === false ? "no_connection" : "unreachable";
+}
 
 function classify(state: { isConnected: boolean | null; isInternetReachable: boolean | null }): Connectivity {
   // isInternetReachable stays null until NetInfo has actually probed, so it
@@ -170,8 +200,10 @@ function attach() {
       consecutiveOfflineProbes += 1;
       // ⛔ Not yet. One failed probe is not evidence of a dead network.
       if (consecutiveOfflineProbes < OFFLINE_CONFIRMATIONS) return;
+      offlineKind = offlineKindOf(state);
     } else {
       consecutiveOfflineProbes = 0;
+      offlineKind = null;
     }
 
     publish(next);
@@ -191,6 +223,7 @@ function attach() {
  */
 export function noteReachedTheInternet(): void {
   consecutiveOfflineProbes = 0;
+  offlineKind = null;
   publish("online");
 }
 
@@ -234,7 +267,14 @@ export function getConnectivity(): Connectivity {
  * state must never look like "definitely offline".
  */
 export function isDefinitelyOffline(): boolean {
-  return current === "offline";
+  // #235: only when the OS reports NO network. A failed reachability check is
+  // not "definitely" anything — the real request is the honest test.
+  return current === "offline" && offlineKind === "no_connection";
+}
+
+/** Why the app last went offline (null while online). For counts/labels only. */
+export function getOfflineKind(): OfflineKind | null {
+  return current === "offline" ? offlineKind : null;
 }
 
 export function subscribeConnectivity(fn: (c: Connectivity) => void): () => void {
@@ -243,8 +283,9 @@ export function subscribeConnectivity(fn: (c: Connectivity) => void): () => void
 }
 
 /** Test seam. Not for app code. */
-export function __setConnectivityForTest(c: Connectivity): void {
+export function __setConnectivityForTest(c: Connectivity, kind: OfflineKind = "no_connection"): void {
   current = c;
+  offlineKind = c === "offline" ? kind : null;
 }
 
 /**

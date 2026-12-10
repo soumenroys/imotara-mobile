@@ -74,6 +74,8 @@ import { SignInPrompt } from "../auth/SignInPrompt";
 import { shouldOfferSignIn } from "../auth/signInTiming";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
+import { reportReplyFallback } from "../lib/network/fallbackBeacon";
+import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
 import {
     detectMemories,
     addMemory,
@@ -4533,6 +4535,19 @@ export default function ChatScreen() {
                 ));
               }
               remote = { ok: true, replyText: streamResult.text, analysisSource: "cloud" };
+            } else if (streamResult.partialText) {
+              // 🔑 #235 (owner, 10 Dec 2026): the line dropped AFTER real words
+              // arrived. The person has already read them; deleting them and
+              // starting over (up to another full wait, often ending on the
+              // on-device reply) was worse twice over. Keep the reply up to its
+              // last finished sentence — the web has done this since 9 Oct.
+              streamedText = streamResult.partialText;
+              if (streamingMsgIdRef.current) {
+                setMessages((prev) => prev.map((m) =>
+                  m.id === streamingMsgIdRef.current ? { ...m, text: normalizeReplyPunctuation(streamResult.partialText!) } : m,
+                ));
+              }
+              remote = { ok: true, replyText: streamResult.partialText, analysisSource: "cloud" };
             } else {
               // Streaming failed — remove any partial message and fall back to non-streaming
               if (streamingMsgIdRef.current) {
@@ -4594,11 +4609,16 @@ export default function ChatScreen() {
           // lib/chat/localSourceLabel.ts. This is the same triple the honest
           // toast below already uses, so the label and the toast can no longer
           // disagree with each other.
+          // #235: "offline" only when the PHONE says there is no network. A
+          // failed reachability check while other apps work is not "offline".
           const localReason: LocalReason = cloudQuotaHit
             ? "quota"
-            : !isOnline
+            : isDefinitelyOffline()
               ? "offline"
               : "cloud_failed";
+
+          // #235: count it (platform + reason only — see fallbackBeacon.ts).
+          if (cloudFailed) reportReplyFallback(cloudQuotaHit ? "quota" : "server");
 
           if (cloudFailed && isOnline && !cloudQuotaHit) {
             toastRef.current?.show("Couldn't connect — used on-device mode.", "error");
@@ -5072,6 +5092,8 @@ export default function ChatScreen() {
           // and the other two branches were unreachable. The cause now comes
           // from the error's type — see replyFallbackNotice.
           toastRef.current?.show(replyFallbackNotice(error), "info");
+          // #235: count it — reason from the error's TYPE, never its words.
+          reportReplyFallback(classifyNetworkFailure(error) ?? "server");
 
           const wantsCloud = analysisMode !== "local" && cloudSyncAllowed;
           const wantsInsights = emotionInsightsEnabled;
@@ -5115,7 +5137,7 @@ export default function ChatScreen() {
             // that produced "Imotara (offline)" on a phone with wifi AND mobile
             // data on. If NetInfo says we have a connection, the failure was
             // ours, not theirs, and the label must not say otherwise.
-            localReason: isOnline ? "cloud_failed" : "offline",
+            localReason: isDefinitelyOffline() ? "offline" : "cloud_failed", // #235
 
             // ✅ parity metadata for local fallback
             reflectionSeed,
