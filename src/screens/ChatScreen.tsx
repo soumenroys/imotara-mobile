@@ -4618,7 +4618,7 @@ export default function ChatScreen() {
               : "cloud_failed";
 
           // #235: count it (platform + reason only — see fallbackBeacon.ts).
-          if (cloudFailed) reportReplyFallback(cloudQuotaHit ? "quota" : "server");
+          if (cloudFailed) reportReplyFallback(cloudQuotaHit ? "quota" : isDefinitelyOffline() ? "offline" : "server");
 
           if (cloudFailed && isOnline && !cloudQuotaHit) {
             toastRef.current?.show("Couldn't connect — used on-device mode.", "error");
