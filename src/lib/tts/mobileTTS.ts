@@ -1125,6 +1125,8 @@ export interface StreamingSpeech {
 export function startStreamingSpeech(o: {
     gender: string | undefined;
     lang: string;              // the person's concrete language setting
+    /** The person's own message — tie-breaker for shared scripts (hi/mr, ar/ur, zh/ja). */
+    userText?: string;
     rate: number;
     pitch: number;
     accessToken: string | undefined;
@@ -1149,6 +1151,7 @@ export function startStreamingSpeech(o: {
     let abandoned = false;
     let finalText = "";
     let lang = o.lang;           // fixed at the first chunk — one voice for the whole reply
+    const userLang = o.userText ? detectMessageLang(o.userText, o.lang) : undefined;
     let myGen = -1;
     let controller: AbortController | null = null;
     let fetchInFlight = false;
@@ -1226,7 +1229,7 @@ export function startStreamingSpeech(o: {
             if (chunkIndex > 0 && !needMore && finishedSentenceEnd(text) - spokenEnd < REST_MAX) return;
             const prefix = text.slice(0, end);
             const detected = detectMessageLang(prefix, o.lang);
-            const why = earlySpeechBlocker(prefix, detected, o.lang);
+            const why = earlySpeechBlocker(prefix, detected, o.lang, userLang);
             if (why) { blocked = why; console.log(`[mobileTTS] early speech paused (${why}) — rest waits for the final text`); return; }
             const chunk = stripMarkdown(text.slice(spokenEnd, end)).trim();
             if (!started) { lang = detected; begin(); }

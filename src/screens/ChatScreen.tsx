@@ -2988,7 +2988,7 @@ export default function ChatScreen() {
     let settle: () => void = () => {};
     const settled = new Promise<void>((r) => { settle = r; });
     const live = startStreamingSpeech({
-      gender: g, lang: l, rate: ttsRate, pitch: ttsPitch,
+      gender: g, lang: l, userText: rawUserText, rate: ttsRate, pitch: ttsPitch,
       accessToken: currentGuestToken(),
       useNeuralVoice: VOICE_QUALITY_IS_TIER_BLIND,
       emotion: mapUserEmotionForTTS(cloudEmotionFromUserText(rawUserText || "")),

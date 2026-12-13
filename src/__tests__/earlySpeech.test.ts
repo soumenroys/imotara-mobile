@@ -94,3 +94,22 @@ describe("accented Latin is Latin", () => {
     expect(earlySpeechBlocker("তুমি café তে ছিলে। ", "bn", "bn")).toBe("latin-in-script");
   });
 });
+
+describe("shared scripts: the person's own message breaks the tie (setting 'auto' ⇒ chosen 'en')", () => {
+  it("Hindi message, Hindi reply ⇒ early", () => {
+    expect(earlySpeechBlocker("मैं यहाँ हूँ। ", "hi", "en", "hi")).toBeNull();
+  });
+  it("Marathi message, reply start not yet recognisably Marathi ⇒ wait (old path decides on the whole reply)", () => {
+    expect(earlySpeechBlocker("मी इथे। ", "hi", "en", "mr")).toBe("ambiguous-language");
+  });
+  it("Marathi message, Marathi reply ⇒ early", () => {
+    expect(earlySpeechBlocker("मी इथे आहे। ", "mr", "en", "mr")).toBeNull();
+  });
+  it("Japanese message, Japanese reply ⇒ early; kanji-only start for a Japanese speaker ⇒ wait", () => {
+    expect(earlySpeechBlocker("大丈夫だよ。", "ja", "en", "ja")).toBeNull();
+    expect(earlySpeechBlocker("大丈夫。", "zh", "en", "ja")).toBe("ambiguous-language");
+  });
+  it("Urdu message, Urdu reply ⇒ early", () => {
+    expect(earlySpeechBlocker("میں یہاں ہوں۔ ", "ur", "en", "ur")).toBeNull();
+  });
+});

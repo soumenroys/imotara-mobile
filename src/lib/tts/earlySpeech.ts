@@ -82,8 +82,10 @@ const AMBIGUOUS_DETECTED = new Set(["hi", "mr", "ar", "ur", "zh", "ja"]);
  * @param prefix   the finished part of the reply (normalized exactly as the final text will be)
  * @param detected detectMessageLang(prefix, chosen)
  * @param chosen   the person's concrete language setting
+ * @param userLang the language of the person's OWN message (same detector) — the tie-breaker for
+ *                 scripts shared by two languages, when the setting is "auto" (13 Dec 2026)
  */
-export function earlySpeechBlocker(prefix: string, detected: string, chosen: string): string | null {
+export function earlySpeechBlocker(prefix: string, detected: string, chosen: string, userLang?: string): string | null {
     if (/[*`#[\]]/.test(prefix)) return "markdown";
     let latin = 0;
     const scripts = new Set<string>();
@@ -98,7 +100,8 @@ export function earlySpeechBlocker(prefix: string, detected: string, chosen: str
         // A non-Latin reply: any English letter or a second script is what #197 repairs.
         if (latin > 0) return "latin-in-script";
         if (scripts.size > 1 || scripts.has("other")) return "mixed-script";
-        if (AMBIGUOUS_DETECTED.has(detected) && detected !== chosen) return "ambiguous-language";
+        // Shared script: early only when the setting OR the person's own message names the same language.
+        if (AMBIGUOUS_DETECTED.has(detected) && detected !== chosen && detected !== userLang) return "ambiguous-language";
         return null;
     }
     if (latin === 0) return "no-letters";
