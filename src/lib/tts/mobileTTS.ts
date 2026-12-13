@@ -453,10 +453,6 @@ export function splitIntoSpeechChunks(text: string, firstMax = 110, restMax = 24
  * the old path waited for the whole clip before the first sound. Now the app asks the server for a
  * short-lived sealed link (same body, same checks, `?ticket=1`) and hands that link to the player,
  * which starts as soon as the first bytes arrive.
- * 🔑 FIRST CLIP OF A REPLY ONLY (chunkIndex 0) — the one the person is waiting on. Later clips are
- *   downloaded ahead while earlier ones play (gapless today); streaming them adds risk, not speed.
- *   Measured on Apple's player (13 Dec): it starts after ~30 KB or at the clip's end, so the first-
- *   clip gain there is ~0.3–0.9 s; Android's player needs less data.
  *
  * ⚖️ Same voice, same words, same speed — only WHEN playback starts changes. Every failure of the new
  * path falls back to the old one for that chunk (download, then play), so it can never cost a reply:
@@ -478,7 +474,6 @@ async function fetchChunkAudio(
 ): Promise<ChunkAudio> {
     const gen = _generation;   // a stop/supersede bumps it — a clip that loads after that is dropped
     const plain = () => fetchChunkAudioPlain(text, lang, gender, accessToken, signal, emotion, chunkIndex, speed);
-    if (chunkIndex !== 0) return plain();
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
     const res = await fetch(
