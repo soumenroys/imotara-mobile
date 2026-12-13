@@ -68,22 +68,24 @@ const fromFile = () => ea.__players.filter((p: any) => typeof p.source?.uri === 
 
 const TWO = "আমি তোমার কথা শুনছি। আজ দিনটা খুব ভারী লাগছে, তাই না? একটু থামো, শ্বাস নাও, আমি এখানে আছি। তুমি যা বলবে আমি মন দিয়ে শুনব, তাড়া নেই।";
 
-describe("🔑 the player gets the sealed link, not a finished download", () => {
-    it("every chunk is played from its link, same body as before, words unchanged, in order", async () => {
+describe("🔑 the FIRST clip is played from its sealed link; later clips are downloaded ahead, as before", () => {
+    it("chunk 0 streams, the rest download; same body as before, words unchanged, in order", async () => {
         let done = false;
         void speakMessage("m1", TWO, "male", "bn", () => { done = true; }, 0.95, 1.0, "tok");
         await drive(() => done);
         expect(done).toBe(true);
-        const tickets = calls.filter((c) => c.url.endsWith("?ticket=1"));
-        expect(tickets.length).toBeGreaterThanOrEqual(2);
-        expect(calls.some((c) => c.url.endsWith("/api/tts"))).toBe(false);          // no plain download needed
-        expect(tickets.map((c) => c.body.text).join(" ").replace(/\s+/g, " ")).toBe(TWO);
-        expect(tickets.map((c) => c.body.chunkIndex)).toEqual(tickets.map((_, i) => i)); // quota counts the reply once
-        expect(tickets.every((c) => c.body.speed === 0.95 && c.body.lang === "bn" && c.body.gender === "male")).toBe(true);
-        expect(streamed().length).toBe(tickets.length);
-        expect(streamed().map((p: any) => p.source.uri)).toEqual(tickets.map((_, i) => `https://imotaraapp.vercel.app/api/tts?t=sealed${i}`.replace("https://imotaraapp.vercel.app", (process.env.EXPO_PUBLIC_IMOTARA_API_BASE_URL ?? "https://imotaraapp.vercel.app").replace(/\/$/, ""))));
-        expect(streamed().every((p: any) => p.rate === 1)).toBe(true);              // Azure made the speed — no stretch
-        expect(streamed().every((p: any) => p.removed)).toBe(true);                 // every clip released after playing
+        const tts = calls.filter((c) => /\/api\/tts(\?ticket=1)?$/.test(c.url));
+        expect(tts.length).toBeGreaterThanOrEqual(2);
+        expect(tts[0].url.endsWith("?ticket=1")).toBe(true);                          // first clip: sealed link
+        expect(tts.slice(1).every((c) => c.url.endsWith("/api/tts"))).toBe(true);     // the rest: downloaded
+        expect(tts.map((c) => c.body.text).join(" ").replace(/\s+/g, " ")).toBe(TWO);
+        expect(tts.map((c) => c.body.chunkIndex)).toEqual(tts.map((_, i) => i));     // quota counts the reply once
+        expect(tts.every((c) => c.body.speed === 0.95 && c.body.lang === "bn" && c.body.gender === "male")).toBe(true);
+        expect(streamed().length).toBe(1);
+        expect(streamed()[0].source.uri).toMatch(/\/api\/tts\?t=sealed0$/);
+        expect(streamed()[0].rate).toBe(1);                                          // Azure made the speed — no stretch
+        expect(streamed()[0].removed).toBe(true);                                    // released after playing
+        expect(fromFile().length).toBe(tts.length - 1);
     });
 });
 
@@ -131,15 +133,25 @@ describe("⚖️ every failure of the new path lands on the old one", () => {
 });
 
 describe("🛑 stop", () => {
-    it("pressing stop releases the playing clip AND the one loaded ahead — nothing plays later", async () => {
+    it("pressing stop while the first clip plays releases it — nothing plays later", async () => {
         void speakMessage("m6", TWO, "male", "bn", () => {}, 0.95, 1.0, "tok");
-        for (let i = 0; i < 40 && streamed().length < 2; i++) await tick();
-        expect(streamed().length).toBe(2);              // chunk 1 playing, chunk 2 loaded ahead
-        expect(streamed()[1].playing).toBe(false);
+        for (let i = 0; i < 40 && !(streamed()[0]?.playing); i++) await tick();
+        expect(streamed()[0].playing).toBe(true);
         stopSpeaking();
         for (let i = 0; i < 10; i++) await tick();
-        expect(streamed().every((p: any) => p.removed)).toBe(true);
-        expect(streamed().some((p: any) => p.playing)).toBe(false);
+        expect(streamed()[0].removed).toBe(true);
+        expect(ea.__players.some((p: any) => p.playing)).toBe(false);
+    });
+    it("a stop while the first clip is still LOADING drops it when it arrives", async () => {
+        let release: (v: any) => void = () => {};
+        ticketAnswer = () => new Promise((r) => { release = r; });
+        void speakMessage("m8", "Short one.", "female", "en", () => {}, 0.95, 1.0, "tok");
+        for (let i = 0; i < 10; i++) await tick();
+        stopSpeaking();
+        release(jsonRes({ url: "/api/tts?t=late", speedApplied: true }));
+        for (let i = 0; i < 10; i++) await tick();
+        expect(ea.__players.some((p: any) => p.playing)).toBe(false);
+        expect(ea.__players.every((p: any) => p.removed)).toBe(true);
     });
 });
 
