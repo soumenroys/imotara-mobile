@@ -153,7 +153,7 @@ import { buildCrisisShownReport, crisisCardsToReport, sendCrisisShownReport } fr
 import { CRISIS_CARD_COLORS } from "../lib/safety/crisisCardColors";
 import { detectCountryCode } from "../lib/safety/detectCountry";
 import { detectAdultContent, buildAdultSafetyRefusal } from "../lib/safety/adultContentGuard";
-import { speakMessage, stopSpeaking, currentSpeakingId } from "../lib/tts/mobileTTS";
+import { speakMessage, stopSpeaking, currentSpeakingId, startStreamingSpeech, type StreamingSpeech } from "../lib/tts/mobileTTS";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -843,6 +843,25 @@ function mapUserEmotionForTTS(local?: string): string | undefined {
   if (p === "neutral") return "neutral";
   if (p === "confused") return undefined; // no reasonable canonical match — default style
   return local;
+}
+
+// The cloud reply's emotion when the server sends none — always the case for a STREAMED reply — from
+// the person's own words. Moved out of handleSend unchanged (13 Dec 2026) so early speech (Option A)
+// picks the SAME voice tone before the reply arrives that the finished reply would have used.
+function cloudEmotionFromUserText(raw: string): string | undefined {
+  const t = raw.toLowerCase().replace(/\s+/g, " ");
+  if (HI_STRESS_REGEX.test(raw)) return "stressed";
+  if (isSadText(raw)) return "sad";
+  if (
+    isConfusedText(raw) ||
+    /\bsamajh nahi aa raha\b/.test(t) ||
+    /\bsamajh nahi aa rahi\b/.test(t) ||
+    /\bkya karu\b/.test(t) ||
+    /\bkya karoon\b/.test(t)
+  ) {
+    return "confused";
+  }
+  return undefined;
 }
 
 // ✅ DEV-ONLY QA helper (debug gated)
@@ -2197,6 +2216,9 @@ export default function ChatScreen() {
   // Hands-free mode
   const [handsfree, setHandsfree] = useState(false);
   const handsfreeRef = React.useRef(false);
+  // Option A (13 Dec 2026): the reply being spoken while it streams — abandoned on undo / failure / throw.
+  const liveSpeechRef = React.useRef<StreamingSpeech | null>(null);
+  const liveSettleRef = React.useRef<(() => void) | null>(null);
   // Whether this screen is the one on screen. The mic must never open, or stay
   // open, for a screen nobody is looking at — and "mounted" is not the same
   // thing: a screen you navigated away from is still mounted.
@@ -2925,16 +2947,79 @@ export default function ChatScreen() {
   //     into an unhandled rejection instead. Whether that catch is the right
   //     home for a TTS failure is a separate question; this refactor is not the
   //     place to change it silently.
+  // ── Shared by BOTH automatic read-aloud paths (speakReplyIfEnabled and Option A's early speech) so
+  //    the rule, the voice and the notices cannot drift apart (handsfreeAutoReadMatrix.test.ts).
+  //    Plain functions, not useCallback: they must see THIS render's settings (see below).
+  const shouldReadReplyAloud = async (): Promise<boolean> => {
+    const autoRead = await AsyncStorage.getItem("imotara.tts.autoRead.v1").catch(() => "0");
+    return handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current);
+  };
+  const replyVoice = () => ({
+    g: toneContext?.companion?.enabled
+      ? toneContext?.companion?.gender
+      : (toneContext?.user?.gender as string | undefined),
+    l: concreteLang(toneContext?.user?.preferredLang),
+  });
+  const autoNoVoiceNotice = (l: string) => {
+    setPreparingSpeechId(null);
+    // #185 (28 Nov 2026): AUTOMATIC reading (voice mode, auto-read, hands-free) tells this once per
+    // language per app session — voice mode is now the default, and a guest whose language has no
+    // device voice was told after EVERY reply. A tap on a reply's speaker still says it every time.
+    if (noVoiceToldRef.current.has(l)) return;
+    noVoiceToldRef.current.add(l);
+    toastRef.current?.show("Voice not available for this language on your device. Either install this language in your mobile or login into Imotara account from Settings", "info");
+  };
+
+  // 🗣️ Option A (owner, 13 Dec 2026): speak while the reply is still arriving.
+  //
+  // Same "should this reply be read aloud" rule, voice, language, speed, tone and callbacks as
+  // speakReplyIfEnabled below — only WHEN it starts changes. The tone comes from the person's own
+  // words (cloudEmotionFromUserText): a streamed reply carries no server emotion, so that is exactly
+  // what the finished reply would have used. Returns null when the reply would not be read aloud.
+  //
+  // 🔑 onDone waits for `settled` — the point where the old code started speaking — before the mic
+  // reopens, so hands-free never opens the mic while handleSend is still finishing the turn.
+  const startLiveSpeechIfEnabled = async (
+    rawUserText: string,
+  ): Promise<{ live: StreamingSpeech; settle: () => void } | null> => {
+    if (!(await shouldReadReplyAloud())) return null;
+    const { g, l } = replyVoice();
+    let shownId: string | null = null;
+    let settle: () => void = () => {};
+    const settled = new Promise<void>((r) => { settle = r; });
+    const live = startStreamingSpeech({
+      gender: g, lang: l, rate: ttsRate, pitch: ttsPitch,
+      accessToken: currentGuestToken(),
+      useNeuralVoice: VOICE_QUALITY_IS_TIER_BLIND,
+      emotion: mapUserEmotionForTTS(cloudEmotionFromUserText(rawUserText || "")),
+      onStart: () => { setPreparingSpeechId(null); if (shownId) setSpeakingMessageId(shownId); },
+      onDone: () => {
+        setPreparingSpeechId(null); setSpeakingMessageId(null);
+        void settled.then(() => reopenMicIfHandsfree());
+      },
+      onUnavailable: () => autoNoVoiceNotice(l),
+      onVoiceQuotaReached: () => { toastRef.current?.show(VOICE_QUOTA_NUDGE, "info"); },
+    });
+    const wrapped: StreamingSpeech = {
+      setMessageId: (id) => { shownId = id; setPreparingSpeechId(id); live.setMessageId(id); },
+      update: (t) => live.update(t),
+      finish: (t) => live.finish(t),
+      abandon: () => {
+        live.abandon();
+        setPreparingSpeechId(null); setSpeakingMessageId(null);
+        settle();
+      },
+      get startedEarly() { return live.startedEarly; },
+    };
+    return { live: wrapped, settle };
+  };
+
   const speakReplyIfEnabled = async (
     botMessage: { id: string; text?: string },
     emotion: string | undefined,
   ) => {
-    const autoRead = await AsyncStorage.getItem("imotara.tts.autoRead.v1").catch(() => "0");
-    if ((handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current)) && botMessage.text) {
-      const g = toneContext?.companion?.enabled
-        ? toneContext?.companion?.gender
-        : (toneContext?.user?.gender as string | undefined);
-      const l = concreteLang(toneContext?.user?.preferredLang);
+    if ((await shouldReadReplyAloud()) && botMessage.text) {
+      const { g, l } = replyVoice();
       setPreparingSpeechId(botMessage.id);
       speakMessage(
         botMessage.id, botMessage.text, g, l,
@@ -2942,15 +3027,7 @@ export default function ChatScreen() {
         ttsRate, ttsPitch, currentGuestToken(),
         () => { setPreparingSpeechId(null); setSpeakingMessageId(botMessage.id); },
         VOICE_QUALITY_IS_TIER_BLIND,
-        () => {
-          setPreparingSpeechId(null);
-          // #185 (28 Nov 2026): AUTOMATIC reading (voice mode, auto-read, hands-free) tells this once per
-          // language per app session — voice mode is now the default, and a guest whose language has no
-          // device voice was told after EVERY reply. A tap on a reply's speaker still says it every time.
-          if (noVoiceToldRef.current.has(l)) return;
-          noVoiceToldRef.current.add(l);
-          toastRef.current?.show("Voice not available for this language on your device. Either install this language in your mobile or login into Imotara account from Settings", "info");
-        },
+        () => autoNoVoiceNotice(l),
         mapUserEmotionForTTS(emotion),
         () => { toastRef.current?.show(VOICE_QUOTA_NUDGE, "info"); },
       ).catch((e: unknown) => {
@@ -4488,6 +4565,11 @@ export default function ChatScreen() {
             // ── Streaming path (fast perceived response) ──────────────────────
             streamingMsgIdRef.current = null;
             let streamedText = "";
+            // 🗣️ Option A: speak finished sentences while the rest is still arriving (null ⇒ not read aloud).
+            liveSpeechRef.current?.abandon();
+            const liveStart = await startLiveSpeechIfEnabled(trimmed);
+            liveSpeechRef.current = liveStart?.live ?? null;
+            liveSettleRef.current = liveStart?.settle ?? null;
 
             // 🔑 guestAccessToken, not accessToken (25 Oct 2026): a guest's chat
             //    carried NO token, so the server could neither record it nor apply
@@ -4511,6 +4593,7 @@ export default function ChatScreen() {
                   setIsTyping(false);
                   setMessages((prev) => [...prev, streamMsg]);
                   smoothScrollToBottom(scrollViewRef);
+                  liveSpeechRef.current?.setMessageId(newId);
                 } else {
                   // Update streaming message in place
                   streamedText = accumulated;
@@ -4518,13 +4601,16 @@ export default function ChatScreen() {
                     m.id === streamingMsgIdRef.current ? { ...m, text: normalizeReplyPunctuation(accumulated) } : m,
                   ));
                 }
+                // The SAME normalization the finished reply gets (normalizeReplyPunctuation of the trimmed
+                // text) ⇒ what is spoken early is character-for-character the start of the final reply.
+                liveSpeechRef.current?.update(normalizeReplyPunctuation(accumulated).trimStart());
               },
               Math.min(apiTimeoutMs, 25_000),
               undoAbortCtrl.signal,
             );
 
             // If user pressed Undo — discard everything silently
-            if (undoAbortCtrl.signal.aborted) return;
+            if (undoAbortCtrl.signal.aborted) { liveSpeechRef.current?.abandon(); liveSpeechRef.current = null; return; }
 
             if (streamResult.ok && streamResult.text.trim().length > 0) {
               // Streaming succeeded — ensure final text is applied
@@ -4535,6 +4621,8 @@ export default function ChatScreen() {
                 ));
               }
               remote = { ok: true, replyText: streamResult.text, analysisSource: "cloud" };
+              // = botMessage.text below (replyText = normalizeReplyPunctuation(remote.replyText.trim())).
+              liveSpeechRef.current?.finish(normalizeReplyPunctuation(String(streamResult.text).trim()));
             } else if (streamResult.partialText) {
               // 🔑 #235 (owner, 10 Dec 2026): the line dropped AFTER real words
               // arrived. The person has already read them; deleting them and
@@ -4548,7 +4636,12 @@ export default function ChatScreen() {
                 ));
               }
               remote = { ok: true, replyText: streamResult.partialText, analysisSource: "cloud" };
+              liveSpeechRef.current?.finish(normalizeReplyPunctuation(String(streamResult.partialText).trim()));
             } else {
+              // The streamed reply is thrown away ⇒ so is anything spoken from it; the new reply is
+              // read aloud by speakReplyIfEnabled exactly as before.
+              liveSpeechRef.current?.abandon();
+              liveSpeechRef.current = null;
               // Streaming failed — remove any partial message and fall back to non-streaming
               if (streamingMsgIdRef.current) {
                 setMessages((prev) => prev.filter((m) => m.id !== streamingMsgIdRef.current));
@@ -4801,20 +4894,7 @@ export default function ChatScreen() {
                   }
 
                   // 2) If backend didn't send emotion, derive from input text (safe fallback)
-                  const t = raw.toLowerCase().replace(/\s+/g, " ");
-                  if (HI_STRESS_REGEX.test(raw)) return "stressed";
-                  if (isSadText(raw)) return "sad";
-                  if (
-                    isConfusedText(raw) ||
-                    /\bsamajh nahi aa raha\b/.test(t) ||
-                    /\bsamajh nahi aa rahi\b/.test(t) ||
-                    /\bkya karu\b/.test(t) ||
-                    /\bkya karoon\b/.test(t)
-                  ) {
-                    return "confused";
-                  }
-
-                  return undefined;
+                  return cloudEmotionFromUserText(raw);
                 })()
               : source === "local"
                 ? (() => {
@@ -4884,7 +4964,7 @@ export default function ChatScreen() {
             ...(compatibility ? { meta: { compatibility } } : {}),
           };
 
-          if (!mountedRef.current) return;
+          if (!mountedRef.current) { liveSpeechRef.current?.abandon(); liveSpeechRef.current = null; return; }
 
           addToHistory({
             id: botMessage.id,
@@ -5075,8 +5155,21 @@ export default function ChatScreen() {
           // list grows (same window as "New messages ↓"); a finger on the list cancels it at once.
           pinToBottomUntilRef.current = Date.now() + PIN_TO_BOTTOM_MS;
           smoothScrollToBottom(scrollViewRef);
-          await speakReplyIfEnabled(botMessage, finalEmotion);
+          const live = liveSpeechRef.current;
+          liveSpeechRef.current = null;
+          if (live && streamId && source === "cloud" && botMessage.text) {
+            // Already speaking (or handed to speakMessage at the stream's end) — the turn is settled,
+            // so the hands-free mic may reopen once speech ends.
+            liveSettleRef.current?.();
+          } else {
+            live?.abandon();
+            await speakReplyIfEnabled(botMessage, finalEmotion);
+          }
+          liveSettleRef.current = null;
         } catch (error) {
+          liveSpeechRef.current?.abandon();
+          liveSpeechRef.current = null;
+          liveSettleRef.current = null;
           // Undo abort — discard silently, no local fallback
           if (undoAbortCtrl.signal.aborted) return;
 

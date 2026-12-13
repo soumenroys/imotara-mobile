@@ -42,8 +42,11 @@ describe("the 2x2 matrix: who speaks, and who reopens the mic", () => {
         // The condition is a plain OR with exactly ONE more disjunct: #185 voice mode with the
         // speaker on (owner, 28 Nov 2026 — the person chose to talk, and the speaker switch sits
         // right under the mic). Anything else added here breaks silence-by-default.
-        const m = CODE.match(/if \(\(handsfreeRef\.current \|\| autoRead\w* === "1" \|\| \(inputModeRef\.current === "voice" && voiceReadAloudRef\.current\)\) && botMessage\.text\)/g);
-        expect(m).not.toBeNull();
+        // 13 Dec 2026: the OR lives in shouldReadReplyAloud, used by both automatic paths.
+        const m = CODE.match(/return handsfreeRef\.current \|\| autoRead\w* === "1" \|\| \(inputModeRef\.current === "voice" && voiceReadAloudRef\.current\);/g);
+        expect(m).toHaveLength(1);
+        expect(CODE).toMatch(/if \(\(await shouldReadReplyAloud\(\)\) && botMessage\.text\)/);
+        expect(CODE).toMatch(/if \(!\(await shouldReadReplyAloud\(\)\)\) return null;/);
     });
 
     it("the mic is only reopened for HANDS-FREE, never for auto-read alone", () => {
