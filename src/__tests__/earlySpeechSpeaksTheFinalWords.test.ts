@@ -15,7 +15,7 @@ beforeEach(() => {
     requests = [];
     ea.__players.length = 0;
     (global as any).fetch = jest.fn(async (url: string, init: any) => {
-        if (String(url).endsWith("/api/tts")) {
+        if (/\/api\/tts(\?ticket=1)?$/.test(String(url))) {   // old-server answer (audio) to either address
             requests.push(JSON.parse(init.body));
             return { ok: true, status: 200, headers: { get: (h: string) => (h.toLowerCase() === "x-imotara-speed" ? "applied" : null) }, arrayBuffer: async () => new ArrayBuffer(8) };
         }

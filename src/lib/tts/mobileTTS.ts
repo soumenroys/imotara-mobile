@@ -407,6 +407,7 @@ async function stopAll(): Promise<void> {
     _fetchAbort?.abort();
     _fetchAbort = null;
     Speech.stop();
+    unloadPreparedSounds();
     if (_soundObject) {
         await _soundObject.unloadAsync().catch(() => {});
         _soundObject = null;
@@ -445,7 +446,101 @@ export function splitIntoSpeechChunks(text: string, firstMax = 110, restMax = 24
     return chunks.length > 0 ? chunks : [text];
 }
 
+/**
+ * 🔑 PLAY-WHILE-DOWNLOADING (Option A, owner 13 Dec 2026).
+ *
+ * The HD voices (bn hi ta te kn) start sending audio in ~0.5 s but take 2–11 s to FINISH a clip, and
+ * the old path waited for the whole clip before the first sound. Now the app asks the server for a
+ * short-lived sealed link (same body, same checks, `?ticket=1`) and hands that link to the player,
+ * which starts as soon as the first bytes arrive.
+ *
+ * ⚖️ Same voice, same words, same speed — only WHEN playback starts changes. Every failure of the new
+ * path falls back to the old one for that chunk (download, then play), so it can never cost a reply:
+ *   • an older server ignores `?ticket` and answers with audio ⇒ used as-is (content-type check);
+ *   • ticket refused (413 long text / 503 / 404 / 405) ⇒ plain POST;
+ *   • the player cannot open the link ⇒ plain POST.
+ * ⛔ 429 (quota) and other errors are NOT retried — they throw exactly as before.
+ * 🔴 The server can switch tickets off (it then just answers with audio) — no app release needed.
+ */
 async function fetchChunkAudio(
+    text: string,
+    lang: string,
+    gender: string | undefined,
+    accessToken: string | undefined,
+    signal: AbortSignal,
+    emotion?: string,
+    chunkIndex?: number,
+    speed?: number,
+): Promise<ChunkAudio> {
+    const gen = _generation;   // a stop/supersede bumps it — a clip that loads after that is dropped
+    const plain = () => fetchChunkAudioPlain(text, lang, gender, accessToken, signal, emotion, chunkIndex, speed);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+    const res = await fetch(
+        `${apiBase()}/api/tts?ticket=1`,
+        { method: "POST", headers, body: JSON.stringify({
+            text, lang, gender: gender ?? "neutral",
+            ...(emotion ? { emotion } : {}),
+            ...(typeof chunkIndex === "number" ? { chunkIndex } : {}),
+            ...(typeof speed === "number" && isFinite(speed) ? { speed } : {}),
+        }), signal },
+    );
+    const type = res.headers?.get?.("content-type") ?? "";
+    if (res.ok && !/application\/json/i.test(type)) {
+        // An older server (or tickets switched off): this IS the audio, exactly as the plain path.
+        const speedApplied = res.headers?.get?.("x-imotara-speed") === "applied";
+        return { buf: await res.arrayBuffer(), speedApplied };
+    }
+    if (!res.ok) {
+        if (TICKET_FALLBACK_STATUSES.has(res.status)) return plain();
+        throw new Error(`TTS API ${res.status}`);
+    }
+    let url: string | undefined;
+    let speedApplied = false;
+    try {
+        const j = (await res.json()) as { url?: unknown; speedApplied?: unknown };
+        if (typeof j.url === "string" && j.url.startsWith("/api/tts?t=")) url = j.url;
+        speedApplied = j.speedApplied === true;
+    } catch { /* malformed — plain path below */ }
+    if (!url) return plain();
+    if (signal.aborted) throw abortError();
+    let sound: Audio.Sound;
+    try {
+        // Loads (first bytes buffered) but does not play — the clip before it may still be playing.
+        ({ sound } = await Audio.Sound.createAsync(
+            { uri: `${apiBase()}${url}` },
+            { shouldPlay: false, rate: devicePlaybackRate(speed ?? 0.95, speedApplied), shouldCorrectPitch: devicePlaybackRate(speed ?? 0.95, speedApplied) !== 1.0, volume: 1.0 },
+        ));
+    } catch (e) {
+        if (signal.aborted) throw abortError();
+        console.warn("[mobileTTS] streamed clip did not open — downloading it instead:", e);
+        return plain();
+    }
+    if (signal.aborted || gen !== _generation) {
+        sound.unloadAsync().catch(() => {});
+        throw abortError();
+    }
+    _preparedSounds.add(sound);
+    return { sound, speedApplied };
+}
+
+/** Ticket answers that mean "use the old path for this chunk", not "the voice failed". */
+const TICKET_FALLBACK_STATUSES = new Set([404, 405, 413, 503]);
+
+function abortError(): Error {
+    const e = new Error("Aborted");
+    e.name = "AbortError";
+    return e;
+}
+
+/** Loaded-but-not-yet-played clips. stopAll()/stopSpeaking() unload them so none plays later. */
+const _preparedSounds = new Set<Audio.Sound>();
+function unloadPreparedSounds(): void {
+    for (const s of _preparedSounds) s.unloadAsync().catch(() => {});
+    _preparedSounds.clear();
+}
+
+async function fetchChunkAudioPlain(
     text: string,
     lang: string,
     gender: string | undefined,
@@ -465,7 +560,7 @@ async function fetchChunkAudio(
     // Option A (owner, 13 Dec 2026): the person's voice speed, spoken by AZURE. Stretching the finished
     // audio on the phone (0.95× by default, iOS time-domain) is what made the voice sound metallic.
     speed?: number,
-): Promise<ChunkAudio> {
+): Promise<{ buf: ArrayBuffer; speedApplied: boolean }> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
     const res = await fetch(
@@ -484,7 +579,73 @@ async function fetchChunkAudio(
     return { buf: await res.arrayBuffer(), speedApplied };
 }
 
-export type ChunkAudio = { buf: ArrayBuffer; speedApplied: boolean };
+export type ChunkAudio =
+    | { buf: ArrayBuffer; speedApplied: boolean; sound?: undefined }
+    | { sound: Audio.Sound; speedApplied: boolean; buf?: undefined };
+
+/** Plays one chunk either way it arrived: a loaded streaming clip, or downloaded bytes via a file. */
+function playChunkAudio(audio: ChunkAudio, fileName: string, rate: number, onStart?: () => void): Promise<void> {
+    if (audio.sound) return playPreparedAndWait(audio.sound, onStart);
+    const file = new File(Paths.cache, fileName);
+    // ⚠️ SDK 58: File.write() became async — writeSync keeps "file complete before playback".
+    file.writeSync(new Uint8Array(audio.buf));
+    return playChunkAndWait(file, rate, onStart);
+}
+
+/**
+ * Same contract as playChunkAndWait, for a clip already loaded from the sealed link: resolves when it
+ * finishes, or when stopAll() unsticks it.
+ * 🔴 A STREAM CAN STALL (network drops mid-clip) — a downloaded file never could. Without a guard the
+ * reply would hang silently forever. If the position stops moving for STALL_MS while not finished,
+ * this rejects, and the caller's existing fallback speaks the rest in the device voice.
+ */
+const STALL_MS = 10_000;
+function playPreparedAndWait(sound: Audio.Sound, onStart?: () => void): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+        _resolveCurrentChunk = resolve;
+        _preparedSounds.delete(sound);
+        let lastPos = -1;
+        let lastMove = Date.now();
+        let done = false;
+        const finish = (err?: unknown) => {
+            if (done) return;
+            done = true;
+            clearInterval(watchdog);
+            sound.unloadAsync()
+                .catch(() => {})
+                .finally(() => {
+                    if (_soundObject === sound) _soundObject = null;
+                    if (_resolveCurrentChunk === resolve) _resolveCurrentChunk = null;
+                    if (err) reject(err); else resolve();
+                });
+        };
+        const watchdog = setInterval(() => {
+            if (_resolveCurrentChunk !== resolve) { finish(); return; }   // stopped from outside
+            if (Date.now() - lastMove > STALL_MS) finish(new Error("streamed clip stalled"));
+        }, 1000);
+        (async () => {
+            try {
+                await Audio.setAudioModeAsync({
+                    allowsRecordingIOS:         false,
+                    playsInSilentModeIOS:       true,
+                    playThroughEarpieceAndroid: false,
+                    staysActiveInBackground:    false, // #227
+                });
+                _soundObject = sound;
+                sound.setOnPlaybackStatusUpdate((status) => {
+                    if (!status.isLoaded) return;
+                    if (status.positionMillis !== lastPos) { lastPos = status.positionMillis; lastMove = Date.now(); }
+                    if (status.didJustFinish) finish();
+                });
+                lastMove = Date.now();
+                await sound.playAsync();
+                onStart?.();
+            } catch (err) {
+                finish(err);
+            }
+        })();
+    });
+}
 
 /** The device playback rate for one chunk: 1.0 when Azure already spoke at the chosen speed. */
 export function devicePlaybackRate(chosenRate: number, speedApplied: boolean): number {
@@ -915,8 +1076,8 @@ export async function speakMessage(
             if (myGen !== _generation) return; // stopped/superseded
 
             const t0  = Date.now();
-            const { buf, speedApplied } = await queue.shift()!;
-            console.log(`[mobileTTS] chunk ${i + 1}/${chunks.length} fetched in ${Date.now() - t0}ms bytes=${buf.byteLength}`);
+            const audio = await queue.shift()!;
+            console.log(`[mobileTTS] chunk ${i + 1}/${chunks.length} fetched in ${Date.now() - t0}ms ${audio.sound ? "streaming" : `bytes=${audio.buf.byteLength}`}`);
 
             if (myGen !== _generation) return;
 
@@ -925,15 +1086,12 @@ export async function speakMessage(
 
             // Alternate filenames so writing the prefetched next chunk never
             // clobbers the file the previous chunk might still be playing.
-            const file = new File(Paths.cache, `imotara_tts_${i % 2}.mp3`);
-            // ⚠️ SDK 58: File.write() became async — writeSync keeps "file complete before playback".
-            file.writeSync(new Uint8Array(buf));
             if (i === 0) {
                 // The number the complaint is actually about: how long the
                 // person waited between the reply landing and hearing anything.
                 console.log(`[mobileTTS] TIME TO FIRST SOUND ${Date.now() - tSpeakStart}ms (transliterate=${translitMs}ms)`);
             }
-            await playChunkAndWait(file, devicePlaybackRate(rate, speedApplied), i === 0 ? onStart : undefined);
+            await playChunkAudio(audio, `imotara_tts_${i % 2}.mp3`, devicePlaybackRate(rate, audio.speedApplied), i === 0 ? onStart : undefined);
 
             if (myGen !== _generation) return;
             playedChunks = i + 1;
@@ -956,6 +1114,7 @@ export async function speakMessage(
             return;
         }
         console.warn("[mobileTTS] Azure TTS failed, falling back to native:", err);
+        unloadPreparedSounds();   // clips loaded ahead must never play over the device voice
         // Previously always spoke the full original `text` here, so a failure
         // partway through a multi-chunk reply made the fallback repeat
         // already-heard content from the very start (confirmed live 2026-08-14:
@@ -1085,6 +1244,7 @@ export function stopSpeaking(): void {
     _fetchAbort?.abort();
     _fetchAbort = null;
     Speech.stop();
+    unloadPreparedSounds();
     _soundObject?.unloadAsync().catch(() => {});
     _soundObject = null;
     if (_resolveCurrentChunk) {
@@ -1259,13 +1419,11 @@ export function startStreamingSpeech(o: {
                 }
                 const item = queue.shift()!;
                 if (queue.length === 0) { needMore = true; pump(); }
-                const { buf, speedApplied } = await item.p;
-                if (!current()) return;
+                const audio = await item.p;
+                if (!current()) { if (audio.sound) audio.sound.unloadAsync().catch(() => {}); return; }
                 pump();
-                const file = new File(Paths.cache, `imotara_tts_s${chunkIndex % 2}_${item.end}.mp3`);
-                file.writeSync(new Uint8Array(buf));
-                if (first) console.log(`[mobileTTS] EARLY SPEECH first sound at +${Date.now() - tStart}ms (lang=${lang})`);
-                await playChunkAndWait(file, devicePlaybackRate(o.rate, speedApplied), first ? o.onStart : undefined);
+                if (first) console.log(`[mobileTTS] EARLY SPEECH first sound at +${Date.now() - tStart}ms (lang=${lang}${audio.sound ? ", streaming" : ""})`);
+                await playChunkAudio(audio, `imotara_tts_s${chunkIndex % 2}_${item.end}.mp3`, devicePlaybackRate(o.rate, audio.speedApplied), first ? o.onStart : undefined);
                 first = false;
                 if (!current()) return;
                 playedEnd = item.end;
@@ -1277,6 +1435,7 @@ export function startStreamingSpeech(o: {
             if (!current()) return;
             failed = true;
             console.warn("[mobileTTS] early speech failed, falling back to the device voice:", err);
+            unloadPreparedSounds();
             if (err instanceof Error && /\bTTS API 429\b/.test(err.message)) {
                 try { o.onVoiceQuotaReached?.(); } catch { /* never block the fallback */ }
             }

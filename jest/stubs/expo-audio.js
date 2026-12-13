@@ -1,7 +1,7 @@
 // Test stub for expo-audio (native module 'ExpoAudio' is unavailable under Jest).
 // Only the surface src/lib/audio/av.ts touches. Tests can swap behaviour through
 // `__controls` (e.g. make prepareToRecordAsync reject for one source).
-const controls = { refuseSources: new Set(), lastRecorderOptions: [], modes: [] };
+const controls = { refuseSources: new Set(), lastRecorderOptions: [], modes: [], refuseUri: null /* RegExp: createAudioPlayer throws for a matching {uri} */ };
 
 class AudioRecorder {
   constructor(options) { this.options = options; this._uri = null; this.isRecording = false; this.released = false; controls.lastRecorderOptions.push(options); }
@@ -33,7 +33,10 @@ const players = [];
 module.exports = {
   __controls: controls,
   __players: players,
-  createAudioPlayer: (source) => { const p = new Player(source); players.push(p); return p; },
+  createAudioPlayer: (source) => {
+    if (controls.refuseUri && source && typeof source.uri === "string" && controls.refuseUri.test(source.uri)) throw new Error("player refused " + source.uri);
+    const p = new Player(source); players.push(p); return p;
+  },
   setAudioModeAsync: async (m) => { controls.modes.push(m); },
   requestRecordingPermissionsAsync: async () => ({ granted: true, canAskAgain: true, status: "granted" }),
   getRecordingPermissionsAsync: async () => ({ granted: true, canAskAgain: true, status: "granted" }),
