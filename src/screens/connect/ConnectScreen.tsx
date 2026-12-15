@@ -2203,6 +2203,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     const [sending, setSending] = useState(false);
     const [remaining, setRemaining] = useState<number | null>(null);
     const [totalCreditedMin, setTotalCreditedMin] = useState<number | null>(null);
+    const creditBaseRef = useRef<number | null>(null);
     const [displaySeconds, setDisplaySeconds] = useState<number | null>(null);
     const [status, setStatus] = useState(session.status);
     const [showEmergency, setShowEmergency] = useState(false);
@@ -2301,6 +2302,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             .then((d) => {
                 if (!active || !d.ok) return;
                 setTotalCreditedMin(Number(d.total_credited_minutes ?? 0));
+                creditBaseRef.current = d.credit_base_minutes != null ? Number(d.credit_base_minutes) : null;
                 setRemaining(Number(d.remaining_minutes ?? 0));
             })
             .catch(() => {});
@@ -2443,10 +2445,17 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     // minutes_used (the user side gets remaining_minutes directly from
                     // tick responses instead — see the 60s billing tick effect below).
                     if (session.user_id !== userId) {
-                        setTotalCreditedMin((tc) => {
-                            if (tc !== null) setRemaining(Math.max(0, tc - Number(updated.minutes_used)));
-                            return tc;
-                        });
+                        // #261: translated minutes use 1.1 bought minutes — subtract the
+                        // bought-minute count when the server sends it.
+                        const creditUsed = (updated as { credit_minutes_used?: number | null }).credit_minutes_used;
+                        if (creditUsed != null && creditBaseRef.current !== null) {
+                            setRemaining(Math.max(0, +(creditBaseRef.current - Number(creditUsed)).toFixed(1)));
+                        } else {
+                            setTotalCreditedMin((tc) => {
+                                if (tc !== null) setRemaining(Math.max(0, tc - Number(updated.minutes_used)));
+                                return tc;
+                            });
+                        }
                     }
                 }
             })
@@ -2470,6 +2479,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                         }).then((r) => r.json()).then((d) => {
                             if (cancelled || !d.ok) return;
                             setTotalCreditedMin(Number(d.total_credited_minutes ?? 0));
+                creditBaseRef.current = d.credit_base_minutes != null ? Number(d.credit_base_minutes) : null;
                             setRemaining(Number(d.remaining_minutes ?? 0));
                         }).catch(() => {});
                     } else if (Date.now() - lastTickAtRef.current < 55_000) {
@@ -2735,7 +2745,11 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     .single();
                 if (error) {
                     setInput(text);
-                    showToast("Please try again.");
+                    // #261 F4: the database refuses messages while billing ticks have
+                    // stopped (row-level-security refusal, code 42501).
+                    showToast(error.code === "42501"
+                        ? "Reconnecting to the session… please try again in a moment."
+                        : "Please try again.");
                 } else if (sentMsg) {
                     // Optimistic append: prevents the message being invisible if the Realtime
                     // INSERT event is dropped (network partition, WebSocket reconnect lag).
@@ -2778,15 +2792,16 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     function toggleTranslation() {
         if (translateToggleInFlight || session.base_rate_per_min == null || !accessToken) return;
         const targetEnabled = !translationEnabled;
-        const baseRate = Number(session.base_rate_per_min);
-        const newRate = targetEnabled ? +(baseRate * 1.10).toFixed(4) : baseRate;
         const isConsultant = session.user_id !== userId;
-        const sym = CURRENCY_SYMBOLS[session.currency_code ?? "INR"] ?? "₹";
+        // #261: only the client (who pays for it in minutes) can turn it on.
+        if (targetEnabled && isConsultant) return;
 
         Alert.alert(
             targetEnabled ? "Turn On Auto-Translation" : "Turn Off Auto-Translation",
-            `Rate: ${sym}${rate.toFixed(2)}/min → ${sym}${newRate.toFixed(2)}/min. Takes effect from the next billing minute, not immediately.` +
-                (isConsultant ? " This changes the rate the other person is charged, not you." : ""),
+            (targetEnabled
+                ? "Translation uses 10% more of your minutes (1 minute uses 1.1). The price per minute doesn't change."
+                : "Minutes are used at the normal pace again.") +
+                " Takes effect from the next billing minute.",
             [
                 { text: "Cancel", style: "cancel" },
                 {
@@ -2893,8 +2908,9 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     </TouchableOpacity>
                 )}
                 {/* Mid-session auto-translation toggle — only for sessions that opted in
-                    at booking (base_rate_per_min set). Either party may toggle, reversibly. */}
-                {isActive && session.base_rate_per_min != null && (
+                    at booking (base_rate_per_min set). #261: only the client (who pays for it
+                    in minutes) can turn it ON; either party can turn it off. */}
+                {isActive && session.base_rate_per_min != null && (session.user_id === userId || translationEnabled) && (
                     <TouchableOpacity
                         onPress={toggleTranslation}
                         disabled={translateToggleInFlight}
@@ -4241,9 +4257,10 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                                 <Text style={[s.cardBio, { fontSize: 12, flex: 1 }]}>
                                                     {displayName} · {new Date(h.created_at).toLocaleDateString()} · {h.type} · {Math.round(h.minutes_used ?? 0)} min
                                                     {(() => {
-                                                        const rateRaw = h.rate_per_min as number | null | undefined;
-                                                        const rate = rateRaw != null ? rateRaw : earnings?.rate_per_min;
-                                                        const earned = rate != null ? rate * (h.minutes_used ?? 0) * 0.80 : null;
+                                                        // #261: what was actually credited — the platform fee is
+                                                        // per companion and never shown to them.
+                                                        const creditedRaw = (h as { consultant_credited?: number | null }).consultant_credited;
+                                                        const earned = creditedRaw != null ? Number(creditedRaw) : null;
                                                         return earned != null ? ` · ${CURRENCY_SYMBOLS[earnings?.earned_currency ?? "INR"] ?? "₹"}${earned.toFixed(2)} earned` : "";
                                                     })()}
                                                 </Text>
@@ -5128,12 +5145,12 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
 
                         {rateNum > 0 && rateNum <= 10000 && (
                             <View style={[s.card, { marginBottom: 16, backgroundColor: "rgba(52,211,153,0.08)", borderColor: "rgba(52,211,153,0.25)" }]}>
-                                <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Earnings preview (80% platform share)</Text>
+                                <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Users pay</Text>
                                 <Text style={{ fontSize: 15, color: colors.success, fontWeight: "700" }}>
-                                    {CURRENCY_SYMBOLS[currencyCode] ?? currencyCode}{(rateNum * 0.8).toFixed(2)}/min
+                                    {CURRENCY_SYMBOLS[currencyCode] ?? currencyCode}{rateNum.toFixed(2)}/min
                                 </Text>
                                 <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                                    30-min session ≈ {CURRENCY_SYMBOLS[currencyCode] ?? currencyCode}{(rateNum * 0.8 * 30).toFixed(0)}
+                                    Imotara keeps a platform fee from each session; the rest is credited to your wallet.
                                 </Text>
                             </View>
                         )}
@@ -5396,7 +5413,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             <RRow label="Languages"      value={languages.map(code => LANGUAGE_OPTIONS.find(l=>l.code===code)?.label ?? code).join(", ")} colors={colors} />
                             <RRow label="Session Types"  value={sessionTypes.map(k => SESSION_TYPE_OPTIONS.find(o=>o.key===k)?.label ?? k).join(", ")} colors={colors} />
                             <RRow label="Bio"            value={bio.length > 120 ? bio.slice(0,120)+"…" : bio}              colors={colors} />
-                            <RRow label="Rate"           value={`${ratePerMin} ${currencyCode}/min (you earn ${(parseFloat(ratePerMin)*0.8).toFixed(2)})`} colors={colors} />
+                            <RRow label="Rate"           value={`${ratePerMin} ${currencyCode}/min (users pay)`} colors={colors} />
                             <RRow label="Availability"   value={availSlots.filter(sl=>sl.days.length>0).map(sl=>`${sl.days.map(d=>d.slice(0,3)).join(",")} ${sl.start}–${sl.end} (${sl.timezone})`).join(" | ")} colors={colors} />
                             <RRow label="Payout Method"  value={payoutMethod}                                               colors={colors} />
                         </View>
