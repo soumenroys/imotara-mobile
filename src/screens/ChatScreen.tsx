@@ -5834,10 +5834,10 @@ export default function ChatScreen() {
           }}>
             <Text style={{ fontSize: 16, marginTop: 1 }}>⏳</Text>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontWeight: "600", fontSize: 13 }}>
+              <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontWeight: "600", fontSize: 13 , writingDirection: isRtlLang(chatSurface) ? "rtl" : "ltr", textAlign: isRtlLang(chatSurface) ? "right" : "left"}}>
                 {daysLeft === 1 ? capsuleUi.trialLastDay : fillCapsule(capsuleUi.trialDaysLeft, { n: daysLeft })}
               </Text>
-              <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 , writingDirection: isRtlLang(chatSurface) ? "rtl" : "ltr", textAlign: isRtlLang(chatSurface) ? "right" : "left"}}>
                 {fillCapsule(capsuleUi.trialAfter, { name: effectiveCompanionName })}
               </Text>
               <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
@@ -5865,7 +5865,7 @@ export default function ChatScreen() {
           paddingHorizontal: 12, paddingVertical: 6,
         }}>
           <Ionicons name="refresh-outline" size={13} color={colors.textSecondary} />
-          <Text style={{ flex: 1, fontSize: 11.5, color: colors.textSecondary }} numberOfLines={1}>
+          <Text style={{ flex: 1, fontSize: 11.5, color: colors.textSecondary , writingDirection: isRtlLang(chatSurface) ? "rtl" : "ltr", textAlign: isRtlLang(chatSurface) ? "right" : "left"}} numberOfLines={1}>
             {fillCapsule(capsuleUi.loopAppLine, { theme: capsuleThemeName(chatSurface, activeOpenLoop.themeKey, activeOpenLoop.themeName) })}
           </Text>
           <TouchableOpacity
@@ -5903,7 +5903,7 @@ export default function ChatScreen() {
           paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 8,
         }}>
           <Ionicons name="mail-open-outline" size={16} color={isDark ? "#a78bfa" : "#5b21b6"} />
-          <Text style={{ flex: 1, fontSize: 11.5, color: isDark ? "rgba(196,181,253,0.9)" : "#3b0764", lineHeight: 16 }}>
+          <Text style={{ flex: 1, fontSize: 11.5, color: isDark ? "rgba(196,181,253,0.9)" : "#3b0764", lineHeight: 16 , writingDirection: isRtlLang(chatSurface) ? "rtl" : "ltr", textAlign: isRtlLang(chatSurface) ? "right" : "left"}}>
             {capsuleUi.unsentHint}
           </Text>
           <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
@@ -7637,10 +7637,10 @@ export default function ChatScreen() {
           <Pressable
             onPress={() => {}}
             testID="capsule-bell-sheet"
-            style={{ marginTop: insets.top + 56, marginHorizontal: 10, maxHeight: "70%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingTop: 10, paddingBottom: 6 }}
+            style={{ marginTop: insets.top + 56, marginHorizontal: 10, maxHeight: "70%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? "#16131f" : "#ffffff", paddingTop: 10, paddingBottom: 6 }} // solid — never see-through
           >
-            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, marginBottom: 8 }}>
-              <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: colors.textPrimary }}>{capsuleUi.bellLabel}</Text>
+            <View style={{ flexDirection: isRtlLang(chatSurface) ? "row-reverse" : "row", alignItems: "center", paddingHorizontal: 14, marginBottom: 8 }}>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: colors.textPrimary, writingDirection: isRtlLang(chatSurface) ? "rtl" : "ltr", textAlign: isRtlLang(chatSurface) ? "right" : "left" }}>{capsuleUi.bellLabel}</Text>
               <TouchableOpacity onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Ionicons name="close" size={18} color={colors.textSecondary} />
               </TouchableOpacity>

@@ -49,6 +49,7 @@ export function DiscoveryCard({ cardId, colors, lang = "en", onDismiss, onAction
   const { icon } = CARD_CONTENT[cardId];
   const cs = getCapsuleStrings(lang);
   const { message, action } = cs.appTips[cardId] ?? CARD_CONTENT[cardId];
+  const rtl = ["ar", "ur", "he"].includes(lang);
 
   const textColor   = isDark ? "rgba(196,207,255,0.85)" : "#3730a3";
   const actionColor = isDark ? "rgba(165,180,252,1)"    : "#4338ca";
@@ -67,13 +68,13 @@ export function DiscoveryCard({ cardId, colors, lang = "en", onDismiss, onAction
         backgroundColor: bg,
         paddingHorizontal: 12,
         paddingVertical: 8,
-        flexDirection: "row",
+        flexDirection: rtl ? "row-reverse" : "row",
         alignItems: "center",
         gap: 8,
       }}
     >
       <Ionicons name={icon as any} size={16} color={iconColor} />
-      <Text style={{ flex: 1, fontSize: 11.5, color: textColor, lineHeight: 16 }}>
+      <Text style={{ flex: 1, fontSize: 11.5, color: textColor, lineHeight: 16, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>
         {message}
       </Text>
       <TouchableOpacity onPress={onAction} accessibilityRole="button">
