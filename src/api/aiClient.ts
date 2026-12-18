@@ -37,7 +37,9 @@ import {
   isNetworkFailure,
   classifyNetworkFailure,
   NetworkUnavailableError,
+  type NetworkFailureKind,
 } from "../lib/network/fetchWithTimeout";
+import { noteReachedTheInternet } from "../lib/network/online";
 import { rememberServerCountry } from "../lib/safety/resolveCrisisCountry";
 
 // Mobile safety: avoid UI freezes if server returns an unexpectedly huge string.
@@ -732,17 +734,56 @@ export function withLocalTime<T extends Record<string, unknown>>(payload: T, now
   return { ...payload, clientLocalHour: now.getHours(), clientLocalMinute: now.getMinutes() };
 }
 
+/**
+ * #235 (owner, 10 Dec 2026): what a cut-short stream leaves that is still worth
+ * showing — up to its last finished sentence. Same rule and floor as the web
+ * (imotaraapp respondRemote.ts trimToLastSentence / MIN_SALVAGEABLE_REPLY_CHARS = 8,
+ * chosen there so short native-script replies are not thrown away).
+ */
+const MIN_SALVAGEABLE_REPLY_CHARS = 8;
+export function salvageStreamedReply(text: string): string {
+  const t = text.trim();
+  if (!t) return "";
+  let cut = -1;
+  for (const ch of [".", "!", "?", "\u0964", "\u3002", "\uFF01", "\uFF1F"]) {
+    cut = Math.max(cut, t.lastIndexOf(ch));
+  }
+  if (cut < 0) return "";
+  const kept = t.slice(0, cut + 1).trim();
+  return kept.length >= MIN_SALVAGEABLE_REPLY_CHARS && isUsableReply(kept) ? kept : "";
+}
+
+/**
+ * #235: the stream's whole-reply ceiling. The 20s window is now "no data for
+ * 20s" (see streamChatReply); this only stops a reply that keeps trickling for
+ * ever. The server's own budget is ~14s and its replies finish in ≤6s (live
+ * read 10 Dec), so a normal reply never comes near it.
+ */
+const STREAM_HARD_CAP_MS = 60_000;
+
 export async function streamChatReply(
   payload: Record<string, unknown>,
   accessToken: string | undefined,
   onToken: (accumulated: string) => void,
   timeoutMs: number = 25_000,
   abortSignal?: AbortSignal,
-): Promise<{ ok: boolean; text: string }> {
+): Promise<{ ok: boolean; text: string; partialText?: string; failureKind?: NetworkFailureKind | null }> {
   const url = `${IMOTARA_API_BASE_URL}/api/chat-reply?stream=1`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  // 🔴 #235 (owner, 10 Dec 2026): this used to be ONE timer for the WHOLE reply,
+  // so on a slow line a reply that was still arriving word by word was killed
+  // at 20s, its words deleted, and the whole reply requested again. Why it was
+  // one timer: before #164 the phone could not read a stream at all
+  // (whatwg-fetch resolves only after the full body), so there was nothing to
+  // measure between words. With expo/fetch there is — so the window is now
+  // "nothing arrived for timeoutMs": until the response starts, and again
+  // between chunks. A dead connection still fails in timeoutMs, as before.
+  let timer: ReturnType<typeof setTimeout> = setTimeout(() => ctrl.abort(), timeoutMs);
+  const rearm = () => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), timeoutMs); };
+  const hardCap = setTimeout(() => ctrl.abort(), Math.max(timeoutMs, STREAM_HARD_CAP_MS));
   abortSignal?.addEventListener("abort", () => ctrl.abort(), { once: true });
+  // Hoisted so the catch can keep what already arrived (the web has done so since 9 Oct).
+  let accumulated = "";
 
   // Batching — flush deferred via setTimeout(0) so it works whether or not the
   // app is foregrounded (requestAnimationFrame doesn't fire when backgrounded in Hermes).
@@ -775,6 +816,13 @@ export async function streamChatReply(
       body: JSON.stringify(withLocalTime(payload)),
       signal: ctrl.signal,
     });
+
+    // 🔑 #235: ANY answer from our server proves the network works — the
+    // strongest evidence there is, and it clears a stale "offline" from a
+    // reachability check (fetchWithTimeout has done this since 10 Oct; the
+    // chat stream, the most frequent request of all, never did).
+    noteReachedTheInternet();
+    rearm();
 
     if (!res.ok) return { ok: false, text: "" };
 
@@ -822,7 +870,7 @@ export async function streamChatReply(
      */
     // Whole-reply path: no stream to read, or no TextDecoder to read it with.
     if (!res.body || typeof TextDecoder === "undefined") {
-      const accumulated = parseSseText(await res.text());
+      accumulated = parseSseText(await res.text());
       if (rafHandle) clearTimeout(rafHandle);
       clearTimeout(timer);
       onToken(accumulated);
@@ -832,11 +880,11 @@ export async function streamChatReply(
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    let accumulated = "";
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      rearm(); // #235: data arrived — the line is alive, give it a fresh window
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
@@ -874,11 +922,16 @@ export async function streamChatReply(
     if (rafHandle) clearTimeout(rafHandle);
     clearTimeout(timer);
     return { ok: isUsableReply(accumulated), text: accumulated };
-  } catch {
+  } catch (err) {
     if (rafHandle) clearTimeout(rafHandle);
-    return { ok: false, text: "" };
+    // #235: say WHY (offline / timeout / unreachable, or null when a server
+    // answered), and hand back any finished sentences already shown.
+    const failureKind = abortSignal?.aborted ? null : classifyNetworkFailure(err);
+    const partialText = abortSignal?.aborted ? "" : salvageStreamedReply(accumulated);
+    return { ok: false, text: "", ...(partialText ? { partialText } : {}), failureKind };
   } finally {
     clearTimeout(timer);
+    clearTimeout(hardCap);
   }
 }
 
