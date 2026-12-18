@@ -27,6 +27,7 @@ import { fetchWithTimeout } from "../fetchWithTimeout";
 import { MARATHI_HINT } from "../lang/devanagariHint";
 import { detectLangFromRomanHints } from "../../api/aiClient";
 import { ttsLangWithPunjabi } from "./punjabiRomanVoice";
+import { earlySpeechBlocker, finishedSentenceEnd, nextChunkEnd } from "./earlySpeech";
 
 // ── BCP-47 map ────────────────────────────────────────────────────────────────
 // Only consulted for the on-device native-fallback path (Azure request
@@ -461,7 +462,10 @@ async function fetchChunkAudio(
     // no chunkIndex exactly as before, which is what every build already in
     // the wild does.
     chunkIndex?: number,
-): Promise<ArrayBuffer> {
+    // Option A (owner, 13 Dec 2026): the person's voice speed, spoken by AZURE. Stretching the finished
+    // audio on the phone (0.95× by default, iOS time-domain) is what made the voice sound metallic.
+    speed?: number,
+): Promise<ChunkAudio> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
     const res = await fetch(
@@ -470,10 +474,22 @@ async function fetchChunkAudio(
             text, lang, gender: gender ?? "neutral",
             ...(emotion ? { emotion } : {}),
             ...(typeof chunkIndex === "number" ? { chunkIndex } : {}),
+            ...(typeof speed === "number" && isFinite(speed) ? { speed } : {}),
         }), signal },
     );
     if (!res.ok) throw new Error(`TTS API ${res.status}`);
-    return res.arrayBuffer();
+    // ⚖️ Only a server that SAYS it applied the speed gets unstretched playback. An older server ignores
+    // `speed`, never sends the header, and the device keeps stretching exactly as before.
+    const speedApplied = res.headers?.get?.("x-imotara-speed") === "applied";
+    return { buf: await res.arrayBuffer(), speedApplied };
+}
+
+export type ChunkAudio = { buf: ArrayBuffer; speedApplied: boolean };
+
+/** The device playback rate for one chunk: 1.0 when Azure already spoke at the chosen speed. */
+export function devicePlaybackRate(chosenRate: number, speedApplied: boolean): number {
+    if (speedApplied) return 1.0;
+    return isFinite(chosenRate) ? chosenRate : 0.95;
 }
 
 /**
@@ -501,7 +517,8 @@ function playChunkAndWait(file: File, rate: number, onStart?: () => void): Promi
                     // it drops it ~0.9 semitone, shifting formants and reading as a
                     // slightly different, "off" voice. Azure's own audio is already at
                     // the correct pitch; only the rate should change on playback.
-                    { shouldPlay: true, rate: isFinite(rate) ? rate : 0.95, shouldCorrectPitch: true, volume: 1.0 },
+                    // Option A: at exactly 1.0 there is nothing to correct — no time-stretch at all.
+                    { shouldPlay: true, rate: isFinite(rate) ? rate : 0.95, shouldCorrectPitch: rate !== 1.0, volume: 1.0 },
                 );
                 _soundObject = sound;
                 onStart?.();
@@ -752,13 +769,13 @@ export async function speakMessage(
     // 🔑 Same shape as web's armedSignal() (chat/page.tsx), deliberately: web
     // was given this pattern tonight precisely so it would not inherit this
     // bug, and the two platforms should not drift again.
-    const armedFetchOnce = (chunkText: string, chunkIndex: number): Promise<ArrayBuffer> => {
+    const armedFetchOnce = (chunkText: string, chunkIndex: number): Promise<ChunkAudio> => {
         const child = new AbortController();
         const onParentAbort = () => child.abort();
         if (controller.signal.aborted) child.abort();
         else controller.signal.addEventListener("abort", onParentAbort);
         const t = setTimeout(() => { timedOut = true; child.abort(); }, CHUNK_FETCH_TIMEOUT_MS);
-        return fetchChunkAudio(chunkText, lang, gender, accessToken, child.signal, emotion, chunkIndex)
+        return fetchChunkAudio(chunkText, lang, gender, accessToken, child.signal, emotion, chunkIndex, rate)
             .finally(() => {
                 clearTimeout(t);
                 controller.signal.removeEventListener("abort", onParentAbort);
@@ -795,7 +812,7 @@ export async function speakMessage(
      * happen at 20s. Reply quality is the protected surface here, and the
      * device voice is the degraded outcome this exists to avoid.
      */
-    const armedFetch = async (chunkText: string, chunkIndex: number): Promise<ArrayBuffer> => {
+    const armedFetch = async (chunkText: string, chunkIndex: number): Promise<ChunkAudio> => {
         try {
             return await armedFetchOnce(chunkText, chunkIndex);
         } catch (err) {
@@ -889,7 +906,7 @@ export async function speakMessage(
         // first chunk's wait is the expected "preparing" delay before
         // speech starts at all, not a between-sentence pause).
         const PREFETCH_DEPTH = 2;
-        const queue: Promise<ArrayBuffer>[] = [];
+        const queue: Promise<ChunkAudio>[] = [];
         for (let i = 0; i < Math.min(PREFETCH_DEPTH, chunks.length); i++) {
             queue.push(armedFetch(chunks[i], i));
         }
@@ -898,7 +915,7 @@ export async function speakMessage(
             if (myGen !== _generation) return; // stopped/superseded
 
             const t0  = Date.now();
-            const buf = await queue.shift()!;
+            const { buf, speedApplied } = await queue.shift()!;
             console.log(`[mobileTTS] chunk ${i + 1}/${chunks.length} fetched in ${Date.now() - t0}ms bytes=${buf.byteLength}`);
 
             if (myGen !== _generation) return;
@@ -916,7 +933,7 @@ export async function speakMessage(
                 // person waited between the reply landing and hearing anything.
                 console.log(`[mobileTTS] TIME TO FIRST SOUND ${Date.now() - tSpeakStart}ms (transliterate=${translitMs}ms)`);
             }
-            await playChunkAndWait(file, rate, i === 0 ? onStart : undefined);
+            await playChunkAndWait(file, devicePlaybackRate(rate, speedApplied), i === 0 ? onStart : undefined);
 
             if (myGen !== _generation) return;
             playedChunks = i + 1;
@@ -1080,4 +1097,237 @@ export function stopSpeaking(): void {
 
 export function currentSpeakingId(): string | null {
     return _speakingId;
+}
+
+// ── Option A (owner, 13 Dec 2026): speak while the reply is still arriving ───────────────────────
+//
+// Before: the first sound waited for the WHOLE reply, the server's end-of-reply script repair, the
+// trailing cards — and only then the first /api/tts fetch. Now the first FINISHED sentence is fetched
+// the moment it exists. Rules that keep quality the same (earlySpeech.ts):
+//   • only finished sentences, only when nothing so far is something the repair could touch;
+//   • the moment anything doubtful appears, early speech stops and the rest waits for the final text;
+//   • if nothing was spoken early, finish() hands the final text to speakMessage — the old path, unchanged;
+//   • the words spoken are the final reply's words: the remainder is cut from the FINAL text.
+
+export interface StreamingSpeech {
+    /** The bubble being spoken (known at the first token). */
+    setMessageId(id: string): void;
+    /** The reply so far, normalized exactly as the final reply text will be. */
+    update(textSoFar: string): void;
+    /** The final reply text (= the message's text). Speaks whatever is left; never re-speaks. */
+    finish(finalText: string): void;
+    /** The streamed reply was thrown away (stream failed) — stop, speak nothing, no callbacks. */
+    abandon(): void;
+    /** True once any part of this reply was requested early. */
+    readonly startedEarly: boolean;
+}
+
+export function startStreamingSpeech(o: {
+    gender: string | undefined;
+    lang: string;              // the person's concrete language setting
+    /** The person's own message — tie-breaker for shared scripts (hi/mr, ar/ur, zh/ja). */
+    userText?: string;
+    rate: number;
+    pitch: number;
+    accessToken: string | undefined;
+    useNeuralVoice: boolean;
+    emotion?: string;
+    onStart?: () => void;
+    onDone?: () => void;
+    onUnavailable?: () => void;
+    onVoiceQuotaReached?: () => void;
+}): StreamingSpeech {
+    const FIRST_MAX = 110;   // same caps as splitIntoSpeechChunks
+    const REST_MAX = 240;
+    const CHUNK_FETCH_TIMEOUT_MS = 20_000;
+
+    let messageId = `stream-${Date.now()}`;
+    let text = "";
+    let spokenEnd = 0;           // chars of the reply already handed to /api/tts
+    let early = o.useNeuralVoice;
+    let blocked: string | null = null;
+    let started = false;
+    let finished = false;
+    let abandoned = false;
+    let finalText = "";
+    let lang = o.lang;           // fixed at the first chunk — one voice for the whole reply
+    const userLang = o.userText ? detectMessageLang(o.userText, o.lang) : undefined;
+    let myGen = -1;
+    let controller: AbortController | null = null;
+    let fetchInFlight = false;
+    let chunkIndex = 0;
+    let failed = false;
+    let tStart = 0;
+    let needMore = false;        // playback has nothing queued after the clip now playing
+
+    type Item = { p: Promise<ChunkAudio>; end: number };
+    const queue: Item[] = [];
+    let wake: (() => void) | null = null;
+    const signal = () => { const w = wake; wake = null; w?.(); };
+    const waitForWork = () => new Promise<void>((r) => { wake = r; });
+    let finishedResolve: () => void = () => {};
+    const finishedP = new Promise<void>((r) => { finishedResolve = r; });
+
+    const current = () => myGen === _generation && !abandoned;
+
+    /** One fetch with its own 20 s timer, retried once on our own timeout — as in speakMessage. */
+    const fetchOne = async (chunk: string, idx: number): Promise<ChunkAudio> => {
+        const attempt = () => {
+            const child = new AbortController();
+            const parent = controller!;
+            const onAbort = () => child.abort();
+            if (parent.signal.aborted) child.abort(); else parent.signal.addEventListener("abort", onAbort);
+            let timedOut = false;
+            const t = setTimeout(() => { timedOut = true; child.abort(); }, CHUNK_FETCH_TIMEOUT_MS);
+            return fetchChunkAudio(chunk, lang, o.gender, o.accessToken, child.signal, o.emotion, idx, o.rate)
+                .catch((e) => { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { timedOut }); })
+                .finally(() => { clearTimeout(t); parent.signal.removeEventListener("abort", onAbort); });
+        };
+        try {
+            return await attempt();
+        } catch (e) {
+            if (!(e as { timedOut?: boolean }).timedOut || !current()) throw e;
+            console.warn("[mobileTTS] early chunk hit the 20s ceiling — retrying once");
+            return await attempt();
+        }
+    };
+
+    const request = (chunk: string, end: number) => {
+        const idx = chunkIndex++;
+        const p = fetchOne(chunk, idx);
+        fetchInFlight = true;
+        p.then(() => {}, () => {}).finally(() => { fetchInFlight = false; pump(); });
+        queue.push({ p, end });
+        spokenEnd = end;
+        needMore = false;
+        signal();
+    };
+
+    const begin = () => {
+        started = true;
+        tStart = Date.now();
+        // Same as speakMessage: a reply still playing from before is superseded. stopSpeaking() is the
+        // SYNCHRONOUS stop — stopAll()'s tail runs after an await and would clear OUR _speakingId.
+        if (_soundObject || _speakingId) stopSpeaking();
+        myGen = ++_generation;
+        controller = new AbortController();
+        _fetchAbort = controller;
+        _speakingId = messageId;
+        void loop();
+    };
+
+    /** Request the next chunk when one is due. */
+    const pump = () => {
+        if (abandoned || failed || (started && !current())) return;
+        if (!finished) {
+            if (!early || blocked) return;
+            if (started && fetchInFlight) return;    // the next chunk grows while this one is fetched
+            const end = nextChunkEnd(text, spokenEnd, chunkIndex === 0 ? FIRST_MAX : REST_MAX);
+            if (end <= spokenEnd) return;
+            // Fewer joins (each join is a new clip — part of the "broken" sound): after the first chunk,
+            // wait for a FULL chunk of finished text, unless playback is about to run dry.
+            if (chunkIndex > 0 && !needMore && finishedSentenceEnd(text) - spokenEnd < REST_MAX) return;
+            const prefix = text.slice(0, end);
+            const detected = detectMessageLang(prefix, o.lang);
+            const why = earlySpeechBlocker(prefix, detected, o.lang, userLang);
+            if (why) { blocked = why; console.log(`[mobileTTS] early speech paused (${why}) — rest waits for the final text`); return; }
+            const chunk = stripMarkdown(text.slice(spokenEnd, end)).trim();
+            if (!started) { lang = detected; begin(); }
+            if (chunk) request(chunk, end); else { spokenEnd = end; pump(); }
+            return;
+        }
+        // Finished: everything left, at most 2 fetches ahead of playback (speakMessage's depth).
+        if (!started) return;
+        if (queue.length >= 2 || spokenEnd >= finalText.length) return;
+        const rest = finalText.slice(spokenEnd);
+        const end = spokenEnd + (nextChunkEnd(rest + " ", 0, REST_MAX) || rest.length);
+        const chunk = stripMarkdown(finalText.slice(spokenEnd, Math.min(end, finalText.length))).trim();
+        const cut = Math.min(end, finalText.length);
+        if (chunk) request(chunk, cut); else { spokenEnd = cut; signal(); pump(); }
+    };
+
+    const loop = async () => {
+        let playedEnd = 0;
+        let first = true;
+        try {
+            for (;;) {
+                if (!current()) return;
+                if (queue.length === 0) {
+                    if (finished && spokenEnd >= finalText.length) break;
+                    await waitForWork();
+                    continue;
+                }
+                const item = queue.shift()!;
+                if (queue.length === 0) { needMore = true; pump(); }
+                const { buf, speedApplied } = await item.p;
+                if (!current()) return;
+                pump();
+                const file = new File(Paths.cache, `imotara_tts_s${chunkIndex % 2}_${item.end}.mp3`);
+                file.writeSync(new Uint8Array(buf));
+                if (first) console.log(`[mobileTTS] EARLY SPEECH first sound at +${Date.now() - tStart}ms (lang=${lang})`);
+                await playChunkAndWait(file, devicePlaybackRate(o.rate, speedApplied), first ? o.onStart : undefined);
+                first = false;
+                if (!current()) return;
+                playedEnd = item.end;
+            }
+            if (_fetchAbort === controller) _fetchAbort = null;
+            _speakingId = null;
+            o.onDone?.();
+        } catch (err: unknown) {
+            if (!current()) return;
+            failed = true;
+            console.warn("[mobileTTS] early speech failed, falling back to the device voice:", err);
+            if (err instanceof Error && /\bTTS API 429\b/.test(err.message)) {
+                try { o.onVoiceQuotaReached?.(); } catch { /* never block the fallback */ }
+            }
+            await finishedP;
+            if (!current()) return;
+            const remaining = finalText.slice(playedEnd).trim() || finalText;
+            await playNativeFallback(remaining, lang, o.rate, o.pitch, o.onDone, first ? o.onStart : undefined, o.onUnavailable);
+        }
+    };
+
+    return {
+        setMessageId(id: string) {
+            messageId = id;
+            if (started && current()) _speakingId = id;
+        },
+        update(t: string) {
+            if (finished || abandoned) return;
+            text = t;
+            pump();
+        },
+        finish(f: string) {
+            if (finished || abandoned) return;
+            finished = true;
+            finalText = f;
+            finishedResolve();
+            if (!started) {
+                // Nothing spoken early — exactly the old path.
+                // 🔴 Same last resort as the chat screen's old call: a throw must not leave the spinner up
+                // or the hands-free mic closed — onDone clears both and re-arms the mic.
+                speakMessage(messageId, f, o.gender, o.lang, o.onDone, o.rate, o.pitch, o.accessToken,
+                    o.onStart, o.useNeuralVoice, o.onUnavailable, o.emotion, o.onVoiceQuotaReached)
+                    .catch((e: unknown) => { console.warn("[mobileTTS] speakMessage threw", e); o.onDone?.(); });
+                return;
+            }
+            if (!current()) return;   // stopped by the person meanwhile — stay stopped
+            if (!f.startsWith(text.slice(0, spokenEnd))) {
+                // Should not happen (the gate prevents it); the remainder still comes from the final text.
+                console.warn("[mobileTTS] final reply differs inside the spoken part — speaking the rest from the final text");
+            }
+            pump();
+            signal();
+        },
+        abandon() {
+            if (abandoned) return;
+            // Started early ⇒ stop our own run. Not started but finished ⇒ finish() handed the reply to
+            // speakMessage, which is what is playing now — stop that, or the replacement would overlap it.
+            const mustStop = started ? current() : finished;
+            abandoned = true;
+            finishedResolve();
+            if (mustStop) stopSpeaking();
+        },
+        get startedEarly() { return started; },
+    };
 }

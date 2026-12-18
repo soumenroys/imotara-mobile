@@ -60,7 +60,10 @@ describe("🔴 D1 — every terminal path clears the spinner", () => {
         const sites = [...s.matchAll(/speakMessage\(/g)].length;
         expect(sites).toBe(3);
         const onDones = [...s.matchAll(/setPreparingSpeechId\(null\); setSpeakingMessageId\(null\)/g)].length;
-        expect(onDones).toBe(3);
+        // 3 speakMessage sites + Option A's early-speech site (13 Dec 2026): its onDone AND its abandon.
+        expect(onDones).toBe(5);
+        expect(s).toMatch(/onDone: \(\) => \{\s*setPreparingSpeechId\(null\); setSpeakingMessageId\(null\);/);
+        expect(s).toMatch(/live\.abandon\(\);\s*setPreparingSpeechId\(null\); setSpeakingMessageId\(null\);/);
     });
 
     it("🔑 the 'voice not available' path stops the spinner before it toasts", () => {
@@ -71,7 +74,7 @@ describe("🔴 D1 — every terminal path clears the spinner", () => {
             // #185: the automatic path may skip a repeat notice — but only AFTER the spinner is cleared.
             /setPreparingSpeechId\(null\);\s*(?:if \(noVoiceToldRef\.current\.has\(l\)\) return;\s*noVoiceToldRef\.current\.add\(l\);\s*)?toastRef\.current\?\.show\("Voice not available/g,
         )].length;
-        expect(toasts).toBe(3);
+        expect(toasts).toBe(3); // the 2 tap paths + autoNoVoiceNotice, shared by both automatic paths (13 Dec 2026)
     });
 
     it("⚠️ onStart still clears it too — this is belt AND braces, not a swap", () => {

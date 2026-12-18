@@ -68,13 +68,21 @@ describe("#185 wiring in the chat screen", () => {
     expect(t.indexOf("const deliver = () =>")).toBeLessThan(t.indexOf("if (voiceConfirmRef.current)"));
   });
   it("in voice mode replies are read aloud unless the speaker is off — the same speakMessage as before", () => {
-    expect(CHAT).toContain('if ((handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current)) && botMessage.text) {');
+    // 13 Dec 2026: the same rule, now in shouldReadReplyAloud — shared with Option A's early speech.
+    expect(CHAT).toContain('return handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current);');
+    expect(CHAT).toContain("if ((await shouldReadReplyAloud()) && botMessage.text) {");
+    expect(CHAT).toContain("if (!(await shouldReadReplyAloud())) return null;");
   });
   it("automatic reading says 'voice not available' once per language per session; a speaker tap still says it every time", () => {
-    const auto = CHAT.slice(CHAT.indexOf("const speakReplyIfEnabled = async ("));
-    const body = auto.slice(0, auto.indexOf("mapUserEmotionForTTS(emotion),"));
+    // 13 Dec 2026: the once-only notice moved into autoNoVoiceNotice, shared by BOTH automatic paths
+    // (speakReplyIfEnabled and Option A's early speech) — same words, same guard.
+    const helper = CHAT.slice(CHAT.indexOf("const autoNoVoiceNotice = (l: string) => {"));
+    const body = helper.slice(0, helper.indexOf("};"));
     expect(body).toContain("if (noVoiceToldRef.current.has(l)) return;");
     expect(body).toContain("noVoiceToldRef.current.add(l);");
+    const auto = CHAT.slice(CHAT.indexOf("const speakReplyIfEnabled = async ("));
+    expect(auto.slice(0, auto.indexOf("mapUserEmotionForTTS(emotion),"))).toContain("() => autoNoVoiceNotice(l),");
+    expect(CHAT).toContain("onUnavailable: () => autoNoVoiceNotice(l),");
     // the two manual (tap) paths are untouched: plain toast, no once-only guard
     expect(CHAT.match(/noVoiceToldRef\.current\.has/g)).toHaveLength(1);
     expect(CHAT.match(/toastRef\.current\?\.show\("Voice not available for this language/g)).toHaveLength(3);

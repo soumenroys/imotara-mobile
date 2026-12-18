@@ -93,7 +93,10 @@ describe("🔴 U2 — one slow chunk no longer kills the rest of the reply", () 
     // ⚠️ RE-POINTED: the call grew a `chunkIndex` argument so the quota can
     // count replies instead of chunks. The guarantee here is unchanged —
     // the fetch is handed the CHILD signal, not the shared one.
-    expect(s).toMatch(/fetchChunkAudio\(chunkText, lang, gender, accessToken, child\.signal, emotion, chunkIndex\)/);
+    // ⚠️ RE-POINTED again (13 Dec 2026, Option A): + the person's speed, spoken by Azure. Same guarantee.
+    expect(s).toMatch(/fetchChunkAudio\(chunkText, lang, gender, accessToken, child\.signal, emotion, chunkIndex, rate\)/);
+    // The early-speech path (startStreamingSpeech) also hands each fetch its own child signal.
+    expect(s).toMatch(/fetchChunkAudio\(chunk, lang, o\.gender, o\.accessToken, child\.signal, o\.emotion, idx, o\.rate\)/);
   });
 
   it("⛔ the timer aborts the CHILD, not the shared controller", () => {
