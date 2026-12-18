@@ -12,9 +12,11 @@ Release branch `release/1.7.9` = main (1.7.8) + feat/phone-capsules-ag (incl. #2
 ## Fixed
 - **"Offline" on a working network (#235)** — a failed reachability check no longer locks the app offline; every request still tries the network.
 - **Spanish, French, Portuguese, Indonesian, German on Auto (#254)** — typed messages got English replies and an English voice; now the reply and the voice follow the language written (English stays English). Same detector as the website.
+- **iPad: the keyboard covered the message box** (since April, live in 1.7.8) — the chat now lifts above the docked keyboard in every rotation; a floating keyboard or a hardware keyboard leaves it alone (the April App Store fix stays).
 
 ## Checked before release (19 Dec)
-- typecheck ✓ · version sync 1.7.9 / 179 / 179 ✓ · unit tests 3,209 / 3,209 ✓
+- typecheck ✓ · version sync 1.7.9 / 179 / 179 ✓ · unit tests 3,214 / 3,214 ✓
+- Tablets in all 4 rotations (owner 19 Dec): iPad Pro 11 simulator, Android Pixel Tablet + Nexus 9 emulators — welcome, chat, keyboard, tabs, bn/ar/ml ✓. Phones stay upright by design (29 Nov). Android phone 22 languages chat + 🔔 ✓
 - ▶️ Before building: iPhone simulator + Android emulator pass (fresh install, silent), #238 ₹0 first-purchase check, then the owner's OK for EAS builds (iOS needs a new distribution certificate — #262).
 
 ## Google Play — "What's new" (≤500 characters)

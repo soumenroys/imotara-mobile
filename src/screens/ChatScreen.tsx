@@ -21,6 +21,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   Keyboard,
+  Dimensions,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -3670,6 +3671,29 @@ export default function ChatScreen() {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
+  // iPad: the KeyboardAvoidingView below is switched off on iPad (App Store
+  // review, April 2026: the FLOATING iPad keyboard sent frames that made it push
+  // the message box off-screen). With it off, the ordinary DOCKED keyboard
+  // covered the message box in every orientation. So on iPad only, lift the
+  // chat by the docked keyboard's real overlap, and by nothing when the
+  // keyboard floats (narrower than the window) or is not at the bottom edge.
+  const [iPadKeyboardLift, setIPadKeyboardLift] = useState(0);
+  useEffect(() => {
+    if (!(Platform.OS === "ios" && Platform.isPad)) return;
+    const onFrame = (e: any) => {
+      const k = e?.endCoordinates;
+      const win = Dimensions.get("window");
+      if (!k || !(k.height > 0)) { setIPadKeyboardLift(0); return; }
+      const docked = k.width >= win.width - 1 && Math.abs(k.screenY + k.height - win.height) <= 2;
+      if (!docked) { setIPadKeyboardLift(0); return; }
+      setIPadKeyboardLift(Math.max(0, Math.min(k.height, win.height - k.screenY)));
+    };
+    const change = Keyboard.addListener("keyboardWillChangeFrame", onFrame);
+    const show = Keyboard.addListener("keyboardWillShow", onFrame);
+    const hide = Keyboard.addListener("keyboardWillHide", () => setIPadKeyboardLift(0));
+    return () => { change.remove(); show.remove(); hide.remove(); };
+  }, []);
+
   const [typingStatus, setTypingStatus] = useState<TypingStatus>("idle");
   const [typingGlow] = useState(new Animated.Value(0));
 
@@ -6123,7 +6147,7 @@ export default function ChatScreen() {
       // (see RootNavigator).
       enabled={!(Platform.OS === "ios" && Platform.isPad)}
     >
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }} {...edgeSwipeResponder.panHandlers}>
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: iPadKeyboardLift }} {...edgeSwipeResponder.panHandlers}>
       {/* iPad: constrain content to a centered column so the UI doesn't span the full iPad width */}
       <View style={isPad ? { flex: 1, maxWidth: 700, width: "100%", alignSelf: "center" } : { flex: 1 }}>
       {/* Hands-free indicator.
