@@ -4,6 +4,7 @@ import React, { useState, useRef, useMemo, useEffect, useCallback } from "react"
 import { firstVisitDay, localDay, noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
 import { isPastFirstDay, phoneChatCard, phoneVisibleMessages, readCapsulesOff, writeCapsuleOff } from "../lib/welcome/phoneCapsules";
 import { capsuleThemeName, fillCapsule, getCapsuleStrings } from "../lib/welcome/capsuleStrings";
+import { getComposerStrings, fillComposer } from "../lib/welcome/composerStrings";
 import { SHARE_LINE_KEY, isThanks, shareCopy, shareImotara, shouldOfferShare } from "../lib/growth/shareImotara";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "../lib/voiceFirst";
 import {
@@ -7235,7 +7236,8 @@ export default function ChatScreen() {
           onChooseMode: chooseInputMode,
           onToggleReadAloud: toggleVoiceReadAloud,
         } : null}
-        firstTimeTip={showFirstTimeTip ? `Just talk — ${effectiveCompanionName} listens without judgment.` : null}
+        firstTimeTip={showFirstTimeTip ? fillComposer(getComposerStrings(chatSurface).justTalk, { name: effectiveCompanionName }) : null}
+        composerLang={chatSurface}
         billingIssue={billingIssue}
         billingLang={toneContext?.user?.preferredLang && toneContext.user.preferredLang !== "auto" ? toneContext.user.preferredLang : null}
       />

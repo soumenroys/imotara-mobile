@@ -6,6 +6,7 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Linking, I1
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
 import type { InputMode, VoiceFirstStrings } from "../../lib/voiceFirst";
+import { getComposerStrings, fillComposer, composerLangOf, COMPOSER_RTL } from "../../lib/welcome/composerStrings";
 import { billingBannerText, billingButtonText, billingIsRtl, MANAGE_URL, type BillingIssue } from "../../licensing/billingIssue";
 
 export type VoiceInputState = "idle" | "recording" | "transcribing";
@@ -35,6 +36,8 @@ type Props = {
     onChooseMode: (m: InputMode) => void;
     onToggleReadAloud: () => void;
   } | null;
+  /** Language for the box's own words (owner 18 Dec 2026: placeholder in 22 languages). English unchanged. */
+  composerLang?: string | null;
 };
 
 export function ChatInputBar({
@@ -52,7 +55,13 @@ export function ChatInputBar({
   billingIssue,
   billingLang,
   voiceFirst,
+  composerLang,
 }: Props) {
+  const cs = getComposerStrings(composerLang);
+  // Placeholder alignment for ar/ur/he when the app itself is laid out left-to-right
+  // (an RTL app already aligns to the right — "right" there would be swapped back to the left).
+  const composerRtl = COMPOSER_RTL.has(composerLangOf(composerLang));
+  const composerAlign = composerRtl && !I18nManager.isRTL ? ("right" as const) : undefined;
   // Voice panel only while the box is empty: words already in it (a draft, a starter) show the text row.
   const voicePanelShown = !!voiceFirst && voiceFirst.mode === "voice" && !input.trim();
   // Button order for the label language. ⚠️ Reverse only when it DIFFERS from the app's own layout
@@ -228,12 +237,12 @@ export function ChatInputBar({
             onContentSizeChange={onContentSizeChange}
             placeholder={
               voiceState === "recording"
-                ? `Recording… ${Math.round(voiceDurationMs / 1000)}s`
+                ? fillComposer(cs.recording, { s: Math.round(voiceDurationMs / 1000) })
                 : voiceState === "transcribing"
-                ? "Transcribing voice…"
+                ? cs.transcribing
                 : firstTimeTip
-                ? "Try: 'I've been feeling anxious about work lately'"
-                : "Type something you feel…"
+                ? cs.tryExample
+                : cs.placeholder
             }
             editable={voiceState === "idle"}
             placeholderTextColor={
@@ -241,7 +250,7 @@ export function ChatInputBar({
                 ? "rgba(239,68,68,0.9)"
                 : "rgba(148, 163, 184, 0.9)"
             }
-            accessibilityLabel="Type your message"
+            accessibilityLabel={cs.a11yLabel}
             accessibilityHint="Send a message to Imotara"
             style={{
               flex: 1,
@@ -250,6 +259,7 @@ export function ChatInputBar({
               fontSize: 14,
               maxHeight: 120,
               minHeight: inputHeight,
+              ...(composerAlign ? { textAlign: composerAlign } : {}),
             }}
           />
           {/* Mic button — INSIDE the box (owner, 29 Nov 2026, layout A): it fills the box; speak, then edit. */}
