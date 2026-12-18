@@ -1027,7 +1027,7 @@ export function buildLocalReply(
         pa: [`Hey! Changa lagga ke aaye. Aaj kida chal raha aa?`, `Hi! Main yahan haan  -  ki hona aa?`, `Hello! Sun ke changa lagga. Hune kida feel ho raha aa?`, `Hey  -  aaj da din kida ja raha aa?`, `Sat Sri Akal! Ki haal aa?`],
         kn: [`Hey! Banda santhosh. Ivaatthu hege idira?`, `Hi! Naanu ikkade iddene  -  enu aaguttide?`, `Hello! Kelidhu santhosh. Ippaagu hege feel aaguttide?`, `Hey  -  ee dina hege hoguttide?`, `Namaskara! Enu samachar?`],
         ml: [`Hey! Vannathu santhosham. Ivannal engane und?`, `Hi! Njaan ikkade undu  -  enu nadakkunnu?`, `Hello! Kettathu santhosham. Ippol engane feel aakkunnu?`, `Hey  -  ee diwasam engane pokkunnu?`, `Namaskaram! Sughamano?`],
-        or: [`Hey! Aasibare khushi. Aaji kemiti achi?`, `Hi! Mu ithare achi  -  ki hauchhhi?`, `Hello! Shunibara bhala lagila. Ekhon kemiti feel hauchhi?`, `Hey  -  aajira dina kemiti jauchhi?`, `Namaskara! Ki khobor?`],
+        or: [`Hey! Tume aasila, khushi laagila. Aaji kemiti achha?`, `Hi! Mu ethi achhi  -  ki hauchhi?`, `Hello! Shunibara bhala lagila. Ebe kemiti laaguchhi?`, `Hey  -  aajira dina kemiti jauchhi?`, `Namaskara! Ki khabara?`],
         ur: [`Hey! Acha laga ke aaye. Aaj kaisa chal raha hai?`, `Hi! Main yahaan hoon  -  kya ho raha hai?`, `Hello! Sunke khushi hui. Abhi kaisa feel ho raha hai?`, `Hey  -  aaj ka din kaisa ja raha hai?`, `Adaab! Kya haal hai?`],
         de: [`Hey! Schön, dass du da bist. Wie geht's dir heute?`, `Hi! Ich bin hier  -  was liegt dir auf dem Herzen?`, `Hallo! Schön von dir zu hören. Wie fühlst du dich gerade?`, `Hey  -  wie läuft der Tag so?`, `Guten Tag! Wie geht es dir?`],
         ar: [`مرحباً! يسعدني أنك هنا. كيف حالك اليوم؟`, `أهلاً! أنا هنا ومعك. ما الذي يدور في بالك؟`, `مرحباً! سعيدة بسماعك. كيف تشعر الآن؟`, `هيا  -  كيف يسير يومك؟`, `أهلاً وسهلاً! كيف أنت؟`],
@@ -1709,9 +1709,9 @@ export function buildLocalReply(
                 sad: "adhika dukhi",
                 anxious: "adhika chintita",
                 angry: "adhika raagi",
-                tired: "adhika thakka",
+                tired: "adhika klanta",
             };
-            const desc = shiftDescOr[signal] ?? "ଅଲଗା";
+            const desc = shiftDescOr[signal] ?? "alaga";
             return pick([
                 `Ebe kichhi badali gala — tume aaga tulanare ${desc} laaguchha.`,
                 `Se ${desc} aadaku gala. Mun taaha bujhibaku chaahun.`,
