@@ -227,8 +227,8 @@ export function ChatInputBar({
                 : voiceState === "transcribing"
                 ? cs.transcribing
                 : firstTime
-                ? cs.tryExample
-                : cs.placeholder
+                ? cs.tryExampleVoice   // the mic is always in the app's box ⇒ "type or speak" (owner 19 Dec 2026)
+                : cs.placeholderVoice
             }
             editable={voiceState === "idle"}
             placeholderTextColor={
