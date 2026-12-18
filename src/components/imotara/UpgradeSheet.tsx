@@ -32,7 +32,7 @@ import {
     Linking,
 } from "react-native";
 import type { Purchase, Product, ProductSubscription } from "expo-iap";
-import { readStorePricing, introNote, storePaidPrice } from "../../payments/storePricing";
+import { readStorePricing, introNote, storePaidPrice, androidOfferToken } from "../../payments/storePricing";
 import { storeSkuFor } from "../../payments/upgradePlans";
 import {
     classifyAndroidVerifyResponse,
@@ -761,7 +761,13 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
         try {
             const isSubscription = ANDROID_SUBSCRIPTION_SET.has(productId);
             if (isSubscription) {
-                await requestPurchase({ type: "subs", request: { android: { skus: [productId] } } });
+                // #238 (19 Dec 2026): buy the SAME offer the sheet shows (e.g. the free first week) — with no
+                // offer given, Play took whichever offer came first.
+                const offerToken = androidOfferToken(storeProduct(productId));
+                await requestPurchase({
+                    type: "subs",
+                    request: { android: { skus: [productId], ...(offerToken ? { subscriptionOffers: [{ sku: productId, offerToken }] } : {}) } },
+                });
             } else {
                 await requestPurchase({ type: "in-app", request: { android: { skus: [productId] } } });
             }

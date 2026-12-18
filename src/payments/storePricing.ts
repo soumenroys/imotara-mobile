@@ -40,18 +40,34 @@ export type StorePricing = {
     fromStore: boolean;
 };
 
+/**
+ * #238 (19 Dec 2026): the Play subscription offer the upgrade sheet SHOWS — and therefore the one it must BUY.
+ * 🔴 expo-iap 3 names the list `subscriptionOfferDetailsAndroid`; this file read only the older
+ * `subscriptionOfferDetails`, and the purchase passed no offer at all, so Play took whichever offer came first
+ * (possibly the full-price base plan while a free first week was meant). Both names are read; an offer with an
+ * introductory phase wins (Play lists only offers this person is eligible for), else the first.
+ */
+export function pickAndroidOffer(product: any): any | undefined {
+    const offers: any[] = product?.subscriptionOfferDetailsAndroid ?? product?.subscriptionOfferDetails ?? [];
+    if (!Array.isArray(offers) || offers.length === 0) return undefined;
+    return offers.find((o) => (o?.pricingPhases?.pricingPhaseList?.length ?? 0) > 1) ?? offers[0];
+}
+
+/** The offerToken to pass to Play for the offer pickAndroidOffer shows; undefined when there is none. */
+export function androidOfferToken(product: any): string | undefined {
+    const t = pickAndroidOffer(product)?.offerToken;
+    return typeof t === "string" && t.length > 0 ? t : undefined;
+}
+
 /** Read one product's pricing out of whatever shape the platform handed us. */
 export function readStorePricing(product: any, fallbackInr: number): StorePricing {
     const miss: StorePricing = { regular: `₹${fallbackInr}`, fromStore: false };
     if (!product) return miss;
 
     // ── Android / Play: pricing phases ──────────────────────────────────────
-    const offers: any[] = product?.subscriptionOfferDetails ?? [];
     // Prefer an offer that HAS an introductory phase. Play only returns offers
     // this user is eligible for, so advertising it is safe.
-    const offer =
-        offers.find((o) => (o?.pricingPhases?.pricingPhaseList?.length ?? 0) > 1) ??
-        offers[0];
+    const offer = pickAndroidOffer(product);
     const phases: any[] = offer?.pricingPhases?.pricingPhaseList ?? [];
     if (phases.length) {
         const last = phases[phases.length - 1];
@@ -120,10 +136,7 @@ export function storePaidPrice(product: any): { paidMicros: number; paidCurrency
     if (!product) return null;
     let micros: number = NaN;
     let currency = "";
-    const offers: any[] = product?.subscriptionOfferDetails ?? [];
-    const offer =
-        offers.find((o) => (o?.pricingPhases?.pricingPhaseList?.length ?? 0) > 1) ??
-        offers[0];
+    const offer = pickAndroidOffer(product);
     const phases: any[] = offer?.pricingPhases?.pricingPhaseList ?? [];
     if (phases.length) {
         micros = Number(phases[0]?.priceAmountMicros);
