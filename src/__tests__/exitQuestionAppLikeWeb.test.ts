@@ -44,7 +44,8 @@ describe("#191 app — when", () => {
     expect(out.some((m) => m.id === card.id)).toBe(true);
   });
   it("the screen never asks during hands-free, in the invite's turn, or while an invite card is open", () => {
-    expect(SCREEN).toContain("if (!cloudQuotaHit && trailing.length === 0 && !handsfreeRef.current && !exitAskedRef.current) {");
+    // owner 18 Dec 2026 (C): and never on the first day
+    expect(SCREEN).toContain("if (!cloudQuotaHit && trailing.length === 0 && !handsfreeRef.current && !exitAskedRef.current && pastFirstDayRef.current) {");
     expect(SCREEN).toContain("otherCardShowing: messages.some((m) => m.isCheckInInvite || m.isExitQuestion || m.isShareLine),");
     expect(SCREEN).toContain("crisisInThread: userTexts.some((t) => detectMobileCrisisTier(t) > 0),");
   });

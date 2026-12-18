@@ -2,6 +2,8 @@
 import { onPersonalDataChanged } from "../lib/personalData";
 import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
 import { firstVisitDay, localDay, noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
+import { isPastFirstDay, phoneChatCard, phoneVisibleMessages, readCapsulesOff, writeCapsuleOff } from "../lib/welcome/phoneCapsules";
+import { capsuleThemeName, fillCapsule, getCapsuleStrings } from "../lib/welcome/capsuleStrings";
 import { SHARE_LINE_KEY, isThanks, shareCopy, shareImotara, shouldOfferShare } from "../lib/growth/shareImotara";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "../lib/voiceFirst";
 import {
@@ -24,6 +26,7 @@ import {
   useWindowDimensions,
   ActivityIndicator,
   PanResponder,
+  ScrollView,
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -108,7 +111,6 @@ import {
   deferLoop,
   loadOpenLoops,
   getActiveLoop,
-  getLoopPrompt,
   type OpenLoop,
 } from "../lib/imotara/openLoops";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
@@ -2605,17 +2607,19 @@ export default function ChatScreen() {
   ) {
     const buttons: { text: string; style?: "cancel" | "destructive" | "default"; onPress?: () => void }[] = [];
     if (onDismissForever) {
-      buttons.push({ text: "Dismiss forever", style: "destructive", onPress: onDismissForever });
+      buttons.push({ text: capsuleUi.hideForever, style: "destructive", onPress: onDismissForever });
     }
     if (onDismiss) {
-      buttons.push({ text: "Dismiss for now", onPress: onDismiss });
+      buttons.push({ text: capsuleUi.hideForNow, onPress: onDismiss });
     }
-    buttons.push({ text: "Cancel", style: "cancel" });
+    buttons.push({ text: capsuleUi.cancel, style: "cancel" });
     // Never twice from one gesture (a hold on the capsule + the ⋮ under the finger).
     const now = Date.now();
     if (now - lastCapsuleMenuAtRef.current < 800) return;
     lastCapsuleMenuAtRef.current = now;
-    Alert.alert(label, "What would you like to do?", buttons);
+    // Owner 18 Dec 2026 (G): in the person's language — the English capsule name is no longer the title.
+    void label;
+    Alert.alert(capsuleUi.menuAsk, undefined, buttons);
   }
 
   // 🔑 Owner, 29 Nov 2026: a LONG-PRESS anywhere on a capsule opens the same menu as its ⋮.
@@ -3137,6 +3141,28 @@ export default function ChatScreen() {
   // 🌿 #16 C (owner, 10 Nov 2026): "Welcome back — last time we talked about: <topic>".
   //    Decided once, on arrival; hidden as soon as they talk again ⇒ lib/welcome.
   const [welcomeBack, setWelcomeBack] = useState<PhoneLastSession | null>(null);
+  // 🔑 Owner 18 Dec 2026 (A–G, as on the phone website): one card in the chat, the rest behind a 🔔 ⇒ lib/welcome/phoneCapsules.
+  const [pastFirstDay, setPastFirstDay] = useState(false);
+  const pastFirstDayRef = useRef(false);
+  const [capsuleGone, setCapsuleGone] = useState<ReadonlySet<string>>(() => new Set());
+  const [bellOpen, setBellOpen] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const v = isPastFirstDay(await firstVisitDay(), localDay(Date.now()));
+      const off = await readCapsulesOff();
+      if (!alive) return;
+      pastFirstDayRef.current = v;
+      setPastFirstDay(v);
+      if (off.length) setCapsuleGone((g) => new Set([...g, ...off]));
+    })().catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const hideCapsuleNow = useCallback((name: string) => setCapsuleGone((g) => new Set([...g, name])), []);
+  const hideCapsuleForever = useCallback((name: string) => {
+    void writeCapsuleOff(name);
+    setCapsuleGone((g) => new Set([...g, name]));
+  }, []);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -3170,7 +3196,8 @@ export default function ChatScreen() {
     () => messages.some((m) => m.from === "user" && detectMobileCrisisTier(m.text ?? "") > 0),
     [messages],
   );
-  const differentTipVisible = differentTip !== null && !differentTipClosed && !welcomeBack && !discoveryCard && !askVoiceLang && !differentTipCrisis;
+  // Owner 18 Dec 2026: it now waits behind the 🔔 with the other tips — no longer competes for the place above the box.
+  const differentTipVisible = differentTip !== null && !differentTipClosed && !differentTipCrisis;
   // Counted only once it has STAYED on screen 1.5 s — a card that takes the place a moment later cancels it (web, 29 Nov).
   useEffect(() => {
     if (!differentTipVisible || differentTipRecordedRef.current) return;
@@ -3655,8 +3682,7 @@ export default function ChatScreen() {
 
   // Banner priority queue — max 1 Tier-2 banner visible at once
   const activeTier2Banner = useMemo((): "returnGreeting" | "sessionGreeting" | "dailyCheckin" | "trialCountdown" | "milestoneLoop" | "weeklyRecap" | "collectivePulse" | "growNudge" | null => {
-    if (showReturnGreeting && returnGreetingEnabled) return "returnGreeting";
-    if (sessionGreeting && sessionGreetingEnabled) return "sessionGreeting";
+    // Owner 18 Dec 2026 (D): ONE welcome back — the 22-language card. These two English lines no longer show.
     if (showDailyCheckin && intakeStep === 0 && dailyCheckinEnabled) return "dailyCheckin";
     // Org-issued licenses aren't something the member can personally renew/upgrade —
     // a trial-expiry countdown pushing them to UpgradeSheet doesn't apply to them.
@@ -4185,6 +4211,8 @@ export default function ChatScreen() {
     if (isTyping || isSendingRef.current) return;
     // #77d: anonymous count only (+1 message in this visit) — no text, no id.
     void noteMessageSent();
+    // Owner 18 Dec 2026 (B): the invite / survey card shown while they wrote is done once they send.
+    setMessages((prev) => (prev.some((m) => m.isCheckInInvite || m.isExitQuestion) ? prev.filter((m) => !m.isCheckInInvite && !m.isExitQuestion) : prev));
     // #229: spoken messages in a row (a typed one or a 30-min pause starts over).
     spokenStateRef.current = nextSpokenState(spokenStateRef.current, spokenNow, Date.now());
     const spokenExtra = spokenFields(spokenStateRef.current, spokenNow);
@@ -4894,7 +4922,8 @@ export default function ChatScreen() {
           //    turn — any distress signal anywhere in this conversation keeps it away.
           //    A card under the reply; the reply itself is untouched ⇒ checkInInvite.
           const trailing: ChatMessage[] = [];
-          if (!cloudQuotaHit && !inviteOfferedRef.current) {
+          // Owner 18 Dec 2026 (C): no card on the first day — the invite and the survey wait for day two.
+          if (!cloudQuotaHit && !inviteOfferedRef.current && pastFirstDayRef.current) {
             try {
               const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
               const offer = shouldOfferInvite({
@@ -4921,7 +4950,7 @@ export default function ChatScreen() {
           // 💬 #191 (owner, 28 Nov 2026): one gentle question, once per device ⇒ lib/exitQuestion.
           //    On a goodbye or from the 4th message · never after a crisis · never in the same turn as
           //    the invite or while an invite card is still open · never during hands-free voice.
-          if (!cloudQuotaHit && trailing.length === 0 && !handsfreeRef.current && !exitAskedRef.current) {
+          if (!cloudQuotaHit && trailing.length === 0 && !handsfreeRef.current && !exitAskedRef.current && pastFirstDayRef.current) {
             try {
               const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
               const ask = shouldAskExitQuestion({
@@ -5649,6 +5678,17 @@ export default function ChatScreen() {
     [toneContext?.user?.preferredLang, latestUserMessage],
   );
 
+  // 🔑 Owner 18 Dec 2026 (A · B · C): the ONE card the chat may show, folded away while writing.
+  const drafting = input.trim().length > 0;
+  const chatCard = useMemo(() => phoneChatCard({
+    welcomeBack: Boolean(welcomeBack) && pastFirstDay,
+    invite: messages.some((m) => m.isCheckInInvite),
+    exitQuestion: messages.some((m) => m.isExitQuestion),
+    drafting,
+  }), [welcomeBack, pastFirstDay, messages, drafting]);
+  const listMessages = useMemo(() => phoneVisibleMessages(displayMessages, chatCard), [displayMessages, chatCard]);
+  const capsuleUi = getCapsuleStrings(chatSurface);
+
   const typingStatusText = useMemo(() => {
     if (!isTyping) return "";
     if (typingStatus === "thinking") {
@@ -5700,6 +5740,230 @@ export default function ChatScreen() {
     }
     toastRef.current?.show("Hands-free turned off", "info");
   }, []); // intentional [] — mutable values via refs
+
+  const renderShareLine = (message: ChatMessage, inBell = false): React.ReactNode => {
+    const sc = shareCopy(message.shareLang);
+    const rtl = sc.dir === "rtl";
+    return (
+      <View style={{ marginStart: inBell ? 12 : 44, marginEnd: 16, marginTop: inBell ? 0 : -4, marginBottom: inBell ? 0 : 10, flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, writingDirection: sc.dir, textAlign: rtl ? "right" : "left" }}>{sc.line}</Text>
+        <TouchableOpacity
+          onPress={() => { void tallyFunnel("share_click"); setBellOpen(false); setTimeout(() => { void shareImotara(sc.lang); }, 450); }}
+          accessibilityRole="button"
+          accessibilityLabel={sc.button}
+        >
+          <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>{sc.button}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setMessages((prev) => prev.filter((m) => m.id !== message.id))}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Text style={{ fontSize: 13, color: colors.textSecondary }}>×</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+  const renderFeelingHint = (message: ChatMessage, inBell = false): React.ReactNode => {
+    const t = getDifferentStrings(message.hintLang);
+    return (
+      <Text accessibilityRole="text" style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginStart: inBell ? 12 : 44, marginEnd: 16, marginTop: inBell ? 0 : -4, marginBottom: inBell ? 0 : 10, writingDirection: isRtlLang(message.hintLang) ? "rtl" : "ltr", textAlign: isRtlLang(message.hintLang) ? "right" : "left" }}>
+        {t.hint}
+      </Text>
+    );
+  };
+
+  // 🔑 Owner 18 Dec 2026 (A–G, same as the phone website): these never open in the chat — they wait behind the 🔔.
+  // Each keeps its own condition and buttons; null = nothing to show.
+  const bell_moodGlimpse: React.ReactNode = (
+          emotionInsightsEnabled && latestMoodHint && moodGlimpseEnabled && !moodGlimpseDismissedSession && (
+            <View {...holdToOpen(() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true)))}
+              style={{
+                marginBottom: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ fontSize: 11, color: colors.textSecondary }}>{moodGlimpseDisplay(latestMoodHint, chatSurface, effectiveCompanionName).label}</Text>
+                <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for mood glimpse" onPress={() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: colors.textPrimary,
+                  marginTop: 2,
+                }}
+              >
+                {moodGlimpseDisplay(latestMoodHint, chatSurface, effectiveCompanionName).text}
+              </Text>
+
+              {DEBUG_UI_ENABLED && (
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: colors.textSecondary,
+                    marginTop: 4,
+                  }}
+                >
+                  (debug)
+                </Text>
+              )}
+            </View>
+          )
+  ) || null;
+  const bell_trialCountdown: React.ReactNode = (
+      activeTier2Banner === "trialCountdown" && licenseExpiresAt && (() => {
+        const daysLeft = Math.ceil((new Date(licenseExpiresAt).getTime() - Date.now()) / 86_400_000);
+        if (daysLeft <= 0) return null;
+        return (
+          <View {...holdToOpen(() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner))} style={{
+            marginHorizontal: 12, marginBottom: 6,
+            borderRadius: 14,
+            backgroundColor: isDark ? "rgba(245,158,11,0.12)" : "rgba(255,251,235,0.9)",
+            borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.25)" : "rgba(217,119,6,0.35)",
+            paddingHorizontal: 14, paddingVertical: 10,
+            flexDirection: "row", alignItems: "flex-start", gap: 10,
+          }}>
+            <Text style={{ fontSize: 16, marginTop: 1 }}>⏳</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontWeight: "600", fontSize: 13 }}>
+                {daysLeft === 1 ? capsuleUi.trialLastDay : fillCapsule(capsuleUi.trialDaysLeft, { n: daysLeft })}
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+                {fillCapsule(capsuleUi.trialAfter, { name: effectiveCompanionName })}
+              </Text>
+              <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
+                onPress={() => { setBellOpen(false); setTimeout(() => setShowUpgradeSheet(true), 350); }}
+                style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: isDark ? "rgba(245,158,11,0.20)" : "rgba(217,119,6,0.12)", borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.40)" : "rgba(217,119,6,0.35)" }}
+              >
+                <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontSize: 12, fontWeight: "600" }}>{capsuleUi.trialUpgrade}</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for trial countdown" onPress={() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        );
+      })()
+  ) || null;
+  const bell_openLoop: React.ReactNode = (
+      activeOpenLoop && (
+        <View style={{
+          marginHorizontal: 12, marginBottom: 6,
+          flexDirection: "row", alignItems: "center", gap: 8,
+          borderRadius: 20, borderWidth: 1,
+          borderColor: isDark ? "rgba(148,163,184,0.2)" : "rgba(100,116,139,0.25)",
+          backgroundColor: isDark ? "rgba(148,163,184,0.06)" : "rgba(241,245,249,0.9)",
+          paddingHorizontal: 12, paddingVertical: 6,
+        }}>
+          <Ionicons name="refresh-outline" size={13} color={colors.textSecondary} />
+          <Text style={{ flex: 1, fontSize: 11.5, color: colors.textSecondary }} numberOfLines={1}>
+            {fillCapsule(capsuleUi.loopAppLine, { theme: capsuleThemeName(chatSurface, activeOpenLoop.themeKey, activeOpenLoop.themeName) })}
+          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              // the person's own first line, in their language (was an English companion line)
+              const seed = fillCapsule(capsuleUi.loopSeed, { theme: capsuleThemeName(chatSurface, activeOpenLoop.themeKey, activeOpenLoop.themeName) });
+              const prompt = seed.charAt(0).toLocaleUpperCase() + seed.slice(1);
+              setBellOpen(false);
+              dismissLoop(activeOpenLoop.id).catch(() => {});
+              setActiveOpenLoop(null);
+              setInput(prompt);
+              latestInputRef.current = prompt;
+            }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{capsuleUi.loopContinue}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={capsuleUi.dismissReminder}
+            onPress={() => dismissLoop(activeOpenLoop.id).then(() => setActiveOpenLoop(null)).catch(() => {})}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="close-outline" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+        </View>
+      )
+  ) || null;
+  const bell_unsentHint: React.ReactNode = (
+      showUnsentHint && unsentHintEnabled && (
+        <View {...holdToOpen(() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false)))} style={{
+          marginHorizontal: 12, marginBottom: 6, borderRadius: 12, borderWidth: 1,
+          borderColor: isDark ? "rgba(167,139,250,0.3)" : "rgba(109,40,217,0.5)",
+          backgroundColor: isDark ? "rgba(167,139,250,0.08)" : "#ede9fe",
+          paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 8,
+        }}>
+          <Ionicons name="mail-open-outline" size={16} color={isDark ? "#a78bfa" : "#5b21b6"} />
+          <Text style={{ flex: 1, fontSize: 11.5, color: isDark ? "rgba(196,181,253,0.9)" : "#3b0764", lineHeight: 16 }}>
+            {capsuleUi.unsentHint}
+          </Text>
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
+            onPress={() => { setShowUnsentHint(false); setBellOpen(false); setTimeout(() => setUnsentLetterVisible(true), 350); AsyncStorage.setItem(UNSENT_TRIED_KEY, "1").catch(() => {}); }}
+            accessibilityRole="button"
+            style={isDark ? undefined : { backgroundColor: "#7c3aed", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}
+          >
+            <Text style={{ fontSize: 11, color: isDark ? "#a78bfa" : "#ffffff", fontWeight: "700" }}>{capsuleUi.linkTryIt}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} onPress={() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="More options" accessibilityRole="button">
+            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "rgba(148,163,184,0.6)" : "rgba(91,33,182,0.5)"} />
+          </TouchableOpacity>
+        </View>
+      )
+  ) || null;
+  const bell_differentTip: React.ReactNode = (
+      differentTipVisible && differentTip !== null && (() => {
+        const pref = toneContext?.user?.preferredLang;
+        const tl = pref && pref !== "auto" ? pref : "en";
+        const t = getDifferentStrings(tl);
+        const rtl = isRtlLang(tl);
+        return (
+          <View accessibilityRole="summary" style={{ marginHorizontal: 12, marginBottom: 8, borderRadius: 16, borderWidth: 1, borderColor: "rgba(99,102,241,0.30)", backgroundColor: isDark ? "rgba(99,102,241,0.12)" : "rgba(99,102,241,0.08)", paddingHorizontal: 14, paddingVertical: 10, flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-start" }}>
+            <Text style={{ fontSize: 15, marginEnd: rtl ? 0 : 10, marginStart: rtl ? 10 : 0 }}>✨</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>{t.tipTitle}</Text>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textPrimary, opacity: 0.85, marginTop: 2, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>{t.tips[differentTip]}</Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => { setDifferentTipClosed(true); void tallyFunnel("different_tip_close"); }} style={{ marginStart: rtl ? 0 : 8, marginEnd: rtl ? 8 : 0 }}>
+              <Ionicons name="close" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        );
+      })()
+  ) || null;
+  const bell_discovery: React.ReactNode = (
+      discoveryCard && (
+        <DiscoveryCard
+          cardId={discoveryCard}
+          colors={colors}
+          lang={chatSurface}
+          onDismiss={dismissDiscoveryCard}
+          onAction={() => { setBellOpen(false); setTimeout(handleDiscoveryAction, 350); }}
+        />
+      )
+  ) || null;
+
+  const shareLineMsg = messages.find((m) => m.isShareLine);
+  const feelingHintMsg = messages.find((m) => m.isFeelingHint);
+  // [name, element, needs our ⋮] — capsules with a ⋮ of their own keep theirs (never two)
+  const bellItems = ([
+    ["moodGlimpse", bell_moodGlimpse, false],
+    ["trialCountdown", bell_trialCountdown, false],
+    ["openLoop", bell_openLoop, true],
+    ["unsentHint", bell_unsentHint, false],
+    ["differentTip", bell_differentTip, true],
+    ["discovery", bell_discovery, true],
+    ["shareLine", shareLineMsg ? renderShareLine(shareLineMsg, true) : null, true],
+    ["feelingHint", feelingHintMsg ? renderFeelingHint(feelingHintMsg, true) : null, true],
+  ] as [string, React.ReactNode, boolean][]).filter(([n, el]) => Boolean(el) && !capsuleGone.has(n));
 
   return (
     <KeyboardAvoidingView
@@ -5870,8 +6134,26 @@ export default function ChatScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Buttons section — 3 items max to prevent header overflow */}
+          {/* Buttons section — 3 items max to prevent header overflow (+ the 🔔 only while something waits) */}
           <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0, gap: 6 }}>
+
+            {/* 🔔 Owner 18 Dec 2026 (E): tips and updates wait here, not in the chat — shown only when there is one */}
+            {bellItems.length > 0 && (
+              <TouchableOpacity
+                onPress={() => { haptic.tap(); setBellOpen(true); }}
+                style={{
+                  width: 34, height: 34, borderRadius: 999,
+                  borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft,
+                  alignItems: "center", justifyContent: "center",
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={capsuleUi.bellLabel}
+                testID="capsule-bell"
+              >
+                <Ionicons name="notifications-outline" size={16} color={colors.textSecondary} />
+                <View style={{ position: "absolute", top: 3, right: 3, width: 8, height: 8, borderRadius: 4, backgroundColor: "#34d399" }} />
+              </TouchableOpacity>
+            )}
 
             {/* Thread list */}
             <TouchableOpacity
@@ -6086,11 +6368,11 @@ export default function ChatScreen() {
         >
         <FlatList
           ref={scrollViewRef}
-          data={displayMessages}
+          data={listMessages}
           keyExtractor={(item) => item.id}
           renderItem={({ item: message, index }) => {
-            const prevMsg = index > 0 ? displayMessages[index - 1] ?? null : null;
-            const prevPrevMsg = index > 1 ? displayMessages[index - 2] ?? null : null;
+            const prevMsg = index > 0 ? listMessages[index - 1] ?? null : null;
+            const prevPrevMsg = index > 1 ? listMessages[index - 2] ?? null : null;
             if (message.isExitQuestion) {
               const retire = () => setMessages((prev) => prev.filter((m) => m.id !== message.id));
               return (
@@ -6101,38 +6383,9 @@ export default function ChatScreen() {
                 />
               );
             }
-            if (message.isShareLine) {
-              const sc = shareCopy(message.shareLang);
-              const rtl = sc.dir === "rtl";
-              return (
-                <View style={{ marginStart: 44, marginEnd: 16, marginTop: -4, marginBottom: 10, flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-                  <Text style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, writingDirection: sc.dir, textAlign: rtl ? "right" : "left" }}>{sc.line}</Text>
-                  <TouchableOpacity
-                    onPress={() => { void tallyFunnel("share_click"); void shareImotara(sc.lang); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={sc.button}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>{sc.button}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setMessages((prev) => prev.filter((m) => m.id !== message.id))}
-                    accessibilityRole="button"
-                    accessibilityLabel="Dismiss"
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>×</Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            }
-            if (message.isFeelingHint) {
-              const t = getDifferentStrings(message.hintLang);
-              return (
-                <Text accessibilityRole="text" style={{ fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginStart: 44, marginEnd: 16, marginTop: -4, marginBottom: 10, writingDirection: isRtlLang(message.hintLang) ? "rtl" : "ltr", textAlign: isRtlLang(message.hintLang) ? "right" : "left" }}>
-                  {t.hint}
-                </Text>
-              );
-            }
+            // Owner 18 Dec 2026: these two lines now wait behind the 🔔 (phoneVisibleMessages keeps them out of the list)
+            if (message.isShareLine) return renderShareLine(message);
+            if (message.isFeelingHint) return renderFeelingHint(message);
             if (message.isCheckInInvite) {
               // Answering removes the card; its outcome is a toast, never a chat message.
               const retire = () => setMessages((prev) => prev.filter((m) => m.id !== message.id));
@@ -6407,47 +6660,7 @@ export default function ChatScreen() {
             </View>
           )}
 
-          {emotionInsightsEnabled && latestMoodHint && moodGlimpseEnabled && !moodGlimpseDismissedSession && (
-            <View {...holdToOpen(() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true)))}
-              style={{
-                marginBottom: 12,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: 12,
-                backgroundColor: colors.surface,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ fontSize: 11, color: colors.textSecondary }}>{moodGlimpseDisplay(latestMoodHint, chatSurface, effectiveCompanionName).label}</Text>
-                <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for mood glimpse" onPress={() => showCapsuleMenu("Mood glimpse", () => { setMoodGlimpseEnabled(false); AsyncStorage.setItem(MOOD_GLIMPSE_ENABLED_KEY, "0").catch(() => {}); }, () => setMoodGlimpseDismissedSession(true))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-              <Text
-                style={{
-                  fontSize: 13,
-                  color: colors.textPrimary,
-                  marginTop: 2,
-                }}
-              >
-                {moodGlimpseDisplay(latestMoodHint, chatSurface, effectiveCompanionName).text}
-              </Text>
-
-              {DEBUG_UI_ENABLED && (
-                <Text
-                  style={{
-                    fontSize: 10,
-                    color: colors.textSecondary,
-                    marginTop: 4,
-                  }}
-                >
-                  (debug)
-                </Text>
-              )}
-            </View>
-          )}
+          {/* moodGlimpse: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
           {DEBUG_UI_ENABLED && devQaRunning && (
             <View
@@ -6881,104 +7094,16 @@ export default function ChatScreen() {
       )}
 
       {/* Trial countdown banner */}
-      {activeTier2Banner === "trialCountdown" && licenseExpiresAt && (() => {
-        const daysLeft = Math.ceil((new Date(licenseExpiresAt).getTime() - Date.now()) / 86_400_000);
-        if (daysLeft <= 0) return null;
-        return (
-          <View {...holdToOpen(() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner))} style={{
-            marginHorizontal: 12, marginBottom: 6,
-            borderRadius: 14,
-            backgroundColor: isDark ? "rgba(245,158,11,0.12)" : "rgba(255,251,235,0.9)",
-            borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.25)" : "rgba(217,119,6,0.35)",
-            paddingHorizontal: 14, paddingVertical: 10,
-            flexDirection: "row", alignItems: "flex-start", gap: 10,
-          }}>
-            <Text style={{ fontSize: 16, marginTop: 1 }}>⏳</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontWeight: "600", fontSize: 13 }}>
-                {daysLeft === 1 ? "Last day of your free trial" : `${daysLeft} days left in your free trial`}
-              </Text>
-              <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>
-                After your trial, {effectiveCompanionName} keeps working with on-device replies.
-              </Text>
-              <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
-                onPress={() => setShowUpgradeSheet(true)}
-                style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: isDark ? "rgba(245,158,11,0.20)" : "rgba(217,119,6,0.12)", borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.40)" : "rgba(217,119,6,0.35)" }}
-              >
-                <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontSize: 12, fontWeight: "600" }}>Upgrade →</Text>
-              </TouchableOpacity>
-            </View>
-            <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} accessibilityRole="button" accessibilityLabel="Options for trial countdown" onPress={() => showCapsuleMenu("Trial countdown", () => { setTrialBannerEnabled(false); AsyncStorage.setItem(TRIAL_BANNER_ENABLED_KEY, "0").catch(() => {}); }, dismissTrialBanner)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        );
-      })()}
+      {/* trialCountdown: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
       {/* Companion insight, weekly recap, collective pulse, grow nudge, and milestone
           cards are now shown in the Trends tab to keep the chat screen clean. */}
 
       {/* P1 — Open Loop — minimal one-line chip */}
-      {activeOpenLoop && (
-        <View style={{
-          marginHorizontal: 12, marginBottom: 6,
-          flexDirection: "row", alignItems: "center", gap: 8,
-          borderRadius: 20, borderWidth: 1,
-          borderColor: isDark ? "rgba(148,163,184,0.2)" : "rgba(100,116,139,0.25)",
-          backgroundColor: isDark ? "rgba(148,163,184,0.06)" : "rgba(241,245,249,0.9)",
-          paddingHorizontal: 12, paddingVertical: 6,
-        }}>
-          <Ionicons name="refresh-outline" size={13} color={colors.textSecondary} />
-          <Text style={{ flex: 1, fontSize: 11.5, color: colors.textSecondary }} numberOfLines={1}>
-            {`Last time you were exploring ${activeOpenLoop.themeName} — still on your mind?`}
-          </Text>
-          <TouchableOpacity
-            onPress={() => {
-              const prompt = getLoopPrompt(activeOpenLoop.themeKey);
-              dismissLoop(activeOpenLoop.id).catch(() => {});
-              setActiveOpenLoop(null);
-              setInput(prompt);
-              latestInputRef.current = prompt;
-            }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Continue</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss this reminder"
-            onPress={() => dismissLoop(activeOpenLoop.id).then(() => setActiveOpenLoop(null)).catch(() => {})}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="close-outline" size={16} color={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
-      )}
+      {/* openLoop: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
       {/* UX-3 — contextual unsent-letter hint */}
-      {showUnsentHint && unsentHintEnabled && (
-        <View {...holdToOpen(() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false)))} style={{
-          marginHorizontal: 12, marginBottom: 6, borderRadius: 12, borderWidth: 1,
-          borderColor: isDark ? "rgba(167,139,250,0.3)" : "rgba(109,40,217,0.5)",
-          backgroundColor: isDark ? "rgba(167,139,250,0.08)" : "#ede9fe",
-          paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 8,
-        }}>
-          <Ionicons name="mail-open-outline" size={16} color={isDark ? "#a78bfa" : "#5b21b6"} />
-          <Text style={{ flex: 1, fontSize: 11.5, color: isDark ? "rgba(196,181,253,0.9)" : "#3b0764", lineHeight: 16 }}>
-            Sounds like there's something you might want to say to someone. The Unsent Letter space is here if you need it.
-          </Text>
-          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
-            onPress={() => { setShowUnsentHint(false); setUnsentLetterVisible(true); AsyncStorage.setItem(UNSENT_TRIED_KEY, "1").catch(() => {}); }}
-            accessibilityRole="button"
-            style={isDark ? undefined : { backgroundColor: "#7c3aed", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}
-          >
-            <Text style={{ fontSize: 11, color: isDark ? "#a78bfa" : "#ffffff", fontWeight: "700" }}>Try it →</Text>
-          </TouchableOpacity>
-          <TouchableOpacity delayLongPress={400} onLongPress={swallowHold} onPress={() => showCapsuleMenu("Unsent Letter hint", () => { setUnsentHintEnabled(false); AsyncStorage.setItem(UNSENT_HINT_ENABLED_KEY, "0").catch(() => {}); }, () => setShowUnsentHint(false))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="More options" accessibilityRole="button">
-            <Ionicons name="ellipsis-vertical" size={18} color={isDark ? "rgba(148,163,184,0.6)" : "rgba(91,33,182,0.5)"} />
-          </TouchableOpacity>
-        </View>
-      )}
+      {/* unsentHint: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
       {/* Daily check-in removed from Chat — use the Trends tab FeelSection instead */}
 
@@ -7030,7 +7155,7 @@ export default function ChatScreen() {
       )}
 
       {/* 🌿 #16 C: "Welcome back" — a card above the message box, never part of a reply */}
-      {welcomeBack && (() => {
+      {chatCard === "welcomeBack" && welcomeBack && (() => {
         const pref = toneContext?.user?.preferredLang;
         const w = welcomeBackText(pref && pref !== "auto" ? pref : (welcomeBack.lang ?? "en"), welcomeBack.topic);
         const wb = welcomeBack;
@@ -7055,34 +7180,10 @@ export default function ChatScreen() {
       })()}
 
       {/* ✨ #214 ②: "Why Imotara is different" — one tip, closable */}
-      {differentTipVisible && differentTip !== null && (() => {
-        const pref = toneContext?.user?.preferredLang;
-        const tl = pref && pref !== "auto" ? pref : "en";
-        const t = getDifferentStrings(tl);
-        const rtl = isRtlLang(tl);
-        return (
-          <View accessibilityRole="summary" style={{ marginHorizontal: 12, marginBottom: 8, borderRadius: 16, borderWidth: 1, borderColor: "rgba(99,102,241,0.30)", backgroundColor: isDark ? "rgba(99,102,241,0.12)" : "rgba(99,102,241,0.08)", paddingHorizontal: 14, paddingVertical: 10, flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-start" }}>
-            <Text style={{ fontSize: 15, marginEnd: rtl ? 0 : 10, marginStart: rtl ? 10 : 0 }}>✨</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>{t.tipTitle}</Text>
-              <Text style={{ fontSize: 13, lineHeight: 19, color: colors.textPrimary, opacity: 0.85, marginTop: 2, writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" }}>{t.tips[differentTip]}</Text>
-            </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => { setDifferentTipClosed(true); void tallyFunnel("different_tip_close"); }} style={{ marginStart: rtl ? 0 : 8, marginEnd: rtl ? 8 : 0 }}>
-              <Ionicons name="close" size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        );
-      })()}
+      {/* differentTip: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
       {/* Input */}
-      {discoveryCard && (
-        <DiscoveryCard
-          cardId={discoveryCard}
-          colors={colors}
-          onDismiss={dismissDiscoveryCard}
-          onAction={handleDiscoveryAction}
-        />
-      )}
+      {/* discovery: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
       {/* 🔑 Owner, 29 Nov 2026: asked once — which language will be spoken (the first sentence was mis-heard). */}
       {askVoiceLang && (
@@ -7530,6 +7631,41 @@ export default function ChatScreen() {
         orgBillingType={orgBillingType}
       />
     </View>
+      {/* 🔔 the sheet (owner 18 Dec 2026, E) — the tucked-away capsules, each with its own buttons */}
+      <Modal visible={bellOpen && bellItems.length > 0} transparent animationType="fade" onRequestClose={() => setBellOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close}>
+          <Pressable
+            onPress={() => {}}
+            testID="capsule-bell-sheet"
+            style={{ marginTop: insets.top + 56, marginHorizontal: 10, maxHeight: "70%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingTop: 10, paddingBottom: 6 }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, marginBottom: 8 }}>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: colors.textPrimary }}>{capsuleUi.bellLabel}</Text>
+              <TouchableOpacity onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView>
+              {bellItems.map(([name, el, menu]) => (
+                <View key={name} style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
+                  <View style={{ flex: 1 }}>{el}</View>
+                  {menu && (
+                    <TouchableOpacity
+                      onPress={() => showCapsuleMenu(name, () => hideCapsuleForever(name), () => hideCapsuleNow(name))}
+                      accessibilityRole="button"
+                      accessibilityLabel={capsuleUi.moreOptions}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={{ paddingEnd: 10 }}
+                    >
+                      <Ionicons name="ellipsis-vertical" size={16} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }

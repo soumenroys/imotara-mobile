@@ -69,7 +69,9 @@ describe("#214 wiring", () => {
     expect(GATE).toContain("{copy.software}");
   });
   it("② one card at a time, never with a crisis, counted only after 1.5 s on screen", () => {
-    expect(PAGE).toContain("const differentTipVisible = differentTip !== null && !differentTipClosed && !welcomeBack && !discoveryCard && !askVoiceLang && !differentTipCrisis;");
+    // owner 18 Dec 2026 (A–G): it now waits behind the 🔔 with the other tips — still never with a crisis
+    expect(PAGE).toContain("const differentTipVisible = differentTip !== null && !differentTipClosed && !differentTipCrisis;");
+    expect(PAGE).toContain('["differentTip", bell_differentTip, true],');
     const rec = PAGE.slice(PAGE.indexOf("if (!differentTipVisible || differentTipRecordedRef.current) return;"), PAGE.indexOf("}, [differentTipVisible]);"));
     expect(rec).toContain("}, 1500);");
     expect(rec).toContain("return () => clearTimeout(timer);");

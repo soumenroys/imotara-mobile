@@ -48,7 +48,8 @@ describe("companion-voice strings follow the chosen name", () => {
         ["first-time tip",   /Just talk — \$\{effectiveCompanionName\} listens without judgment\./],
         ["unsent letter",    /— \{effectiveCompanionName\} will/],
         ["grief space",      /Grief &amp; Loss space — \{effectiveCompanionName\} will hold this with you/],
-        ["trial notice",     /After your trial, \{effectiveCompanionName\} keeps working/],
+        // owner 18 Dec 2026: now in 22 languages (lib/welcome/capsuleStrings trialAfter) — the name still fills {name}
+        ["trial notice",     /fillCapsule\(capsuleUi\.trialAfter, \{ name: effectiveCompanionName \}\)/],
     ])("%s speaks as the companion", (_label, re) => {
         expect(CHAT).toMatch(re);
     });

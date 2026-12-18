@@ -5,6 +5,7 @@
 
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
+import { getCapsuleStrings } from "../../lib/welcome/capsuleStrings";
 import { Ionicons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
 import { useTheme } from "../../theme/ThemeContext";
@@ -13,6 +14,8 @@ export type DiscoveryCardId = "trends" | "companion" | "offline" | "unsent_lette
 
 type Props = {
   cardId: DiscoveryCardId;
+  /** The person's language (owner 18 Dec 2026: every capsule in all 22 languages). */
+  lang?: string;
   colors: ColorPalette;
   onDismiss: () => void;
   onAction: () => void;
@@ -41,9 +44,11 @@ const CARD_CONTENT: Record<DiscoveryCardId, { icon: string; message: string; act
   },
 };
 
-export function DiscoveryCard({ cardId, colors, onDismiss, onAction }: Props) {
+export function DiscoveryCard({ cardId, colors, lang = "en", onDismiss, onAction }: Props) {
   const { isDark } = useTheme();
-  const { icon, message, action } = CARD_CONTENT[cardId];
+  const { icon } = CARD_CONTENT[cardId];
+  const cs = getCapsuleStrings(lang);
+  const { message, action } = cs.appTips[cardId] ?? CARD_CONTENT[cardId];
 
   const textColor   = isDark ? "rgba(196,207,255,0.85)" : "#3730a3";
   const actionColor = isDark ? "rgba(165,180,252,1)"    : "#4338ca";
@@ -78,7 +83,7 @@ export function DiscoveryCard({ cardId, colors, onDismiss, onAction }: Props) {
       </TouchableOpacity>
       <TouchableOpacity
         onPress={onDismiss}
-        accessibilityLabel="Dismiss tip"
+        accessibilityLabel={cs.dismissTip}
         accessibilityRole="button"
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
