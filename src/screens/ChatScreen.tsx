@@ -4,7 +4,7 @@ import React, { useState, useRef, useMemo, useEffect, useCallback } from "react"
 import { firstVisitDay, localDay, noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
 import { isPastFirstDay, phoneChatCard, phoneVisibleMessages, readCapsulesOff, writeCapsuleOff } from "../lib/welcome/phoneCapsules";
 import { capsuleThemeName, fillCapsule, getCapsuleStrings } from "../lib/welcome/capsuleStrings";
-import { getComposerStrings, fillComposer } from "../lib/welcome/composerStrings";
+import { getComposerStrings, composerLangOf, COMPOSER_RTL } from "../lib/welcome/composerStrings";
 import { SHARE_LINE_KEY, isThanks, shareCopy, shareImotara, shouldOfferShare } from "../lib/growth/shareImotara";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "../lib/voiceFirst";
 import {
@@ -6211,9 +6211,15 @@ export default function ChatScreen() {
               color: colors.textSecondary,
               marginTop: 2,
               marginBottom: 4,
+              // Owner 19 Dec 2026: in the person's language. Clear of the ⚙️ button at the top right
+              // (a long line — Malayalam, Urdu — ran under it in the simulator).
+              marginEnd: 64,
+              // ar/ur/he read right-to-left but stay aligned under the name, like every other language
+              // ("left" is the leading side: in a right-to-left app layout RN swaps it to the right, under the name there too).
+              ...(COMPOSER_RTL.has(composerLangOf(chatSurface)) ? { writingDirection: "rtl" as const, textAlign: "left" as const } : {}),
             }}
           >
-            A calm space to talk about your feelings.
+            {getComposerStrings(chatSurface).tagline}
           </Text>
         )}
 
@@ -7236,7 +7242,7 @@ export default function ChatScreen() {
           onChooseMode: chooseInputMode,
           onToggleReadAloud: toggleVoiceReadAloud,
         } : null}
-        firstTimeTip={showFirstTimeTip ? fillComposer(getComposerStrings(chatSurface).justTalk, { name: effectiveCompanionName }) : null}
+        firstTime={showFirstTimeTip}
         composerLang={chatSurface}
         billingIssue={billingIssue}
         billingLang={toneContext?.user?.preferredLang && toneContext.user.preferredLang !== "auto" ? toneContext.user.preferredLang : null}

@@ -22,7 +22,8 @@ type Props = {
   onContentSizeChange: (e: any) => void;
   onSend: () => void;
   onMicPress: () => void;
-  firstTimeTip?: string | null;
+  /** Before the very first message: the box shows an example. (The "Just talk" line under it was removed — owner 19 Dec 2026, same as web.) */
+  firstTime?: boolean;
   /** "Your last payment didn't go through" — store subscription in its grace period (6 Nov 2026). */
   billingIssue?: BillingIssue | null;
   /** The person's chosen language for that notice (#85: 22 languages). */
@@ -51,7 +52,7 @@ export function ChatInputBar({
   onContentSizeChange,
   onSend,
   onMicPress,
-  firstTimeTip,
+  firstTime,
   billingIssue,
   billingLang,
   voiceFirst,
@@ -116,21 +117,6 @@ export function ChatInputBar({
             </Text>
           </TouchableOpacity>
         </View>
-      ) : null}
-      {firstTimeTip ? (
-        <Text
-          style={{
-            fontSize: 11,
-            color: colors.textSecondary,
-            textAlign: "center",
-            marginBottom: 10,
-            marginTop: 2,
-            fontStyle: "italic",
-            lineHeight: 16,
-          }}
-        >
-          {firstTimeTip}
-        </Text>
       ) : null}
       {input.length > 800 && (
         <Text
@@ -240,7 +226,7 @@ export function ChatInputBar({
                 ? fillComposer(cs.recording, { s: Math.round(voiceDurationMs / 1000) })
                 : voiceState === "transcribing"
                 ? cs.transcribing
-                : firstTimeTip
+                : firstTime
                 ? cs.tryExample
                 : cs.placeholder
             }

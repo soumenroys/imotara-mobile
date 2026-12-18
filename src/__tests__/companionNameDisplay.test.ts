@@ -45,8 +45,7 @@ describe("companion-voice strings follow the chosen name", () => {
         // RE-POINTED 29 Nov 2026 (#205): the greeting text moved into a small block so an Arabic / Hebrew / Urdu
         // greeting can be right-aligned; it still sits directly under the companion's name.
         ["empty-state welcome", /marginBottom: 2 \}\}>\s*\{effectiveCompanionName\}\s*<\/Text>[\s\S]{0,400}?const greet = warmWelcomeText\(/],
-        // owner 18 Dec 2026: now in 22 languages (lib/welcome/composerStrings justTalk) — the name still fills {name}
-        ["first-time tip",   /fillComposer\(getComposerStrings\(chatSurface\)\.justTalk, \{ name: effectiveCompanionName \}\)/],
+        // "Just talk — {name} listens without judgment." first-time line REMOVED 19 Dec 2026 (owner: same as web, clean first screen).
         ["unsent letter",    /— \{effectiveCompanionName\} will/],
         ["grief space",      /Grief &amp; Loss space — \{effectiveCompanionName\} will hold this with you/],
         // owner 18 Dec 2026: now in 22 languages (lib/welcome/capsuleStrings trialAfter) — the name still fills {name}

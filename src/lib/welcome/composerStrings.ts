@@ -1,5 +1,6 @@
 // src/lib/welcome/composerStrings.ts
-// The chat text box in the person's language (owner, 18 Dec 2026: "টেক্সট বক্সের প্লেসহোল্ডারটা ২২টা ভাষায় করো").
+// The chat text box in the person's language (owner, 18 Dec 2026: "টেক্সট বক্সের প্লেসহোল্ডারটা ২২টা ভাষায় করো"),
+// plus the app's top line (owner 19 Dec: "দুটোই করো"). The first-time "Just talk" line is gone on both (19 Dec).
 // ⚠️ Same file in the web repo (src/lib/imotara/composerStrings.ts) — keep them identical.
 // English stays exactly as before; other languages get their own words.
 
@@ -14,8 +15,8 @@ export type ComposerStrings = {
   transcribing: string;
   /** Screen-reader name of the box. */
   a11yLabel: string;
-  /** First-time line under the box (app) — {name} = the companion's name. */
-  justTalk: string;
+  /** The app's line under "Imotara" at the top of the chat. */
+  tagline: string;
 };
 
 export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
@@ -25,7 +26,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Recording… {s}s",
     transcribing: "Transcribing voice…",
     a11yLabel: "Type your message",
-    justTalk: "Just talk — {name} listens without judgment.",
+    tagline: "A calm space to talk about your feelings.",
   },
   hi: {
     placeholder: "आप जो महसूस कर रहे हैं, लिखिए…",
@@ -33,15 +34,15 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "रिकॉर्ड हो रहा है… {s} सेकंड",
     transcribing: "आवाज़ को लिखा जा रहा है…",
     a11yLabel: "अपना संदेश लिखें",
-    justTalk: "बेझिझक कहिए — {name} के साथ यहाँ कोई परख नहीं।",
+    tagline: "अपनी भावनाओं के बारे में बात करने की एक शांत जगह।",
   },
   bn: {
-    placeholder: "মনে যা আসছে, লেখো…",
+    placeholder: "মনে যা আসছে, এখানে লেখা যায়…",
     tryExample: "যেমন: 'ইদানীং কাজ নিয়ে খুব দুশ্চিন্তা হচ্ছে'",
     recording: "রেকর্ড হচ্ছে… {s} সেকেন্ড",
     transcribing: "কথাগুলো লেখায় বদলানো হচ্ছে…",
-    a11yLabel: "তোমার কথা লেখো",
-    justTalk: "শুধু বলো — {name} কোনো বিচার না করে শোনে।",
+    a11yLabel: "বার্তা লেখার জায়গা",
+    tagline: "মনের কথা বলার একটা শান্ত জায়গা।",
   },
   mr: {
     placeholder: "मनात जे आहे ते लिहा…",
@@ -49,7 +50,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "रेकॉर्ड होत आहे… {s} सेकंद",
     transcribing: "आवाज लिखित स्वरूपात येत आहे…",
     a11yLabel: "तुमचा संदेश लिहा",
-    justTalk: "फक्त बोला — इथे {name} तुम्हाला जज करणार नाही.",
+    tagline: "भावनांबद्दल बोलण्यासाठी एक शांत जागा.",
   },
   ta: {
     placeholder: "மனதில் உள்ளதை எழுதுங்கள்…",
@@ -57,7 +58,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "பதிவாகிறது… {s} வினாடி",
     transcribing: "குரல் எழுத்தாக மாறுகிறது…",
     a11yLabel: "உங்கள் செய்தியை எழுதுங்கள்",
-    justTalk: "பேசுங்கள் — {name} எந்தத் தீர்ப்பும் இல்லாமல் கேட்கும்.",
+    tagline: "உங்கள் உணர்வுகளைப் பற்றிப் பேச ஓர் அமைதியான இடம்.",
   },
   te: {
     placeholder: "మనసులో ఉన్నది రాయండి…",
@@ -65,7 +66,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "రికార్డ్ అవుతోంది… {s} సెకన్లు",
     transcribing: "మాటలు అక్షరాలుగా మారుతున్నాయి…",
     a11yLabel: "మీ సందేశం రాయండి",
-    justTalk: "మాట్లాడండి — {name} ఎలాంటి తీర్పు లేకుండా వింటుంది.",
+    tagline: "మీ భావాల గురించి మాట్లాడుకునే ప్రశాంతమైన చోటు.",
   },
   gu: {
     placeholder: "મનમાં જે છે તે લખો…",
@@ -73,7 +74,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "રેકોર્ડ થઈ રહ્યું છે… {s} સેકન્ડ",
     transcribing: "અવાજ લખાણમાં ફેરવાઈ રહ્યો છે…",
     a11yLabel: "તમારો સંદેશ લખો",
-    justTalk: "બસ વાત કરો — {name} કોઈ ન્યાય કર્યા વિના સાંભળે છે.",
+    tagline: "તમારી લાગણીઓ વિશે વાત કરવાની એક શાંત જગ્યા.",
   },
   kn: {
     placeholder: "ಮನಸ್ಸಿನಲ್ಲಿರುವುದನ್ನು ಬರೆಯಿರಿ…",
@@ -81,7 +82,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "ರೆಕಾರ್ಡ್ ಆಗುತ್ತಿದೆ… {s} ಸೆಕೆಂಡ್",
     transcribing: "ಧ್ವನಿಯನ್ನು ಬರಹಕ್ಕೆ ಬದಲಾಯಿಸಲಾಗುತ್ತಿದೆ…",
     a11yLabel: "ನಿಮ್ಮ ಸಂದೇಶ ಬರೆಯಿರಿ",
-    justTalk: "ಮಾತನಾಡಿ — {name} ಯಾವುದೇ ತೀರ್ಪು ಇಲ್ಲದೆ ಕೇಳುತ್ತದೆ.",
+    tagline: "ನಿಮ್ಮ ಭಾವನೆಗಳ ಬಗ್ಗೆ ಮಾತನಾಡಲು ಒಂದು ಶಾಂತ ಸ್ಥಳ.",
   },
   ml: {
     placeholder: "മനസ്സിലുള്ളത് എഴുതൂ…",
@@ -89,7 +90,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "റെക്കോർഡ് ചെയ്യുന്നു… {s} സെക്കൻഡ്",
     transcribing: "ശബ്ദം എഴുത്താക്കുന്നു…",
     a11yLabel: "നിങ്ങളുടെ സന്ദേശം എഴുതൂ",
-    justTalk: "സംസാരിക്കൂ — {name} വിധിക്കാതെ കേൾക്കും.",
+    tagline: "നിങ്ങളുടെ വികാരങ്ങളെക്കുറിച്ച് സംസാരിക്കാൻ ഒരു ശാന്തമായ ഇടം.",
   },
   pa: {
     placeholder: "ਮਨ ਵਿੱਚ ਜੋ ਹੈ, ਲਿਖੋ…",
@@ -97,7 +98,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "ਰਿਕਾਰਡ ਹੋ ਰਿਹਾ ਹੈ… {s} ਸਕਿੰਟ",
     transcribing: "ਆਵਾਜ਼ ਨੂੰ ਲਿਖਤ ਵਿੱਚ ਬਦਲਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
     a11yLabel: "ਆਪਣਾ ਸੁਨੇਹਾ ਲਿਖੋ",
-    justTalk: "ਬੇਝਿਜਕ ਕਹੋ — {name} ਨਾਲ ਇੱਥੇ ਕੋਈ ਪਰਖ ਨਹੀਂ।",
+    tagline: "ਆਪਣੀਆਂ ਭਾਵਨਾਵਾਂ ਬਾਰੇ ਗੱਲ ਕਰਨ ਲਈ ਇੱਕ ਸ਼ਾਂਤ ਥਾਂ।",
   },
   or: {
     placeholder: "ମନରେ ଯାହା ଅଛି, ଲେଖନ୍ତୁ…",
@@ -105,7 +106,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "ରେକର୍ଡ ହେଉଛି… {s} ସେକେଣ୍ଡ",
     transcribing: "ସ୍ୱରକୁ ଲେଖାରେ ବଦଳାଯାଉଛି…",
     a11yLabel: "ଆପଣଙ୍କ ବାର୍ତ୍ତା ଲେଖନ୍ତୁ",
-    justTalk: "କେବଳ କୁହନ୍ତୁ — {name} କୌଣସି ବିଚାର ନକରି ଶୁଣେ।",
+    tagline: "ନିଜ ଭାବନା ବିଷୟରେ କଥା ହେବାକୁ ଏକ ଶାନ୍ତ ଜାଗା।",
   },
   ur: {
     placeholder: "دل میں جو ہے، لکھیں…",
@@ -113,7 +114,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "ریکارڈ ہو رہا ہے… {s} سیکنڈ",
     transcribing: "آواز کو تحریر میں بدلا جا رہا ہے…",
     a11yLabel: "اپنا پیغام لکھیں",
-    justTalk: "بےجھجک کہیں — {name} کے ساتھ یہاں کوئی پرکھ نہیں۔",
+    tagline: "اپنے احساسات کے بارے میں بات کرنے کی ایک پُرسکون جگہ۔",
   },
   ar: {
     placeholder: "اكتب ما تشعر به…",
@@ -121,7 +122,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "جارٍ التسجيل… {s} ث",
     transcribing: "جارٍ تحويل صوتك إلى نص…",
     a11yLabel: "اكتب رسالتك",
-    justTalk: "تحدّث فحسب — {name} يستمع إليك دون أحكام.",
+    tagline: "مساحة هادئة للحديث عن مشاعرك.",
   },
   zh: {
     placeholder: "写下您此刻的感受…",
@@ -129,7 +130,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "正在录音… {s} 秒",
     transcribing: "正在把语音转成文字…",
     a11yLabel: "输入您的消息",
-    justTalk: "尽管说吧 —— {name} 会倾听，不加评判。",
+    tagline: "一个可以安心倾诉感受的平静空间。",
   },
   ja: {
     placeholder: "いまの気持ちを書いてみてください…",
@@ -137,7 +138,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "録音中… {s}秒",
     transcribing: "音声を文字にしています…",
     a11yLabel: "メッセージを入力",
-    justTalk: "気軽に話してください — {name}は否定せずに聴きます。",
+    tagline: "気持ちを話せる、穏やかな場所。",
   },
   es: {
     placeholder: "Escribe lo que sientes…",
@@ -145,7 +146,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Grabando… {s} s",
     transcribing: "Pasando tu voz a texto…",
     a11yLabel: "Escribe tu mensaje",
-    justTalk: "Solo habla — {name} te escucha sin juzgarte.",
+    tagline: "Un espacio tranquilo para hablar de lo que sientes.",
   },
   pt: {
     placeholder: "Escreva o que você está sentindo…",
@@ -153,7 +154,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Gravando… {s} s",
     transcribing: "Transformando sua voz em texto…",
     a11yLabel: "Escreva sua mensagem",
-    justTalk: "É só falar — {name} escuta sem julgar.",
+    tagline: "Um espaço tranquilo para falar sobre o que você sente.",
   },
   fr: {
     placeholder: "Écrivez ce que vous ressentez…",
@@ -161,7 +162,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Enregistrement… {s} s",
     transcribing: "Transcription de votre voix…",
     a11yLabel: "Écrivez votre message",
-    justTalk: "Parlez simplement — {name} vous écoute sans jugement.",
+    tagline: "Un espace calme pour parler de ce que vous ressentez.",
   },
   de: {
     placeholder: "Schreib, was du fühlst…",
@@ -169,7 +170,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Aufnahme läuft… {s} s",
     transcribing: "Deine Stimme wird zu Text…",
     a11yLabel: "Schreib deine Nachricht",
-    justTalk: "Erzähl einfach — {name} hört zu, ohne zu urteilen.",
+    tagline: "Ein ruhiger Ort, um über deine Gefühle zu sprechen.",
   },
   ru: {
     placeholder: "Напишите, что вы чувствуете…",
@@ -177,7 +178,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Идёт запись… {s} с",
     transcribing: "Превращаем голос в текст…",
     a11yLabel: "Напишите сообщение",
-    justTalk: "Просто говорите — {name} выслушает без осуждения.",
+    tagline: "Спокойное место, чтобы поговорить о своих чувствах.",
   },
   he: {
     placeholder: "כתבו מה שאתם מרגישים…",
@@ -185,7 +186,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "הקלטה… {s} שניות",
     transcribing: "הקול הופך לטקסט…",
     a11yLabel: "כתבו הודעה",
-    justTalk: "פשוט דברו — {name} מקשיב בלי לשפוט.",
+    tagline: "מקום רגוע לדבר על מה שאתם מרגישים.",
   },
   id: {
     placeholder: "Tulis apa yang kamu rasakan…",
@@ -193,7 +194,7 @@ export const COMPOSER_STRINGS: Record<string, ComposerStrings> = {
     recording: "Merekam… {s} dtk",
     transcribing: "Mengubah suaramu jadi teks…",
     a11yLabel: "Tulis pesanmu",
-    justTalk: "Bicara saja — {name} mendengarkan tanpa menghakimi.",
+    tagline: "Ruang tenang untuk bercerita tentang perasaanmu.",
   },
 };
 

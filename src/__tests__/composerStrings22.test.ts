@@ -4,7 +4,7 @@ import * as path from "path";
 import { COMPOSER_STRINGS, getComposerStrings, fillComposer, composerLangOf } from "../lib/welcome/composerStrings";
 
 const LANGS = ["en", "hi", "bn", "mr", "ta", "te", "gu", "kn", "ml", "pa", "or", "ur", "ar", "zh", "ja", "es", "pt", "fr", "de", "ru", "he", "id"];
-const KEYS = ["placeholder", "tryExample", "recording", "transcribing", "a11yLabel", "justTalk"] as const;
+const KEYS = ["placeholder", "tryExample", "recording", "transcribing", "a11yLabel", "tagline"] as const;
 // Each language's own script (Latin-script languages are checked for not being the English text).
 const SCRIPT: Record<string, RegExp> = {
   hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, pa: /[\u0A00-\u0A7F]/, gu: /[\u0A80-\u0AFF]/,
@@ -26,12 +26,11 @@ describe("chat box words in 22 languages", () => {
       if (SCRIPT[lang]) expect(s[k]).toMatch(SCRIPT[lang]);
     }
     expect(s.recording).toContain("{s}");
-    expect(s.justTalk).toContain("{name}");
-    expect(fillComposer(s.justTalk, { name: "Mira" })).toContain("Mira");
     expect(fillComposer(s.recording, { s: 6 })).toMatch(/6/);
   });
 
   it("English is unchanged", () => {
+    expect(COMPOSER_STRINGS.en.tagline).toBe("A calm space to talk about your feelings.");
     expect(COMPOSER_STRINGS.en.placeholder).toBe("Type something you feel…");
     expect(fillComposer(COMPOSER_STRINGS.en.recording, { s: 6 })).toBe("Recording… 6s");
   });
@@ -42,12 +41,18 @@ describe("chat box words in 22 languages", () => {
     expect(getComposerStrings(null)).toBe(COMPOSER_STRINGS.en);
   });
 
-  it("the box and the first-time line use these words, not fixed English", () => {
+  it("the box and the top line use these words, not fixed English; no Just talk line", () => {
     const bar = fs.readFileSync(path.join(__dirname, "../components/chat/ChatInputBar.tsx"), "utf8");
     expect(bar).not.toMatch(/"Type something you feel…"/);
     expect(bar).toMatch(/: cs\.placeholder/);
     expect(bar).toMatch(/accessibilityLabel=\{cs\.a11yLabel\}/);
     const chat = fs.readFileSync(path.join(__dirname, "../screens/ChatScreen.tsx"), "utf8");
     expect(chat).toMatch(/composerLang=\{chatSurface\}/);
+    // owner 19 Dec 2026: the top line follows the language; the "Just talk" line is gone (as on the web)
+    expect(chat).toMatch(/\{getComposerStrings\(chatSurface\)\.tagline\}/);
+    expect(chat).not.toMatch(/>\s*A calm space to talk about your feelings\.\s*</);
+    expect(chat).not.toMatch(/listens without judgment/);
+    expect(bar).not.toMatch(/firstTimeTip/);
+    expect(bar).toMatch(/: firstTime\s*\? cs\.tryExample/);
   });
 });
