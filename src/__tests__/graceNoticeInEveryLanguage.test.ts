@@ -31,7 +31,7 @@ describe("the same words as the website", () => {
 describe("the banner speaks the person's language", () => {
   it("English unchanged; Bengali and Hindi in their own words and dates", () => {
     expect(billingBannerText(ISSUE)).toBe("Your last payment for Imotara Plus didn't go through on Google Play. Plus stays on until 22 November — update your payment method to keep it.");
-    expect(billingButtonText(ISSUE, "bn")).toBe("Google Play-তে পেমেন্ট আপডেট করুন");
+    expect(billingButtonText(ISSUE, "bn")).toBe("Google Play-তে পেমেন্ট আপডেট করো");
     expect(billingBannerText(ISSUE, "hi")).toContain("Google Play पर नहीं हो पाया");
   });
   it("right-to-left only for Arabic, Urdu, Hebrew", () => {

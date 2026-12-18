@@ -104,11 +104,12 @@ describe("3. one register on the child's screen", () => {
     expect(bn.emergencyLead).not.toContain("আপনি");
   });
 
-  it("Hindi keeps आप in both — no override needed", () => {
+  it("Hindi keeps तुम in both — no override needed", () => {
     const hi = getUnderAgeCopy("hi");
-    expect(hi.body).toContain("आप");
+    expect(hi.body).toContain("तुम");
+    expect(hi.body).not.toContain("आप");
     expect(hi.emergencyLead).toBeUndefined();
-    expect(getConsentCopy("hi").emergencyLead).toContain("आप");
+    expect(getConsentCopy("hi").emergencyLead).toContain("तुम");
   });
 
   it("the screen prefers its own line, else the consent line", () => {

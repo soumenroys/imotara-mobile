@@ -60,8 +60,8 @@ type UpdateStrings = { lang: string; title: string; update: string; later: strin
 
 const TEXT: Record<string, { title: string; update: string }> = {
     en: { title: "A new version of Imotara is available.", update: "Update" },
-    hi: { title: "Imotara का नया वर्ज़न उपलब्ध है।", update: "अपडेट करें" },
-    bn: { title: "Imotara-র নতুন ভার্সন এসেছে।", update: "আপডেট করুন" },
+    hi: { title: "Imotara का नया वर्ज़न उपलब्ध है।", update: "अपडेट करो" },
+    bn: { title: "Imotara-র নতুন ভার্সন এসেছে।", update: "আপডেট করো" },
     mr: { title: "Imotara ची नवीन आवृत्ती उपलब्ध आहे.", update: "अपडेट करा" },
     ta: { title: "Imotara-வின் புதிய பதிப்பு கிடைக்கிறது.", update: "புதுப்பிக்கவும்" },
     te: { title: "Imotara కొత్త వెర్షన్ అందుబాటులో ఉంది.", update: "అప్‌డేట్ చేయండి" },
@@ -69,8 +69,8 @@ const TEXT: Record<string, { title: string; update: string }> = {
     kn: { title: "Imotara ಹೊಸ ಆವೃತ್ತಿ ಲಭ್ಯವಿದೆ.", update: "ಅಪ್‌ಡೇಟ್ ಮಾಡಿ" },
     ml: { title: "Imotara-യുടെ പുതിയ പതിപ്പ് ലഭ്യമാണ്.", update: "അപ്ഡേറ്റ് ചെയ്യുക" },
     pa: { title: "Imotara ਦਾ ਨਵਾਂ ਵਰਜ਼ਨ ਉਪਲਬਧ ਹੈ।", update: "ਅੱਪਡੇਟ ਕਰੋ" },
-    or: { title: "Imotaraର ନୂଆ ସଂସ୍କରଣ ଉପଲବ୍ଧ।", update: "ଅପଡେଟ୍ କରନ୍ତୁ" },
-    ur: { title: "Imotara کا نیا ورژن دستیاب ہے۔", update: "اپڈیٹ کریں" },
+    or: { title: "Imotaraର ନୂଆ ସଂସ୍କରଣ ଉପଲବ୍ଧ।", update: "ଅପଡେଟ୍ କର" },
+    ur: { title: "Imotara کا نیا ورژن دستیاب ہے۔", update: "اپڈیٹ کرو" },
     ar: { title: "يتوفر إصدار جديد من Imotara.", update: "تحديث" },
     ru: { title: "Доступна новая версия Imotara.", update: "Обновить" },
     zh: { title: "Imotara 有新版本可用。", update: "更新" },

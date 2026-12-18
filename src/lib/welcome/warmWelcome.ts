@@ -6,7 +6,7 @@
 // ⛔ DISPLAY ONLY. It is never saved to History and never sent to the model, so
 //    replies are byte-for-byte what they were (reply-quality rule).
 // 🔑 Formality follows the reply voice: Bengali তুমি (the owner's default for
-//    replies), Hindi/Urdu आप/آپ, French vous, German du, as checkInInvite.ts.
+//    replies), Hindi/Urdu तुम/تم, French vous, German du, as checkInInvite.ts.
 // ⚠️ "What's on your mind today?" — not "How are you feeling right now?", which
 //    the step card under the chips already asks, and not "How was your day?",
 //    which reads oddly at 7 am.
@@ -16,7 +16,7 @@ export type WelcomeLine = { hello: string; glad: string; ask: string };
 
 export const WARM_WELCOME: Record<string, WelcomeLine> = {
     en: { hello: "Hi", glad: "I'm glad you're here.", ask: "What's on your mind today?" },
-    hi: { hello: "नमस्ते", glad: "अच्छा लगा कि आप यहाँ हैं।", ask: "आज मन में क्या चल रहा है?" },
+    hi: { hello: "नमस्ते", glad: "अच्छा लगा कि तुम यहाँ हो।", ask: "आज मन में क्या चल रहा है?" },
     bn: { hello: "হ্যালো", glad: "তুমি এসেছ, ভালো লাগল।", ask: "আজ মনে কী চলছে?" },
     mr: { hello: "नमस्कार", glad: "तुम्ही इथे आलात, छान वाटलं.", ask: "आज मनात काय चाललंय?" },
     ta: { hello: "வணக்கம்", glad: "நீங்கள் வந்தது மகிழ்ச்சி.", ask: "இன்று உங்கள் மனதில் என்ன ஓடிக்கொண்டிருக்கிறது?" },
@@ -25,11 +25,11 @@ export const WARM_WELCOME: Record<string, WelcomeLine> = {
     kn: { hello: "ನಮಸ್ಕಾರ", glad: "ನೀವು ಬಂದಿದ್ದು ಖುಷಿ.", ask: "ಇವತ್ತು ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿ ಏನಿದೆ?" },
     ml: { hello: "നമസ്കാരം", glad: "നിങ്ങൾ വന്നതിൽ സന്തോഷം.", ask: "ഇന്ന് മനസ്സിൽ എന്താണ്?" },
     pa: { hello: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", glad: "ਤੁਸੀਂ ਆਏ, ਚੰਗਾ ਲੱਗਾ।", ask: "ਅੱਜ ਮਨ ਵਿੱਚ ਕੀ ਚੱਲ ਰਿਹਾ ਹੈ?" },
-    or: { hello: "ନମସ୍କାର", glad: "ଆପଣ ଆସିଲେ, ଭଲ ଲାଗିଲା।", ask: "ଆଜି ମନରେ କ'ଣ ଚାଲିଛି?" },
-    ur: { hello: "آداب", glad: "اچھا لگا کہ آپ یہاں ہیں۔", ask: "آج دل میں کیا چل رہا ہے؟" },
+    or: { hello: "ନମସ୍କାର", glad: "ତୁମେ ଆସିଲ, ଭଲ ଲାଗିଲା।", ask: "ଆଜି ମନରେ କ'ଣ ଚାଲିଛି?" },
+    ur: { hello: "آداب", glad: "اچھا لگا کہ تم یہاں ہو۔", ask: "آج دل میں کیا چل رہا ہے؟" },
     ar: { hello: "مرحبًا", glad: "يسعدني وجودك هنا.", ask: "ما الذي يشغل بالك اليوم؟" },
     ru: { hello: "Здравствуйте", glad: "Хорошо, что вы здесь.", ask: "Что у вас сегодня на душе?" },
-    zh: { hello: "你好", glad: "很高兴你来了。", ask: "今天心里在想些什么？" },
+    zh: { hello: "您好", glad: "很高兴您来了。", ask: "今天心里在想些什么？" },
     ja: { hello: "こんにちは", glad: "来てくれてうれしいです。", ask: "今日はどんなことを考えていますか？" },
     es: { hello: "Hola", glad: "Me alegra que estés aquí.", ask: "¿Qué tienes en mente hoy?" },
     fr: { hello: "Bonjour", glad: "Merci d'être là.", ask: "Qu'avez-vous en tête aujourd'hui ?" },

@@ -12,8 +12,9 @@
 
 // `emergencyLead` (optional): the help line in the SAME register as `body`. The consent
 // gate's line is written for adults (Bengali আপনি) — on a child's screen it read cold
-// next to the তুমি body (Dec release check, 26 Nov 2026). Hindi uses आप in both, so it
-// needs none.
+// next to the তুমি body (Dec release check, 26 Nov 2026). Hindi uses तुम in both, so it
+// needs none. (19 Dec 2026: the Bengali consent line now uses তুমি too; the override
+// stays so the child's screen never depends on the adult copy.)
 export type UnderAgeCopy = { title: string; body: string; emergencyLead?: string };
 
 const COPY: Record<string, UnderAgeCopy> = {
@@ -23,7 +24,7 @@ const COPY: Record<string, UnderAgeCopy> = {
     },
     hi: {
         title: "इमोतारा 13 साल और उससे बड़े लोगों के लिए है",
-        body: "अभी यह आपके लिए सही जगह नहीं है। अगर कोई बात आपको परेशान कर रही है, तो किसी ऐसे बड़े से बात करें जिस पर आपको भरोसा हो — माता-पिता, शिक्षक या परिवार का कोई सदस्य। आप नीचे दिए गए नंबरों पर भी संपर्क कर सकते हैं।",
+        body: "अभी यह तुम्हारे लिए सही जगह नहीं है। अगर कोई बात तुम्हें परेशान कर रही है, तो किसी ऐसे बड़े से बात करो जिस पर तुम्हें भरोसा हो — माता-पिता, शिक्षक या परिवार का कोई सदस्य। तुम नीचे दिए गए नंबरों पर भी संपर्क कर सकते हो।",
     },
     bn: {
         title: "ইমোতারা ১৩ বছর বা তার বেশি বয়সীদের জন্য",

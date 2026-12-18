@@ -36,8 +36,8 @@ const nonEmpty = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 // Same values as the web's voiceStatusStrings.ts (the ⋮ menu on the voice status strip).
 const WEB_VOICE_MENU: Record<string, { hideForNow: string; hideForever: string; cancel: string; moreOptions: string }> = {
     en: { hideForNow: "Hide for now", hideForever: "Hide forever", cancel: "Cancel", moreOptions: "More options" },
-    hi: { hideForNow: "अभी के लिए छिपाएँ", hideForever: "हमेशा के लिए छिपाएँ", cancel: "रद्द करें", moreOptions: "और विकल्प" },
-    bn: { hideForNow: "এখনকার মতো লুকান", hideForever: "চিরতরে লুকান", cancel: "বাতিল", moreOptions: "আরও বিকল্প" },
+    hi: { hideForNow: "अभी के लिए छिपाओ", hideForever: "हमेशा के लिए छिपाओ", cancel: "रद्द करो", moreOptions: "और विकल्प" },
+    bn: { hideForNow: "এখনকার মতো লুকাও", hideForever: "চিরতরে লুকাও", cancel: "বাতিল", moreOptions: "আরও বিকল্প" },
 };
 
 describe("capsule strings in 22 languages + English (app)", () => {

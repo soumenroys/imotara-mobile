@@ -79,7 +79,7 @@ describe("offline crisis reply names the person's own helpline", () => {
       expect(CRISIS_HELPLINE_LEAD[lang]).toBeDefined();
     }
     // spot-pins of the corrected lines (must match web runImotara.ts)
-    expect(LOCAL_CRISIS_LINES.gu[0]).toBe("અત્યારે તું ઘણી ભારે જગ્યા પર છે. હું ખરેખર સાથે છું.");
-    expect(LOCAL_CRISIS_LINES.or[0]).toBe("ତୁ ଏବେ ବହୁତ ଭାରୀ ଜାଗାରେ ଅଛୁ। ମୁଁ ସତରେ ତୋ ସହିତ ଅଛି।");
+    expect(LOCAL_CRISIS_LINES.gu[0]).toBe("અત્યારે તમે ઘણી ભારે જગ્યા પર છો. હું ખરેખર સાથે છું."); // owner 19 Dec: તમે, as on our screens
+    expect(LOCAL_CRISIS_LINES.or[0]).toBe("ତୁମେ ଏବେ ବହୁତ ଭାରୀ ଜାଗାରେ ଅଛ। ମୁଁ ସତରେ ତୁମ ସହିତ ଅଛି।"); // owner 19 Dec: ତୁମେ, as on every screen
   });
 });

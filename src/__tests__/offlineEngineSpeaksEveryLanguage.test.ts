@@ -19,7 +19,7 @@ describe("greetings", () => {
 
 describe("goodbyes are recognised and answered in the same language", () => {
   it.each([
-    ["es", "buenas noches", /Cuídate|Descansa|Me alegra|espacio/], ["fr", "bonne nuit", /Prends|Repose|Merci|espace/],
+    ["es", "buenas noches", /Cuídate|Descansa|Me alegra|espacio/], ["fr", "bonne nuit", /Prenez|Reposez|Merci|espace/],
     ["pt", "boa noite", /cuida|Descanse|conversamos|espaço/], ["id", "selamat malam", /Jaga|Istirahat|Senang|Ruang/],
     ["ru", "спокойной ночи", SCRIPT.ru], ["zh", "晚安", SCRIPT.zh], ["ja", "おやすみ", SCRIPT.ja],
     ["ar", "تصبح على خير", SCRIPT.ar], ["he", "לילה טוב", SCRIPT.he],
@@ -44,7 +44,7 @@ describe("'who are you' is recognised and answered in the same language", () => 
 });
 
 describe("accented phrases are recognised (JS \\b ignores é ó à ê)", () => {
-  it.each([["es", "adiós", /Cuídate|Descansa|Me alegra|espacio/], ["fr", "à demain", /Prends|Repose|Merci|espace/], ["pt", "até amanhã", /cuida|Descanse|conversamos|espaço/]])("[%s] %s", (_l, m, expected) => {
+  it.each([["es", "adiós", /Cuídate|Descansa|Me alegra|espacio/], ["fr", "à demain", /Prenez|Reposez|Merci|espace/], ["pt", "até amanhã", /cuida|Descanse|conversamos|espaço/]])("[%s] %s", (_l, m, expected) => {
     expect(reply(m)).toMatch(expected as RegExp);
   });
   it("[es] quién eres ⇒ Spanish", () => {

@@ -43,10 +43,10 @@ const COPY: Record<string, CrisisCopy> = {
     t2Footer: "You don't have to face this alone.",
   },
   hi: {
-    t1Title: "आपको यह अकेले नहीं झेलना है",
+    t1Title: "तुम्हें यह अकेले नहीं झेलना है",
     t1Body: "लगता है अभी चीज़ें बहुत भारी लग रही हैं। मैं यहीं हूँ। अगर कभी यह बहुत ज़्यादा लगे, तो मुफ़्त सहायता बस एक कॉल दूर है।",
     t2Title: "अगर अभी हालात बहुत गंभीर लग रहे हैं",
-    t2Footer: "आपको यह अकेले नहीं झेलना है।",
+    t2Footer: "तुम्हें यह अकेले नहीं झेलना है।",
   },
   bn: {
     t1Title: "তোমাকে এটা একা বইতে হবে না",
@@ -97,16 +97,16 @@ const COPY: Record<string, CrisisCopy> = {
     t2Footer: "ਇਸ ਦਾ ਸਾਹਮਣਾ ਤੁਹਾਨੂੰ ਇਕੱਲੇ ਨਹੀਂ ਕਰਨਾ ਪੈਂਦਾ।",
   },
   or: {
-    t1Title: "ଏହା ଆପଣଙ୍କୁ ଏକୁଟିଆ ସହିବାକୁ ପଡ଼ିବ ନାହିଁ",
+    t1Title: "ଏହା ତୁମକୁ ଏକୁଟିଆ ସହିବାକୁ ପଡ଼ିବ ନାହିଁ",
     t1Body: "ମନେ ହେଉଛି ଏବେ ସବୁ ବହୁତ ଭାରୀ ଲାଗୁଛି। ମୁଁ ଏଠାରେ ଅଛି। ଯଦି କେବେ ଅତ୍ୟଧିକ ଲାଗେ, ମାଗଣା ସହାୟତା କେବଳ ଗୋଟିଏ କଲ ଦୂରରେ।",
     t2Title: "ଯଦି ଏବେ ଅତ୍ୟନ୍ତ ଜରୁରୀ ଲାଗୁଛି",
-    t2Footer: "ଏହାର ସାମ୍ନା ଆପଣଙ୍କୁ ଏକୁଟିଆ କରିବାକୁ ପଡ଼ିବ ନାହିଁ।",
+    t2Footer: "ଏହାର ସାମ୍ନା ତୁମକୁ ଏକୁଟିଆ କରିବାକୁ ପଡ଼ିବ ନାହିଁ।",
   },
   ur: {
-    t1Title: "آپ کو یہ اکیلے نہیں سہنا پڑتا",
+    t1Title: "تمہیں یہ اکیلے نہیں سہنا پڑتا",
     t1Body: "لگتا ہے ابھی سب کچھ بہت بھاری محسوس ہو رہا ہے۔ میں یہیں ہوں۔ اگر کبھی یہ بہت زیادہ لگے، تو مفت مدد صرف ایک کال کے فاصلے پر ہے۔",
     t2Title: "اگر ابھی حالات بہت سنگین لگ رہے ہیں",
-    t2Footer: "آپ کو اس کا سامنا اکیلے نہیں کرنا پڑتا۔",
+    t2Footer: "تمہیں اس کا سامنا اکیلے نہیں کرنا پڑتا۔",
   },
   ar: {
     t1Title: "لست مضطراً لتحمّل هذا وحدك",
@@ -139,10 +139,10 @@ const COPY: Record<string, CrisisCopy> = {
     t2Footer: "No tienes que enfrentarte a esto solo.",
   },
   fr: {
-    t1Title: "Tu n'as pas à porter ça tout seul",
+    t1Title: "Vous n'avez pas à porter ça tout seul",
     t1Body: "On dirait que tout est très lourd en ce moment. Je suis là. Si jamais c'est trop, une aide gratuite est à un appel près.",
     t2Title: "Si la situation semble urgente maintenant",
-    t2Footer: "Tu n'as pas à affronter ça tout seul.",
+    t2Footer: "Vous n'avez pas à affronter ça tout seul.",
   },
   pt: {
     t1Title: "Você não precisa carregar isso sozinho",
@@ -157,10 +157,10 @@ const COPY: Record<string, CrisisCopy> = {
     t2Footer: "Вам не нужно справляться с этим в одиночку.",
   },
   zh: {
-    t1Title: "你不必独自承受这一切",
+    t1Title: "您不必独自承受这一切",
     t1Body: "听起来现在一切都很沉重。我在这里。如果什么时候觉得撑不住了，免费的援助只需一个电话。",
     t2Title: "如果现在情况紧急",
-    t2Footer: "你不必独自面对这一切。",
+    t2Footer: "您不必独自面对这一切。",
   },
   id: {
     t1Title: "Kamu tidak harus menanggung ini sendirian",

@@ -55,7 +55,7 @@ describe("words in all 22 languages", () => {
   });
   it("chosen chat language first, then the phone's language, then English", () => {
     expect(updateStrings("bn", "en-US").title).toBe("Imotara-র নতুন ভার্সন এসেছে।");
-    expect(updateStrings("auto", "hi-IN").update).toBe("अपडेट करें");
+    expect(updateStrings("auto", "hi-IN").update).toBe("अपडेट करो");
     expect(updateStrings("auto", "xx-YY").title).toBe("A new version of Imotara is available.");
     expect(updateStrings(null, null).lang).toBe("en");
   });
