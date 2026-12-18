@@ -107,7 +107,10 @@ export function earlySpeechBlocker(prefix: string, detected: string, chosen: str
     if (latin === 0) return "no-letters";
     // A Latin reply: never repaired. Early only when it is genuinely the chosen Latin-script language —
     // a romanized Indic reply needs transliteration of the WHOLE reply first.
-    if (!LATIN_SCRIPT_LANGS.has(chosen) || detected !== chosen) return "romanized-or-other";
+    // 18 Dec 2026 (same as the website): on Auto (chosen "en") a Spanish/French/… reply to a message in that same
+    // language may start early too — the person's own message names the language.
+    const named = (LATIN_SCRIPT_LANGS.has(chosen) && detected === chosen) || (detected !== "en" && LATIN_SCRIPT_LANGS.has(detected) && detected === userLang);
+    if (!named) return "romanized-or-other";
     return null;
 }
 

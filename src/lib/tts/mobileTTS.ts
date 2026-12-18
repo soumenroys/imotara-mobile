@@ -28,6 +28,7 @@ import { MARATHI_HINT } from "../lang/devanagariHint";
 import { detectLangFromRomanHints } from "../../api/aiClient";
 import { ttsLangWithPunjabi } from "./punjabiRomanVoice";
 import { earlySpeechBlocker, finishedSentenceEnd, nextChunkEnd } from "./earlySpeech";
+import { detectReplyLatinLang } from "../lang/replyLatinLang";
 
 // ── BCP-47 map ────────────────────────────────────────────────────────────────
 // Only consulted for the on-device native-fallback path (Azure request
@@ -211,6 +212,10 @@ export function detectMessageLang(text: string, fallbackLang: string): string {
         const fromRoman = detectLangFromRomanHints(text);
         // #205 (30 Nov 2026): Punjabi in English letters was read in a HINDI voice (0/3) ⇒ read-aloud only.
         if (fromRoman && fromRoman !== "en") return ttsLangWithPunjabi(fromRoman, text);
+        // 18 Dec 2026 (same as the website): Spanish / French / Portuguese / Indonesian / German replies are
+        // Latin script too — on Auto they fell through to English. Same cautious detector as the reply language.
+        const latinReply = detectReplyLatinLang(text);
+        if (latinReply) return latinReply;
         return fallbackLang; // genuinely English-looking — trust the app setting
     }
 

@@ -41,6 +41,7 @@ import {
 } from "../lib/network/fetchWithTimeout";
 import { noteReachedTheInternet } from "../lib/network/online";
 import { rememberServerCountry } from "../lib/safety/resolveCrisisCountry";
+import { detectReplyLatinLang } from "../lib/lang/replyLatinLang";
 
 // Mobile safety: avoid UI freezes if server returns an unexpectedly huge string.
 const MAX_REMOTE_REPLY_CHARS = 5000;
@@ -474,7 +475,10 @@ export function resolveReplyLang(
     const explicit = detectExplicitLangRequest(message);
     const script = detectLangFromScript(message);
     const roman = script !== "en" ? script : detectLangFromRomanHints(message);
-    const detected = script !== "en" ? script : (detectRomanUrduOrArabizi(message, roman) ?? roman);
+    const romanOrOther = script !== "en" ? script : (detectRomanUrduOrArabizi(message, roman) ?? roman);
+    // 18 Dec 2026 (same as the website, #254): Spanish/French/Portuguese/Indonesian/German typed on Auto
+    // were sent as "en" and answered in English — see lib/lang/replyLatinLang.ts. Cautious: null keeps "en".
+    const detected = romanOrOther !== "en" ? romanOrOther : (detectReplyLatinLang(message) ?? "en");
     const profile = statedPreference(preferredLang);
     // explicit switch request > stated preference > detection > English
     return explicit || profile || (detected !== "en" ? detected : "en");
