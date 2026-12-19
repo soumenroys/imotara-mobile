@@ -117,7 +117,11 @@ export default function EmailSignInSheet() {
 
     return (
         <Modal transparent visible animationType="slide" onRequestClose={close}>
-            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+            {/* Android: "padding", never "height". "height" shrinks this view, the Modal window re-measures,
+                the keyboard frame is re-derived and the view shrinks again — the sheet bounced up and down
+                forever once a box had focus (live 1.7.9 on the emulator, 19 Dec: nobody could type).
+                "padding" leaves the view's own size alone, so there is nothing to feed back. */}
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
                 <Pressable style={styles.backdrop} onPress={close}>
                     <Pressable style={styles.sheet} accessibilityViewIsModal>
                         {/* "always", not "handled": seen in the simulator (12 Nov) — with a field focused, the

@@ -133,3 +133,12 @@ describe("no TextInput style anywhere carries letterSpacing (recycled fields lea
     expect(code).not.toMatch(/textAlign: "center"/);
   });
 });
+
+describe("🔴 found 19 Dec on live 1.7.9 (Android emulator): the email sheet bounced once a box had focus", () => {
+  // behavior "height" inside this transparent Modal sheet shrank the view, the Modal window re-measured
+  // and the view shrank again — forever. Nobody could type an email or password on Android.
+  it("the sheet's KeyboardAvoidingView uses padding on every platform — never height", () => {
+    expect(SHEET).toMatch(/<KeyboardAvoidingView style=\{\{ flex: 1 \}\} behavior="padding">/);
+    expect(SHEET).not.toMatch(/behavior=\{Platform\.OS === "ios" \? "padding" : "height"\}/);
+  });
+});
