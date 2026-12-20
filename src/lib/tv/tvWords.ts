@@ -58,6 +58,34 @@ export const TV_SELF_VIEW_NOTE: Readonly<Record<string, string>> = {
 };
 export const tvSelfViewNote = (lang: string | null | undefined) => pick(TV_SELF_VIEW_NOTE, lang);
 
+// Talk pressed but the microphone gives pure digital silence — a remote without a mic and
+// nothing plugged in (#290, owner 20 Dec: camera if possible, else a USB mic must work).
+export const TV_NO_MIC: Readonly<Record<string, string>> = {
+    en: "I can't hear anything. If your remote has no microphone, plug in a USB microphone or a webcam with a mic. You can also type.",
+    hi: "मुझे कुछ सुनाई नहीं दे रहा। अगर तुम्हारे रिमोट में माइक्रोफ़ोन नहीं है, तो USB माइक्रोफ़ोन या माइक वाला वेबकैम लगाओ। तुम टाइप भी कर सकते हो।",
+    bn: "আমি কিছু শুনতে পাচ্ছি না। তোমার রিমোটে মাইক্রোফোন না থাকলে একটা USB মাইক্রোফোন বা মাইক-সহ ওয়েবক্যাম লাগাও। চাইলে টাইপও করতে পারো।",
+    mr: "मला काहीच ऐकू येत नाही. तुमच्या रिमोटमध्ये मायक्रोफोन नसेल, तर USB मायक्रोफोन किंवा माइक असलेला वेबकॅम लावा. तुम्ही टाइपही करू शकता.",
+    ta: "எனக்கு எதுவும் கேட்கவில்லை. உங்கள் ரிமோட்டில் மைக்ரோஃபோன் இல்லையென்றால், USB மைக்ரோஃபோன் அல்லது மைக் உள்ள வெப்கேமை இணைக்கவும். நீங்கள் தட்டச்சும் செய்யலாம்.",
+    te: "నాకు ఏమీ వినిపించడం లేదు. మీ రిమోట్‌లో మైక్రోఫోన్ లేకపోతే, USB మైక్రోఫోన్ లేదా మైక్ ఉన్న వెబ్‌క్యామ్‌ను పెట్టండి. మీరు టైప్ కూడా చేయవచ్చు.",
+    gu: "મને કંઈ સંભળાતું નથી. તમારા રિમોટમાં માઇક્રોફોન ન હોય, તો USB માઇક્રોફોન અથવા માઇકવાળો વેબકૅમ લગાવો. તમે ટાઇપ પણ કરી શકો છો.",
+    pa: "ਮੈਨੂੰ ਕੁਝ ਸੁਣਾਈ ਨਹੀਂ ਦੇ ਰਿਹਾ। ਜੇ ਤੁਹਾਡੇ ਰਿਮੋਟ ਵਿੱਚ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਨਹੀਂ ਹੈ, ਤਾਂ USB ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਜਾਂ ਮਾਈਕ ਵਾਲਾ ਵੈੱਬਕੈਮ ਲਗਾਓ। ਤੁਸੀਂ ਟਾਈਪ ਵੀ ਕਰ ਸਕਦੇ ਹੋ।",
+    kn: "ನನಗೆ ಏನೂ ಕೇಳಿಸುತ್ತಿಲ್ಲ. ನಿಮ್ಮ ರಿಮೋಟ್‌ನಲ್ಲಿ ಮೈಕ್ರೊಫೋನ್ ಇಲ್ಲದಿದ್ದರೆ, USB ಮೈಕ್ರೊಫೋನ್ ಅಥವಾ ಮೈಕ್ ಇರುವ ವೆಬ್‌ಕ್ಯಾಮ್ ಅನ್ನು ಜೋಡಿಸಿ. ನೀವು ಟೈಪ್ ಕೂಡ ಮಾಡಬಹುದು.",
+    ml: "എനിക്ക് ഒന്നും കേൾക്കുന്നില്ല. നിങ്ങളുടെ റിമോട്ടിൽ മൈക്രോഫോൺ ഇല്ലെങ്കിൽ, USB മൈക്രോഫോണോ മൈക്കുള്ള വെബ്‌ക്യാമോ ഘടിപ്പിക്കൂ. നിങ്ങൾക്ക് ടൈപ്പ് ചെയ്യാനും കഴിയും.",
+    or: "ମୁଁ କିଛି ଶୁଣିପାରୁନାହିଁ। ତୁମ ରିମୋଟରେ ମାଇକ୍ରୋଫୋନ ନ ଥିଲେ, ଗୋଟିଏ USB ମାଇକ୍ରୋଫୋନ କିମ୍ବା ମାଇକ ଥିବା ୱେବକ୍ୟାମ ଲଗାଅ। ଚାହିଁଲେ ଟାଇପ ମଧ୍ୟ କରିପାରିବ।",
+    ur: "مجھے کچھ سنائی نہیں دے رہا۔ اگر آپ کے ریموٹ میں مائیکروفون نہیں ہے تو USB مائیکروفون یا مائیک والا ویب کیم لگائیں۔ آپ ٹائپ بھی کر سکتے ہیں۔",
+    ar: "لا أسمع شيئًا. إذا لم يكن في جهاز التحكم ميكروفون، فوصِّل ميكروفون USB أو كاميرا ويب فيها ميكروفون. يمكنك الكتابة أيضًا.",
+    he: "לא נשמע כלום. אם אין מיקרופון בשלט, אפשר לחבר מיקרופון USB או מצלמת רשת עם מיקרופון. אפשר גם להקליד.",
+    ru: "Мне ничего не слышно. Если в пульте нет микрофона, подключите USB-микрофон или веб-камеру с микрофоном. Можно и напечатать.",
+    zh: "我听不到任何声音。如果您的遥控器没有麦克风，请接上 USB 麦克风或带麦克风的摄像头。您也可以打字。",
+    ja: "何も聞こえません。リモコンにマイクがない場合は、USBマイクかマイク付きのウェブカメラをつないでください。文字で入力することもできます。",
+    es: "No oigo nada. Si tu control remoto no tiene micrófono, conecta un micrófono USB o una webcam con micrófono. También puedes escribir.",
+    fr: "Je n'entends rien. Si votre télécommande n'a pas de micro, branchez un micro USB ou une webcam avec micro. Vous pouvez aussi écrire.",
+    de: "Ich höre nichts. Wenn deine Fernbedienung kein Mikrofon hat, schließ ein USB-Mikrofon oder eine Webcam mit Mikrofon an. Du kannst auch tippen.",
+    pt: "Não estou ouvindo nada. Se o seu controle remoto não tem microfone, conecte um microfone USB ou uma webcam com microfone. Você também pode digitar.",
+    id: "Aku tidak mendengar apa pun. Kalau remote-mu tidak punya mikrofon, pasang mikrofon USB atau webcam yang ada mikrofonnya. Kamu juga bisa mengetik.",
+};
+export const tvNoMic = (lang: string | null | undefined) => pick(TV_NO_MIC, lang);
+
 // "Sign in with your phone" on the TV (#290, owner 20 Dec: all phone ways + QR like Netflix).
 export type TvPhoneSignInWords = {
     button: string;   // the entry button in the sign-in sheets / Settings

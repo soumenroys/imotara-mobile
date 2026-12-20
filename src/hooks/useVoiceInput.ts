@@ -78,6 +78,13 @@ export type VoiceInputOptions = {
     // (nothing is sent). Phones never pass these ⇒ their behaviour is unchanged.
     quietStopMs?: number;
     noSpeechStopMs?: number;
+    // TV only (#290): after `deadMicMs` of recording, if every metering reading so far is at
+    // digital silence (≤ DEAD_MIC_DB — far below any real room), the mic is not connected to
+    // anything (e.g. a remote without a mic, nothing plugged in). The turn stops, nothing is
+    // uploaded, and `onDeadMic` is called instead of the "Couldn't transcribe" alert.
+    // Phones never pass deadMicMs ⇒ unchanged.
+    deadMicMs?: number;
+    onDeadMic?: () => void;
     // Called when the recording produced no usable transcript. Return true to
     // say "handled" and suppress the "Couldn't transcribe" alert.
     //
@@ -99,6 +106,13 @@ export type VoiceInputOptions = {
 // (require real speech first, then a full 1.5s of continuous quiet) to avoid
 // cutting someone off during a normal mid-sentence breath.
 const SILENCE_DB_THRESHOLD = -35;
+// Digital silence: a microphone that is connected but quiet still reads room noise
+// (≈ -90..-50 dBFS); a source with no microphone behind it reads the -160 floor.
+export const DEAD_MIC_DB = -100;
+/** True when a metered turn heard nothing but digital silence (TV dead-mic check). */
+export function isDeadMic(samples: readonly number[], minSamples = 5): boolean {
+    return samples.length >= minSamples && samples.every((v) => v <= DEAD_MIC_DB);
+}
 const SILENCE_STOP_MS = 1500;
 const MIN_SPEECH_MS_BEFORE_AUTOSTOP = 600;
 // How long a hands-free turn waits for the person to START speaking before it
@@ -394,6 +408,11 @@ export function useVoiceInput(
     useEffect(() => { quietStopMsRef.current = opts?.quietStopMs ?? 0; }, [opts?.quietStopMs]);
     const noSpeechStopMsRef = useRef(opts?.noSpeechStopMs ?? 0);
     useEffect(() => { noSpeechStopMsRef.current = opts?.noSpeechStopMs ?? 0; }, [opts?.noSpeechStopMs]);
+    const deadMicMsRef = useRef(opts?.deadMicMs ?? 0);
+    useEffect(() => { deadMicMsRef.current = opts?.deadMicMs ?? 0; }, [opts?.deadMicMs]);
+    const onDeadMicRef = useRef(opts?.onDeadMic);
+    useEffect(() => { onDeadMicRef.current = opts?.onDeadMic; });
+    const deadMicTurnRef = useRef(false);
     const optsAutoStopOnSilence = opts?.autoStopOnSilence;
     useEffect(() => { autoStopOnSilenceRef.current = optsAutoStopOnSilence ?? false; }, [optsAutoStopOnSilence]);
     // No dep array — stopRecording holds this callback for the whole life of a
@@ -503,6 +522,15 @@ export function useVoiceInput(
                 meteringSamplesRef.current.length,
             );
             const heardNothing = audioVerdict === "nothing-to-send";
+            // TV only (deadMicMs > 0): sound LEVELS of this turn — numbers, never words — to
+            // prove on real TVs that quiet moments read room noise, not digital silence.
+            if (deadMicMsRef.current > 0) {
+                const m = meteringSamplesRef.current;
+                const lo = m.length ? Math.round(Math.min(...m)) : null;
+                const hi = m.length ? Math.round(Math.max(...m)) : null;
+                const firstSec = m.slice(0, 5).map((v) => Math.round(v)).join(",");
+                console.log(`[useTvMicInput] levels n=${m.length} min=${lo} max=${hi} first1s=${firstSec} dead=${deadMicTurnRef.current}`);
+            }
             // A room making noise, rather than a person talking. Only ever
             // applied to hands-free, which is the mode that opens the mic on
             // its own and so is the only one that records rooms; a manual
@@ -558,6 +586,8 @@ export function useVoiceInput(
 
             if (transcript.trim()) {
                 onTranscript(transcript.trim());
+            } else if (deadMicTurnRef.current) {
+                onDeadMicRef.current?.(); // TV only: say why, instead of "Couldn't transcribe"
             } else if (transcriptionAttempted && !onNoSpeechRef.current?.({ userInitiated })) {
                 // M-4: only show this alert when transcription was actually attempted.
                 // The cloudTranscription=false case never reaches here any more —
@@ -678,6 +708,7 @@ export function useVoiceInput(
             heardSpeechThisTurnRef.current = autoStopOnSilenceRef.current ? false : null;
             if (quietStopMsRef.current > 0) heardSpeechThisTurnRef.current = false; // TV forgiving turn (never on phones)
             meteringSamplesRef.current = [];
+            deadMicTurnRef.current = false;
             if (metered) {
                 hasSpokenRef.current = false;
                 firstSpeechAtRef.current = 0;
@@ -750,6 +781,14 @@ export function useVoiceInput(
                         meteringSamplesRef.current.length,
                     ) === "nothing-to-send") {
                     deadline = noSpeechStopMsRef.current;
+                }
+                // TV dead-mic check (deadMicMs is 0 on phones ⇒ never runs there).
+                if (deadMicMsRef.current > 0 && !deadMicTurnRef.current && elapsed >= deadMicMsRef.current
+                    && isDeadMic(meteringSamplesRef.current)) {
+                    deadMicTurnRef.current = true;
+                    console.log(`[useTvMicInput] dead mic: ${meteringSamplesRef.current.length} readings, all <= ${DEAD_MIC_DB} dB`);
+                    void stopRecordingRef.current();
+                    return;
                 }
                 if (elapsed >= deadline || elapsed >= maxDurationMs) {
                     void stopRecordingRef.current();

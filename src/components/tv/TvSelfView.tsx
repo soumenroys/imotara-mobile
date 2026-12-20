@@ -30,6 +30,11 @@ export function TvSelfView({ lang }: { lang: string | null | undefined }) {
 function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam: CameraLib }) {
     const CameraView = cam.CameraView;
     const [present, setPresent] = useState(cameraPresent);
+    // A camera that is listed but will not open (busy, unplugged mid-start, a TV that lists an
+    // HDMI input as a camera) would show a black circle — hide it instead; try again when the
+    // camera disappears and comes back (re-plugged).
+    const [failed, setFailed] = useState(false);
+    useEffect(() => { if (!present) setFailed(false); }, [present]);
     const [perm, requestPerm] = cam.useCameraPermissions();
 
     // A webcam can be plugged in or out while the app is open — re-check on return to the app.
@@ -50,7 +55,7 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
         }
     }, [present, perm, requestPerm]);
 
-    if (!present || !perm?.granted) return null;
+    if (!present || failed || !perm?.granted) return null;
     return (
         <View style={{ alignItems: "center" }}>
             <View style={{ width: TV_CIRCLE, height: TV_CIRCLE, borderRadius: TV_CIRCLE / 2, overflow: "hidden", borderWidth: 3, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "#000" }}>
@@ -60,7 +65,7 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
                     active
                     animateShutter={false}
                     onCameraReady={() => console.log("[TvSelfView] camera ready")}
-                    onMountError={(e) => console.warn("[TvSelfView] camera error:", e?.message ?? "unknown")}
+                    onMountError={(e) => { console.warn("[TvSelfView] camera error:", e?.message ?? "unknown"); setFailed(true); }}
                 />
             </View>
             <Text style={{ marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.85)", textAlign: "center" }}>{tvSelfViewNote(lang)}</Text>

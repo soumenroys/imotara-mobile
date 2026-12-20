@@ -21,6 +21,9 @@ import { useVoiceInput, type UseVoiceInputResult, type VoiceInputOptions } from 
 //   • nothing said at all: 15 s ⇒ stop, nothing sent.
 export const TV_QUIET_STOP_MS = 8000;
 export const TV_NO_SPEECH_STOP_MS = 15000;
+// Talk pressed but only digital silence for 4 s ⇒ no microphone behind it (remote without a
+// mic, nothing plugged in) ⇒ stop and tell the person (onDeadMic), never upload.
+export const TV_DEAD_MIC_MS = 4000;
 
 /** Which mic a TV recording will use — "usb" (webcam / USB mic) or "remote". */
 export function tvMicKind(usbMicId: string | null | undefined): "usb" | "remote" {
@@ -33,7 +36,7 @@ export function useTvMicInput(
     opts?: VoiceInputOptions,
 ): UseVoiceInputResult {
     const tvOpts = useMemo<VoiceInputOptions>(
-        () => ({ quietStopMs: TV_QUIET_STOP_MS, noSpeechStopMs: TV_NO_SPEECH_STOP_MS, ...(opts ?? {}) }),
+        () => ({ quietStopMs: TV_QUIET_STOP_MS, noSpeechStopMs: TV_NO_SPEECH_STOP_MS, deadMicMs: TV_DEAD_MIC_MS, ...(opts ?? {}) }),
         [opts],
     );
     const inner = useVoiceInput(onTranscript, apiBaseUrl, tvOpts);

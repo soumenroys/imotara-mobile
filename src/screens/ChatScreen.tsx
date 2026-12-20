@@ -84,6 +84,7 @@ import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
 import { useTvIdleClear } from "../hooks/useTvIdleClear";
 import { useTvApplyUpdate } from "../hooks/useTvApplyUpdate";
 import { TvVoiceFirst, type TvCrisis } from "../components/tv/TvVoiceFirst";
+import { tvNoMic } from "../lib/tv/tvWords";
 import { setTvVoiceVisible, useTvScreenMode } from "../lib/tv/tvScreenMode";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
@@ -2417,6 +2418,14 @@ export default function ChatScreen() {
     return true;
   }, []); // intentional [] — mutable values via refs
 
+  // TV only (#290): Talk pressed but the mic gave pure digital silence — a remote without a
+  // mic and nothing plugged in. Say why, in their language (voiceUiLang is declared further
+  // down, so it is read through a ref). Phones never trigger this (no deadMicMs there).
+  const voiceUiLangRef = useRef<string>("en");
+  const handleDeadMic = useCallback(() => {
+    toastRef.current?.show(tvNoMic(voiceUiLangRef.current), "info");
+  }, []);
+
   // toneContext is declared further down, so useVoiceInput cannot read the
   // companion's name from it directly; this state is filled once it exists.
   const [voiceCompanionName, setVoiceCompanionName] = useState<string | undefined>(undefined);
@@ -2430,6 +2439,7 @@ export default function ChatScreen() {
       // tap-to-stop-only behavior (see useVoiceInput.ts's doc comment).
       autoStopOnSilence: handsfree,
       onNoSpeech: handleNoSpeech,
+      onDeadMic: handleDeadMic,
       companionName: voiceCompanionName,
     },
   );
@@ -2891,6 +2901,7 @@ export default function ChatScreen() {
     setTimeout(() => { void handleMicPress(); }, 150);
   };
   const voiceUiLang = welcomeLang(toneContext?.user?.preferredLang);
+  voiceUiLangRef.current = voiceUiLang;
   const voiceUi = getVoiceFirstStrings(voiceUiLang);
   // #290 TV (owner 20 Dec): ~2 min with nothing happening ⇒ fresh screen for the next person; the chat
   // stays in History (same as "+ New"). Never while talking / typing / waiting / speaking. TV only.
