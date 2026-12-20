@@ -80,6 +80,7 @@ import { shouldOfferSignIn } from "../auth/signInTiming";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { useTvMicInput } from "../hooks/useTvMicInput";
 import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
+import { useTvIdleClear } from "../hooks/useTvIdleClear";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
 import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
@@ -2887,6 +2888,19 @@ export default function ChatScreen() {
   };
   const voiceUiLang = welcomeLang(toneContext?.user?.preferredLang);
   const voiceUi = getVoiceFirstStrings(voiceUiLang);
+  // #290 TV (owner 20 Dec): ~2 min with nothing happening ⇒ fresh screen for the next person; the chat
+  // stays in History (same as "+ New"). Never while talking / typing / waiting / speaking. TV only.
+  useTvIdleClear({
+    enabled: Platform.isTV,
+    busy: voiceInput.state !== "idle" || isTyping || speakingMessageId !== null,
+    hasConversation: messages.some((m) => m.from === "user"),
+    activityKey: `${messages.length}|${input.length}|${voiceInput.state}|${isTyping}|${speakingMessageId ?? ""}`,
+    onClear: () => {
+      setUnsentLetterSetup(null);
+      setInput("");
+      startNewThread();
+    },
+  });
   const chooseInputMode = useCallback((m: InputMode) => {
     // Leaving voice while the mic is open: stop and transcribe — the words land in the box (type mode).
     if (m === "type" && voiceStateRef.current === "recording") void handleMicPress();

@@ -210,3 +210,25 @@ describe("TV forest spirit", () => {
         expect(av).not.toMatch(/console\.\w+\([^)]*frames/);
     });
 });
+
+/** #290 (owner 20 Dec 2026): TV idle ⇒ fresh screen, chat stays in History. */
+describe("TV idle clear", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { shouldIdleClear, TV_IDLE_CLEAR_MS } = require("../hooks/useTvIdleClear");
+    const chat = read("src/screens/ChatScreen.tsx");
+
+    it("clears only after 2 quiet minutes, never while busy or with nothing said", () => {
+        expect(TV_IDLE_CLEAR_MS).toBe(120_000);
+        expect(shouldIdleClear(120_000, 0, false, true)).toBe(true);
+        expect(shouldIdleClear(119_000, 0, false, true)).toBe(false);
+        expect(shouldIdleClear(999_000, 0, true, true)).toBe(false);   // talking / waiting / speaking
+        expect(shouldIdleClear(999_000, 0, false, false)).toBe(false); // only the greeting on screen
+    });
+
+    it("is TV only and uses '+ New' (history kept), never a delete", () => {
+        expect(chat).toMatch(/useTvIdleClear\(\{\n\s+enabled: Platform\.isTV,/);
+        const block = chat.slice(chat.indexOf("useTvIdleClear({"), chat.indexOf("useTvIdleClear({") + 700);
+        expect(block).toMatch(/startNewThread\(\)/);
+        expect(block).not.toMatch(/clearHistory|deleteThread|deleteFromHistory/);
+    });
+});
