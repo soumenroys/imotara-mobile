@@ -33,11 +33,17 @@ class ImotaraTvSpeechModule : Module() {
   private var startedAt = 0L
   private var readyAt = -1L
   private var speechAt = -1L
+  // Sound actually arriving (owner's TV: the remote's voice reaches the TV 2–4 s after the
+  // mic opens). Signal = the level starts MOVING; a waiting mic reports a flat level.
+  private var rmsCount = 0
+  private var rmsFirst = 0f
+  private var rmsFirstAt = -1L
+  private var audioAt = -1L
 
   override fun definition() = ModuleDefinition {
     Name("ImotaraTvSpeech")
 
-    Events("onReady", "onSpeechStart", "onPartial", "onResult", "onError", "onEnd")
+    Events("onReady", "onAudio", "onSpeechStart", "onPartial", "onResult", "onError", "onEnd")
 
     Function("isAvailable") {
       val ctx = appContext.reactContext ?: return@Function false
@@ -48,7 +54,7 @@ class ImotaraTvSpeechModule : Module() {
     AsyncFunction("start") { lang: String ->
       val ctx = appContext.reactContext ?: throw IllegalStateException("no context")
       destroy()
-      maxRms = -100f; readyAt = -1L; speechAt = -1L
+      maxRms = -100f; readyAt = -1L; speechAt = -1L; rmsCount = 0; rmsFirst = 0f; rmsFirstAt = -1L; audioAt = -1L
       startedAt = System.currentTimeMillis()
       val sr = SpeechRecognizer.createSpeechRecognizer(ctx)
       recognizer = sr
@@ -61,7 +67,15 @@ class ImotaraTvSpeechModule : Module() {
           speechAt = System.currentTimeMillis() - startedAt
           sendEvent("onSpeechStart", mapOf<String, Any>())
         }
-        override fun onRmsChanged(rmsdB: Float) { if (rmsdB > maxRms) maxRms = rmsdB }
+        override fun onRmsChanged(rmsdB: Float) {
+          if (rmsdB > maxRms) maxRms = rmsdB
+          rmsCount += 1
+          if (rmsCount == 1) { rmsFirst = rmsdB; rmsFirstAt = System.currentTimeMillis() - startedAt; return }
+          if (audioAt < 0 && Math.abs(rmsdB - rmsFirst) >= 1f) {
+            audioAt = System.currentTimeMillis() - startedAt
+            sendEvent("onAudio", mapOf<String, Any>())
+          }
+        }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onError(error: Int) {
@@ -86,12 +100,8 @@ class ImotaraTvSpeechModule : Module() {
         // Same extras as the 20 Dec test that worked on the owner's TV.
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         if (lang.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-        // Owner 20 Dec: it stopped while he still had more to say. Ask for a longer pause
-        // allowance (a service may ignore these; harmless if it does). The remote's ~2.5 s
-        // warm-up counts inside the minimum length.
-        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5000L)
+        // ⛔ The owner's TV (20 Dec) ignored the silence-length extras AND dictation mode: it ends a
+        // turn ~1 s into any pause. Pauses are handled in JS instead (useTvVoiceInput: next round).
       }
       sr.startListening(intent)
     }.runOnQueue(Queues.MAIN)
@@ -112,7 +122,7 @@ class ImotaraTvSpeechModule : Module() {
   }
 
   private fun diag(): String =
-    "ready_ms=$readyAt speech_ms=$speechAt total_ms=${System.currentTimeMillis() - startedAt} max_db=${maxRms.toInt()}"
+    "ready_ms=$readyAt audio_ms=$audioAt speech_ms=$speechAt total_ms=${System.currentTimeMillis() - startedAt} max_db=${maxRms.toInt()} rms_n=$rmsCount rms_first_ms=$rmsFirstAt"
 
   // SpeechRecognizer must be touched on the main thread; OnDestroy may not be.
   private fun destroy() {

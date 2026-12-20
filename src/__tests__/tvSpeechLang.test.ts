@@ -57,19 +57,37 @@ describe("tvNeedsSpeechLang (owner's TV 20 Dec: auto ⇒ Bengali heard as Englis
     });
 });
 
-describe("TV get-ready word (remote warm-up, owner 20 Dec)", () => {
-    const { TV_GET_READY, tvGetReady, TV_REMOTE_WARMUP_MS } = require("../lib/tv/tvGetReady");
-    it("has a word for all 22 languages + English, never empty, no 'AI'", () => {
-        const { LANG_NATIVE_NAMES } = require("../lib/voiceFirst");
-        for (const l of LANG_NATIVE_NAMES) {
-            expect(TV_GET_READY[l.code]).toBeTruthy();
-            expect(TV_GET_READY[l.code]).not.toMatch(/\bAI\b/);
+describe("TV guided listening (owner 20 Dec: first words lost, cut off at pauses)", () => {
+    const g = require("../lib/tv/tvGetReady");
+    const { LANG_NATIVE_NAMES } = require("../lib/voiceFirst");
+    it("wait / speak / keep-talking words exist for all 22 languages + English, no 'AI'", () => {
+        for (const table of [g.TV_GET_READY, g.TV_SPEAK_NOW, g.TV_KEEP_TALKING]) {
+            for (const l of LANG_NATIVE_NAMES) {
+                expect(table[l.code]).toBeTruthy();
+                expect(table[l.code]).not.toMatch(/\bAI\b/);
+            }
         }
-        expect(tvGetReady("auto")).toBe(TV_GET_READY.en);
-        expect(tvGetReady("bn-IN")).toBe(TV_GET_READY.bn);
+        for (const l of LANG_NATIVE_NAMES) expect(g.TV_KEEP_TALKING[l.code]).toContain("OK");
+        expect(g.tvGetReady("auto")).toBe(g.TV_GET_READY.en);
+        expect(g.tvSpeakNow("bn-IN")).toBe(g.TV_SPEAK_NOW.bn);
+        expect(g.tvKeepTalking("xx")).toBe(g.TV_KEEP_TALKING.en);
     });
-    it("waits longer than the remote's measured warm-up (2.1–2.5 s)", () => {
-        expect(TV_REMOTE_WARMUP_MS).toBeGreaterThanOrEqual(2500);
-        expect(TV_REMOTE_WARMUP_MS).toBeLessThanOrEqual(3500);
+    it("joins the rounds of one turn into one message", () => {
+        const { joinRounds } = require("../hooks/useTvVoiceInput");
+        expect(joinRounds(["আমি আজ", " একটু ক্লান্ত "])).toBe("আমি আজ একটু ক্লান্ত");
+        expect(joinRounds(["", "  "])).toBe("");
+    });
+    it("the hook keeps listening after a pause and only OK / a silent round / the caps end the turn", () => {
+        const src = require("fs").readFileSync(require("path").join(__dirname, "../hooks/useTvVoiceInput.ts"), "utf8");
+        expect(src).toMatch(/clean !== "" &&\s+!userStopRef\.current &&\s+roundsRef\.current < TV_MAX_ROUNDS/);
+        expect(src).toMatch(/addListener\("onAudio"/);
+        const { TV_MAX_ROUNDS, TV_MAX_TURN_MS } = require("../hooks/useTvVoiceInput");
+        expect(TV_MAX_ROUNDS).toBeGreaterThan(1);
+        expect(TV_MAX_TURN_MS).toBeLessThanOrEqual(120_000);
+    });
+    it("the TV module reports when sound starts arriving", () => {
+        const kt = require("fs").readFileSync(require("path").join(__dirname,
+            "../../modules/imotara-tv-speech/android/src/main/java/expo/modules/imotaratvspeech/ImotaraTvSpeechModule.kt"), "utf8");
+        expect(kt).toMatch(/sendEvent\("onAudio"/);
     });
 });

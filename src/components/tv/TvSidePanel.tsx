@@ -5,12 +5,12 @@
 // (hasTVPreferredFocus), so the first OK press always means "talk" — on the
 // owner's TV the phone layout let focus land on the Settings tab instead.
 // Focus is always VISIBLE: a bright ring + glow + slight grow.
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getVoiceFirstStrings } from "../../lib/voiceFirst";
-import type { VoiceInputState } from "../../hooks/useVoiceInput";
-import { TV_REMOTE_WARMUP_MS, tvGetReady } from "../../lib/tv/tvGetReady";
+import type { TvVoiceStage, VoiceInputState } from "../../hooks/useVoiceInput";
+import { tvGetReady, tvKeepTalking, tvSpeakNow } from "../../lib/tv/tvGetReady";
 
 const SCENE = require("../../../assets/tv/scene.jpg");
 const SKY = "#38bdf8";
@@ -33,31 +33,30 @@ export function tvTalkPhase(voice: VoiceInputState, replyPending: boolean, speak
 type Props = {
     lang: string | null | undefined;
     phase: TvTalkPhase;
+    /** While listening: wait → speak → hearing (from useTvVoiceInput). */
+    stage?: TvVoiceStage | null;
     onTalk: () => void;
 };
 
-export function TvSidePanel({ lang, phase, onTalk }: Props) {
+export function TvSidePanel({ lang, phase, stage, onTalk }: Props) {
     const s = getVoiceFirstStrings(lang);
     const [focused, setFocused] = useState(false);
     // A STILL glow (owner's TV, 20 Dec 2026): the breathing animation kept the TV's drawing thread busy
     // non-stop (~27% CPU, 96% late frames on a 0.9 GB TV) and the remote's voice bridge then dropped the
     // person's speech ("dropped audio samples") ⇒ nothing heard. Listening = brighter, bigger glow, no motion.
-    // "One moment…" while the remote's mic warms up, then "Listening…" (see tvGetReady.ts).
-    const [warm, setWarm] = useState(false);
-    useEffect(() => {
-        if (phase !== "listening") { setWarm(false); return; }
-        const t = setTimeout(() => setWarm(true), TV_REMOTE_WARMUP_MS);
-        return () => clearTimeout(t);
-    }, [phase]);
-    const waiting = phase === "listening" && !warm;
-    const live = phase === "listening" && warm;
+    // Guided listening: amber "wait" → green "speak now" → pink "keep talking… OK when done".
+    const listening = phase === "listening";
+    const waiting = listening && (stage ?? "wait") === "wait";
+    const speakNow = listening && stage === "speak";
+    const live = listening && stage === "hearing";
 
-    const glowScale = live ? 1.18 : 1;
-    const glowOpacity = live ? 0.55 : waiting ? 0.4 : 0.3;
+    const glowScale = live || speakNow ? 1.18 : 1;
+    const glowOpacity = live || speakNow ? 0.55 : waiting ? 0.4 : 0.3;
 
     const label =
         waiting ? tvGetReady(lang)
-        : live ? tvStatusWord(s.listening)
+        : speakNow ? tvSpeakNow(lang)
+        : live ? tvKeepTalking(lang)
         : phase === "thinking" ? s.thinking
         : phase === "speaking" ? tvStatusWord(s.speaking)
         : s.talk;
@@ -82,16 +81,16 @@ export function TvSidePanel({ lang, phase, onTalk }: Props) {
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     style={{
-                        width: 120, height: 120, borderRadius: 60, backgroundColor: live ? "#f472b6" : waiting ? "#f59e0b" : SKY,
+                        width: 120, height: 120, borderRadius: 60, backgroundColor: live ? "#f472b6" : speakNow ? "#22c55e" : waiting ? "#f59e0b" : SKY,
                         alignItems: "center", justifyContent: "center",
                         borderWidth: focused ? 5 : 0, borderColor: "#ffffff",
                         transform: [{ scale: focused ? 1.08 : 1 }],
                         elevation: focused ? 16 : 4,
                     }}
                 >
-                    <Ionicons name={live ? "stop" : waiting ? "hourglass-outline" : "mic"} size={54} color="#ffffff" />
+                    <Ionicons name={live ? "checkmark" : waiting ? "hourglass-outline" : "mic"} size={54} color="#ffffff" />
                 </Pressable>
-                <Text style={{ marginTop: 18, fontSize: 26, fontWeight: "600", color: "#ffffff", textAlign: "center" }}>{label}</Text>
+                <Text style={{ marginTop: 18, paddingHorizontal: 24, fontSize: speakNow ? 34 : 26, fontWeight: speakNow ? "800" : "600", color: "#ffffff", textAlign: "center" }}>{label}</Text>
             </View>
         </View>
     );

@@ -11,8 +11,13 @@ import { looksLikeSpeech, MAX_METERING_SAMPLES } from "../lib/voiceActivity";
 
 export type VoiceInputState = "idle" | "recording" | "transcribing";
 
+/** TV only (#290): wait = remote mic warming up · speak = sound is arriving · hearing = a voice is heard. */
+export type TvVoiceStage = "wait" | "speak" | "hearing";
+
 export type UseVoiceInputResult = {
     state: VoiceInputState;
+    /** TV only; phones never set it. */
+    tvStage?: TvVoiceStage | null;
     startRecording: () => Promise<boolean>;
     /** `userInitiated: true` means a PERSON tapped stop. Hands-free uses it to
      *  tell "the turn ended by itself, reopen the mic" apart from "they asked

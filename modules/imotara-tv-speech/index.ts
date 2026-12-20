@@ -5,6 +5,8 @@ import { requireOptionalNativeModule } from "expo";
 
 export type TvSpeechEvents = {
     onReady: () => void;
+    /** Sound has started arriving from the remote — the person can speak now. */
+    onAudio: () => void;
     onSpeechStart: () => void;
     onPartial: (e: { text: string }) => void;
     onResult: (e: { text: string; diag?: string }) => void;

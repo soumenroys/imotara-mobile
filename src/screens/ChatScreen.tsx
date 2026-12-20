@@ -6171,6 +6171,7 @@ export default function ChatScreen() {
           <TvSidePanel
             lang={voiceUiLang}
             phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
+            stage={voiceInput.tvStage ?? null}
             onTalk={() => { void handleMicPress(); }}
           />
         </View>
