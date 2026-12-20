@@ -54,6 +54,11 @@ import { STARTER_EMOJI, startersFor } from "../lib/welcome/starters";
  * is written yet — so it falls to the DEVICE locale, never straight to English
  * (the trap that once put the crisis card in English for everyone on default).
  */
+/** #290 TV-only send diagnostics: states, counts and error NAMES only — never the person's words or the reply. */
+function tvDiag(...parts: Array<string | number | boolean | null | undefined>): void {
+  if (Platform.isTV) console.info("[TvSend]", ...parts);
+}
+
 function welcomeLang(preferred?: string | null): string {
   if (preferred && preferred !== "auto") return preferred;
   try {
@@ -3057,7 +3062,9 @@ export default function ChatScreen() {
   const startLiveSpeechIfEnabled = async (
     rawUserText: string,
   ): Promise<{ live: StreamingSpeech; settle: () => void } | null> => {
-    if (!(await shouldReadReplyAloud())) return null;
+    const readAloud = await shouldReadReplyAloud();
+    tvDiag("live-speech decision=" + readAloud, "hf=" + handsfreeRef.current, "mode=" + inputModeRef.current, "readAloudRef=" + voiceReadAloudRef.current);
+    if (!readAloud) return null;
     const { g, l } = replyVoice();
     let shownId: string | null = null;
     let settle: () => void = () => {};
@@ -3093,7 +3100,9 @@ export default function ChatScreen() {
     botMessage: { id: string; text?: string },
     emotion: string | undefined,
   ) => {
-    if ((await shouldReadReplyAloud()) && botMessage.text) {
+    const readAloud = await shouldReadReplyAloud();
+    tvDiag("speak decision=" + readAloud, "hf=" + handsfreeRef.current, "mode=" + inputModeRef.current, "readAloudRef=" + voiceReadAloudRef.current);
+    if (readAloud && botMessage.text) {
       const { g, l } = replyVoice();
       setPreparingSpeechId(botMessage.id);
       speakMessage(
@@ -4381,6 +4390,7 @@ export default function ChatScreen() {
     }
 
     // ✅ 80/20: block double taps / overlapping send cycles
+    tvDiag("handleSend busy=" + (isTyping || isSendingRef.current));
     if (isTyping || isSendingRef.current) return;
     // #77d: anonymous count only (+1 message in this visit) — no text, no id.
     void noteMessageSent();
@@ -4498,6 +4508,7 @@ export default function ChatScreen() {
     // for this path since nothing sets the ref here anymore.
     (async () => {
       try {
+          tvDiag("start mode=" + analysisMode, "chars=" + trimmed.length, "spoken=" + (spokenExtra ? 1 : 0));
           // ── Adult content safety gate ─────────────────────────
           // "relaxed" skips the check to reduce false positives on mature-but-safe topics
           if (contentGuardSensitivity !== "relaxed" && detectAdultContent(trimmed)) {
@@ -4731,6 +4742,7 @@ export default function ChatScreen() {
               undoAbortCtrl.signal,
             );
 
+            tvDiag("stream ok=" + streamResult.ok, "len=" + streamResult.text.length, "partial=" + (streamResult.partialText?.length ?? 0), "fail=" + (streamResult.failureKind ?? "none"), "live=" + (liveStart ? 1 : 0));
             // If user pressed Undo — discard everything silently
             if (undoAbortCtrl.signal.aborted) { liveSpeechRef.current?.abandon(); liveSpeechRef.current = null; return; }
 
@@ -4814,6 +4826,7 @@ export default function ChatScreen() {
           });
 
           const cloudAttempted = wantsCloud;
+          tvDiag("remote ok=" + !!remote?.ok, "err=" + String(remote?.errorMessage ?? "none").slice(0, 40), "status=" + (remote?.remoteStatus ?? "-"), "wantsCloud=" + wantsCloud);
           const cloudFailed =
             cloudAttempted &&
             !(remote?.ok && String(remote?.replyText || "").trim().length > 0);
@@ -5297,6 +5310,7 @@ export default function ChatScreen() {
           if (undoAbortCtrl.signal.aborted) return;
 
           debugWarn("Imotara mobile AI error:", error);
+          tvDiag("catch name=" + ((error as any)?.name ?? typeof error), "msg=" + String((error as any)?.message ?? "").slice(0, 80));
 
           // Surface a brief, actionable toast based on error type.
           //
