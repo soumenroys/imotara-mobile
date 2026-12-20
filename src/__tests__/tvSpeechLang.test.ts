@@ -79,8 +79,13 @@ describe("TV guided listening (owner 20 Dec: first words lost, cut off at pauses
     });
     it("the hook keeps listening after a pause and only OK / a silent round / the caps end the turn", () => {
         const src = require("fs").readFileSync(require("path").join(__dirname, "../hooks/useTvVoiceInput.ts"), "utf8");
-        expect(src).toMatch(/clean !== "" &&\s+!userStopRef\.current &&\s+roundsRef\.current < TV_MAX_ROUNDS/);
-        expect(src).toMatch(/addListener\("onAudio"/);
+        // only OK (userStop), 2 quiet rounds in a row, or the caps end a turn
+        expect(src.match(/!userStopRef\.current &&\s+silentRoundsRef\.current < TV_SILENT_ROUNDS_END &&\s+roundsRef\.current < TV_MAX_ROUNDS/g)?.length).toBe(2);
+        const h = require("../hooks/useTvVoiceInput");
+        expect(h.TV_SILENT_ROUNDS_END).toBe(2);
+        // "Speak now" never before the remote's measured 2.2–2.4 s warm-up
+        expect(h.tvSpeakDelay(100)).toBeGreaterThanOrEqual(2500);
+        expect(h.tvSpeakDelay(3338)).toBeGreaterThanOrEqual(4371); // cold round: voice arrived at 4.37 s
         const { TV_MAX_ROUNDS, TV_MAX_TURN_MS } = require("../hooks/useTvVoiceInput");
         expect(TV_MAX_ROUNDS).toBeGreaterThan(1);
         expect(TV_MAX_TURN_MS).toBeLessThanOrEqual(120_000);
