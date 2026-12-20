@@ -20,7 +20,10 @@ export const TV_REPLY_BOX = { top: 96, bottom: 262, side: "15%" as const, width:
  *  about twice as wide. Pure — exported for tests. Too long even at 18 ⇒ ellipsis (◀ whole chat has it all). */
 export function tvReplyFit(text: string, heightDp: number, widthDp: number = TV_REPLY_BOX.width, lineFactor: number = 1.3): { size: number; lines: number } {
     const wide = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(text);
-    const n = text.length * 1.1;
+    // #290 22-lang check (20 Dec): Tamil / Malayalam words are long, so line wrapping wastes more of
+    // each line — the Tamil greeting was cut with "…" at 42. Count those scripts as longer.
+    const longWords = /[\u0b80-\u0bff\u0d00-\u0d7f]/.test(text);
+    const n = text.length * (longWords ? 1.35 : 1.1);
     for (const size of [42, 36, 30, 26, 22, 20]) {
         const lines = Math.floor(heightDp / (size * lineFactor));
         const perLine = Math.floor(widthDp / (size * (wide ? 1.0 : 0.56)));
@@ -78,8 +81,8 @@ export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, o
                 <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: "#38bdf8", marginRight: 12 }} />
                 <Text style={{ fontSize: 30, fontWeight: "700", color: "#ffffff", flex: 1 }}>Imotara</Text>
                 {bell ? <TvPillButton label={bell.label} icon="notifications-outline" onPress={bell.onPress} style={{ marginRight: 14 }} /> : null}
-                <TvPillButton label="History" icon="time-outline" onPress={onHistory} style={{ marginRight: 14 }} />
-                <TvPillButton label="Settings" icon="settings-outline" onPress={onSettings} />
+                <TvPillButton label={w.history} icon="time-outline" onPress={onHistory} style={{ marginRight: 14 }} />
+                <TvPillButton label={w.settings} icon="settings-outline" onPress={onSettings} />
             </View>
 
             {/* ◀ whole chat */}
@@ -96,6 +99,9 @@ export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, o
                     <Text
                         numberOfLines={fit.lines}
                         ellipsizeMode="tail"
+                        // safety net: if the estimate is still too big, shrink a little instead of cutting (not for Nastaliq — fixed tall lines)
+                        adjustsFontSizeToFit={!urdu}
+                        minimumFontScale={0.75}
                         style={[{ fontSize: fit.size, lineHeight: fit.size * lineFactor, fontWeight: "700", color: waiting ? "rgba(255,255,255,0.7)" : "#ffffff", textAlign: "center", writingDirection: dir }, urdu ? tvUrduStyle(big, fit.size, lang) : null]}
                     >
                         {big}

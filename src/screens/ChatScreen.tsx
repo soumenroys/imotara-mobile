@@ -5538,7 +5538,14 @@ export default function ChatScreen() {
 
     let greetText = "";
 
-    if (messages.length === 0) {
+    // 🔑 #290 22-language check (20 Dec 2026): the empty-chat opener below is ENGLISH ONLY — a Bengali
+    //    or Tamil person reopening on an empty chat (on TV: after every 2-minute screen clear) got
+    //    "Good evening. I'm Imotara…". Non-English ⇒ the same warm welcome a first start shows,
+    //    in their language. English keeps the depth-aware lines unchanged.
+    const openerLang = welcomeLang(toneContext?.user?.preferredLang);
+    if (messages.length === 0 && openerLang !== "en" && warmWelcomeText(openerLang, name) !== warmWelcomeText("en", name)) {
+      greetText = warmWelcomeText(openerLang, name);
+    } else if (messages.length === 0) {
       // EN-1 — depth-aware welcome based on total conversation history
       const { level } = getConversationDepth(history);
       if (level === 3) {
@@ -5612,6 +5619,23 @@ export default function ChatScreen() {
     setMessages((prev) => [greetMsg, ...prev.filter((m) => !m.id.startsWith("greeting-"))]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [history.length]);
+
+  // 🔑 #290 22-language check (20 Dec 2026): the opener is written once per session — after a language
+  //    change in Settings it stayed in the OLD language. While nothing has been said yet (the opener is
+  //    the only message), rewrite it in the new language. Never touches a conversation.
+  const openerLangRef = useRef<string | null>(null);
+  useEffect(() => {
+    const lang = welcomeLang(toneContext?.user?.preferredLang);
+    if (openerLangRef.current === null) { openerLangRef.current = lang; return; }
+    if (openerLangRef.current === lang) return;
+    openerLangRef.current = lang;
+    const text = warmWelcomeText(lang, toneContext?.user?.name ?? "");
+    setMessages((prev) =>
+      prev.length === 1 && prev[0].from === "bot" && prev[0].id.startsWith("greeting-")
+        ? [{ ...prev[0], text }]
+        : prev,
+    );
+  }, [toneContext?.user?.preferredLang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleInputChange = (text: string) => {
     if (text.trim()) warmGuestTokenRef.current(); // (27 Nov 2026) guest identity on first use
