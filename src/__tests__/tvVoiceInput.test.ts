@@ -129,3 +129,44 @@ describe("TV remote focus (phones untouched)", () => {
         for (const m of sheet.matchAll(/\{\.\.\.\(([^?]+)\? \{ nextFocus/g)) expect(m[1]).toMatch(/^Platform\.isTV && /);
     });
 });
+
+/**
+ * #290 (20 Dec 2026): QR sign-in — the TV shows a code, the phone signs in any way
+ * (Google included) and approves; the TV gets a one-time sign-in. Phones untouched.
+ */
+describe("TV sign-in with the phone (QR)", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { TV_PHONE_SIGN_IN, tvPhoneSignInWords } = require("../lib/tv/tvWords");
+    const screen = read("src/components/tv/TvPhoneSignIn.tsx");
+    const app = read("App.tsx");
+    const prompt = read("src/auth/SignInPrompt.tsx");
+    const settings = read("src/screens/SettingsScreen.tsx");
+    const auth = read("src/auth/AuthContext.tsx");
+    const LANGS = ["en", "hi", "bn", "mr", "ta", "te", "gu", "pa", "kn", "ml", "or", "ur", "ar", "he", "ru", "zh", "ja", "es", "fr", "de", "pt", "id"];
+
+    it("every word is written for all 22 languages + English", () => {
+        const keys = Object.keys(TV_PHONE_SIGN_IN.en);
+        for (const l of LANGS) {
+            expect(TV_PHONE_SIGN_IN[l]).toBeDefined();
+            for (const k of keys) expect(String(TV_PHONE_SIGN_IN[l][k]).trim().length).toBeGreaterThan(0);
+        }
+        expect(tvPhoneSignInWords("xx")).toBe(TV_PHONE_SIGN_IN.en);
+        expect(tvPhoneSignInWords("bn-IN")).toBe(TV_PHONE_SIGN_IN.bn);
+    });
+
+    it("the screen is mounted only on a TV", () => {
+        expect(app).toMatch(/\{Platform\.isTV \? <TvPhoneSignIn \/> : null\}/);
+    });
+
+    it("the Google buttons open it only on a TV; phones keep Google", () => {
+        expect(prompt).toMatch(/Platform\.isTV \? \([\s\S]{0,400}openTvPhoneSignIn\(\)/);
+        expect(prompt).toMatch(/onPress=\{handleGoogle\}/);
+        expect(settings).toMatch(/onPress=\{Platform\.isTV \? \(\) => openTvPhoneSignIn\(\) : async \(\) => \{ try \{ await signInWithGoogle\(\)/);
+    });
+
+    it("signs in with the one-time token, and never logs a code or token", () => {
+        expect(auth).toMatch(/verifyOtp\(\{ token_hash: tokenHash, type: "email" \}\)/);
+        const logs = screen.match(/console\.(log|warn|error)\([^)]*\)/g) ?? [];
+        for (const l of logs) expect(l).not.toMatch(/userCode|deviceCode|tokenHash|token_hash|qrPng/);
+    });
+});

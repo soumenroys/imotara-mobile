@@ -114,7 +114,14 @@ describe("every semantic accent is readable in its own theme", () => {
       "#1a1a2e", // the spinner on that same light-backed Google button
     ]);
 
+    // Files that never follow the theme: they paint their own fixed near-black
+    // backdrop on every theme, so light text is the readable choice there.
+    const FIXED_DARK_BACKDROP = new Set([
+      "src/components/tv/TvPhoneSignIn.tsx", // #290 TV-only QR sign-in, rgba(10,8,20,0.94) behind it
+    ]);
+
     for (const file of walk(path.join(process.cwd(), "src"))) {
+      if (FIXED_DARK_BACKDROP.has(path.relative(process.cwd(), file).split(path.sep).join("/"))) continue;
       const src = fs.readFileSync(file, "utf8");
       const re = /\bcolor(?::\s*|=\{?)"(#[0-9a-fA-F]{6})"/g;
       let m: RegExpExecArray | null;

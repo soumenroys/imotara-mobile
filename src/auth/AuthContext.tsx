@@ -80,6 +80,8 @@ export type AuthContextValue = {
      */
     requestEmailCode: (email: string, purpose: "signin" | "reset") => Promise<EmailCodeResult>;
     verifyEmailCode: (email: string, code: string) => Promise<AuthResult>;
+    /** #290 TV: finish "sign in with your phone" — the one-time token from POST /api/tv/token. */
+    signInWithTvToken: (tokenHash: string) => Promise<AuthResult>;
     signInWithEmailPassword: (email: string, password: string) => Promise<AuthResult>;
     /** Only after a code sign-in: choose (or reset) a password for the signed-in account. */
     setAccountPassword: (password: string) => Promise<AuthResult>;
@@ -103,6 +105,7 @@ const AuthContext = createContext<AuthContextValue>({
     appleSignInAvailable: false,
     requestEmailCode: async () => "failed",
     verifyEmailCode: async () => ({ ok: false, message: "" }),
+    signInWithTvToken: async () => ({ ok: false, message: "" }),
     signInWithEmailPassword: async () => ({ ok: false, message: "" }),
     setAccountPassword: async () => ({ ok: false, message: "" }),
 });
@@ -514,6 +517,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
     }, []);
 
+    const signInWithTvToken = useCallback(async (tokenHash: string): Promise<AuthResult> => {
+        const { data, error } = await onceMoreIfDropped(() => supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" }));
+        if (error || !data.session) return { ok: false, message: friendlyAuthMessage(error?.message) };
+        return { ok: true };
+    }, []);
+
     const signInWithEmailPassword = useCallback(async (email: string, password: string): Promise<AuthResult> => {
         const { data, error } = await onceMoreIfDropped(() => supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password }));
         if (error || !data.session) return { ok: false, message: friendlyAuthMessage(error?.message) };
@@ -590,6 +599,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         appleSignInAvailable: appleAvailable,
         requestEmailCode,
         verifyEmailCode,
+        signInWithTvToken,
         signInWithEmailPassword,
         setAccountPassword,
     };

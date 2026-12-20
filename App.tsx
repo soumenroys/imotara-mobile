@@ -18,6 +18,7 @@ import HistoryProvider from "./src/state/HistoryContext";
 import { SettingsProvider } from "./src/state/SettingsContext";
 import { AuthProvider } from "./src/auth/AuthContext";
 import EmailSignInSheet from "./src/auth/EmailSignInSheet";
+import TvPhoneSignIn from "./src/components/tv/TvPhoneSignIn";
 import Constants from "expo-constants";
 import * as Sentry from "@sentry/react-native";
 
@@ -148,6 +149,8 @@ function AppShell() {
           <RootNavigator />
           {/* #134: the one email sign-in sheet every sign-in place opens */}
           <EmailSignInSheet />
+          {/* #290: TV only — "sign in with your phone" (QR), the way Google sign-in reaches a TV */}
+          {Platform.isTV ? <TvPhoneSignIn /> : null}
 
           <ThemedStatusBar />
           <AgeSignalTeenSync />

@@ -57,3 +57,46 @@ export const TV_SELF_VIEW_NOTE: Readonly<Record<string, string>> = {
     id: "Hanya di layar ini · tidak ada yang direkam",
 };
 export const tvSelfViewNote = (lang: string | null | undefined) => pick(TV_SELF_VIEW_NOTE, lang);
+
+// "Sign in with your phone" on the TV (#290, owner 20 Dec: all phone ways + QR like Netflix).
+export type TvPhoneSignInWords = {
+    button: string;   // the entry button in the sign-in sheets / Settings
+    title: string;
+    scan: string;     // under the QR
+    orType: string;   // before "imotara.com/tv" + the code
+    waiting: string;
+    done: string;
+    failed: string;
+    other: string;    // email instead
+    close: string;
+};
+
+export const TV_PHONE_SIGN_IN: Readonly<Record<string, TvPhoneSignInWords>> = {
+    en: { button: "Sign in with your phone", title: "Sign in with your phone", scan: "Scan with your phone's camera", orType: "Or open this on your phone and enter the code:", waiting: "Waiting for your phone…", done: "Signed in", failed: "Could not get a code. Check the internet and try again.", other: "Use email instead", close: "Not now" },
+    hi: { button: "फ़ोन से साइन इन करो", title: "फ़ोन से साइन इन करो", scan: "फ़ोन के कैमरे से स्कैन करो", orType: "या फ़ोन पर यह खोलो और कोड डालो:", waiting: "फ़ोन का इंतज़ार है…", done: "साइन इन हो गया", failed: "कोड नहीं मिला। इंटरनेट देखो और फिर से कोशिश करो।", other: "ईमेल से करो", close: "अभी नहीं" },
+    bn: { button: "ফোন দিয়ে সাইন ইন করো", title: "ফোন দিয়ে সাইন ইন করো", scan: "ফোনের ক্যামেরা দিয়ে স্ক্যান করো", orType: "অথবা ফোনে এটা খুলে কোডটা লেখো:", waiting: "ফোনের জন্য অপেক্ষা করছি…", done: "সাইন ইন হয়ে গেছে", failed: "কোড পাওয়া গেল না। ইন্টারনেট দেখে আবার চেষ্টা করো।", other: "ইমেল দিয়ে করো", close: "এখন না" },
+    mr: { button: "फोनने साइन इन करा", title: "फोनने साइन इन करा", scan: "फोनच्या कॅमेऱ्याने स्कॅन करा", orType: "किंवा फोनवर हे उघडा आणि कोड टाका:", waiting: "फोनची वाट पाहत आहे…", done: "साइन इन झाले", failed: "कोड मिळाला नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.", other: "ईमेलने करा", close: "आत्ता नको" },
+    ta: { button: "போன் மூலம் உள்நுழையுங்கள்", title: "போன் மூலம் உள்நுழையுங்கள்", scan: "போன் கேமராவால் ஸ்கேன் செய்யுங்கள்", orType: "அல்லது போனில் இதைத் திறந்து குறியீட்டை உள்ளிடுங்கள்:", waiting: "போனுக்காகக் காத்திருக்கிறது…", done: "உள்நுழைந்துவிட்டீர்கள்", failed: "குறியீடு கிடைக்கவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலுங்கள்.", other: "மின்னஞ்சல் மூலம்", close: "இப்போது வேண்டாம்" },
+    te: { button: "ఫోన్‌తో సైన్ ఇన్ చేయండి", title: "ఫోన్‌తో సైన్ ఇన్ చేయండి", scan: "ఫోన్ కెమెరాతో స్కాన్ చేయండి", orType: "లేదా ఫోన్‌లో ఇది తెరిచి కోడ్ నమోదు చేయండి:", waiting: "ఫోన్ కోసం ఎదురుచూస్తోంది…", done: "సైన్ ఇన్ అయింది", failed: "కోడ్ రాలేదు. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.", other: "ఈమెయిల్‌తో చేయండి", close: "ఇప్పుడు కాదు" },
+    gu: { button: "ફોનથી સાઇન ઇન કરો", title: "ફોનથી સાઇન ઇન કરો", scan: "ફોનના કૅમેરાથી સ્કૅન કરો", orType: "અથવા ફોન પર આ ખોલો અને કોડ લખો:", waiting: "ફોનની રાહ જોઈએ છીએ…", done: "સાઇન ઇન થઈ ગયું", failed: "કોડ ન મળ્યો. ઇન્ટરનેટ તપાસી ફરી પ્રયાસ કરો.", other: "ઈમેલથી કરો", close: "હમણાં નહીં" },
+    pa: { button: "ਫ਼ੋਨ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ", title: "ਫ਼ੋਨ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ", scan: "ਫ਼ੋਨ ਦੇ ਕੈਮਰੇ ਨਾਲ ਸਕੈਨ ਕਰੋ", orType: "ਜਾਂ ਫ਼ੋਨ 'ਤੇ ਇਹ ਖੋਲ੍ਹੋ ਅਤੇ ਕੋਡ ਪਾਓ:", waiting: "ਫ਼ੋਨ ਦੀ ਉਡੀਕ ਹੈ…", done: "ਸਾਈਨ ਇਨ ਹੋ ਗਿਆ", failed: "ਕੋਡ ਨਹੀਂ ਮਿਲਿਆ। ਇੰਟਰਨੈੱਟ ਦੇਖ ਕੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।", other: "ਈਮੇਲ ਨਾਲ ਕਰੋ", close: "ਹੁਣ ਨਹੀਂ" },
+    kn: { button: "ಫೋನ್ ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ", title: "ಫೋನ್ ಮೂಲಕ ಸೈನ್ ಇನ್ ಮಾಡಿ", scan: "ಫೋನ್ ಕ್ಯಾಮೆರಾದಿಂದ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ", orType: "ಅಥವಾ ಫೋನ್‌ನಲ್ಲಿ ಇದನ್ನು ತೆರೆದು ಕೋಡ್ ನಮೂದಿಸಿ:", waiting: "ಫೋನ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ…", done: "ಸೈನ್ ಇನ್ ಆಯಿತು", failed: "ಕೋಡ್ ಸಿಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", other: "ಇಮೇಲ್ ಮೂಲಕ", close: "ಈಗ ಬೇಡ" },
+    ml: { button: "ഫോൺ വഴി സൈൻ ഇൻ ചെയ്യൂ", title: "ഫോൺ വഴി സൈൻ ഇൻ ചെയ്യൂ", scan: "ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ", orType: "അല്ലെങ്കിൽ ഫോണിൽ ഇത് തുറന്ന് കോഡ് നൽകൂ:", waiting: "ഫോണിനായി കാത്തിരിക്കുന്നു…", done: "സൈൻ ഇൻ ആയി", failed: "കോഡ് കിട്ടിയില്ല. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും ശ്രമിക്കൂ.", other: "ഇമെയിൽ വഴി", close: "ഇപ്പോൾ വേണ്ട" },
+    or: { button: "ଫୋନରେ ସାଇନ୍ ଇନ୍ କରନ୍ତୁ", title: "ଫୋନରେ ସାଇନ୍ ଇନ୍ କରନ୍ତୁ", scan: "ଫୋନ କ୍ୟାମେରାରେ ସ୍କାନ୍ କରନ୍ତୁ", orType: "କିମ୍ବା ଫୋନରେ ଏହା ଖୋଲି କୋଡ୍ ଦିଅନ୍ତୁ:", waiting: "ଫୋନ ପାଇଁ ଅପେକ୍ଷା…", done: "ସାଇନ୍ ଇନ୍ ହୋଇଗଲା", failed: "କୋଡ୍ ମିଳିଲା ନାହିଁ। ଇଣ୍ଟରନେଟ୍ ଦେଖି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।", other: "ଇମେଲରେ କରନ୍ତୁ", close: "ଏବେ ନୁହେଁ" },
+    ur: { button: "فون سے سائن ان کریں", title: "فون سے سائن ان کریں", scan: "فون کے کیمرے سے اسکین کریں", orType: "یا فون پر یہ کھولیں اور کوڈ لکھیں:", waiting: "فون کا انتظار ہے…", done: "سائن ان ہو گیا", failed: "کوڈ نہیں ملا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔", other: "ای میل سے کریں", close: "ابھی نہیں" },
+    ar: { button: "سجّل الدخول بهاتفك", title: "سجّل الدخول بهاتفك", scan: "امسح الرمز بكاميرا هاتفك", orType: "أو افتح هذا على هاتفك وأدخل الرمز:", waiting: "في انتظار هاتفك…", done: "تم تسجيل الدخول", failed: "تعذّر الحصول على رمز. تحقّق من الإنترنت وحاول مرة أخرى.", other: "استخدم البريد الإلكتروني", close: "ليس الآن" },
+    he: { button: "התחברות עם הטלפון", title: "התחברות עם הטלפון", scan: "סרקו עם מצלמת הטלפון", orType: "או פתחו את זה בטלפון והקלידו את הקוד:", waiting: "ממתינים לטלפון…", done: "מחובר", failed: "לא התקבל קוד. בדקו את האינטרנט ונסו שוב.", other: "התחברות עם אימייל", close: "לא עכשיו" },
+    ru: { button: "Войти через телефон", title: "Вход через телефон", scan: "Отсканируйте камерой телефона", orType: "Или откройте это на телефоне и введите код:", waiting: "Ждём ваш телефон…", done: "Вход выполнен", failed: "Не удалось получить код. Проверьте интернет и попробуйте снова.", other: "Войти по email", close: "Не сейчас" },
+    zh: { button: "用手机登录", title: "用手机登录", scan: "用手机相机扫描", orType: "或在手机上打开此网址并输入代码：", waiting: "正在等待你的手机…", done: "已登录", failed: "无法获取代码。请检查网络后重试。", other: "改用邮箱", close: "暂不" },
+    ja: { button: "スマートフォンでサインイン", title: "スマートフォンでサインイン", scan: "スマートフォンのカメラでスキャン", orType: "またはスマートフォンでこちらを開き、コードを入力：", waiting: "スマートフォンを待っています…", done: "サインインしました", failed: "コードを取得できませんでした。インターネット接続を確認して、もう一度お試しください。", other: "メールでサインイン", close: "今はしない" },
+    es: { button: "Inicia sesión con tu móvil", title: "Inicia sesión con tu móvil", scan: "Escanea con la cámara del móvil", orType: "O abre esto en tu móvil y escribe el código:", waiting: "Esperando a tu móvil…", done: "Sesión iniciada", failed: "No se pudo obtener un código. Revisa internet y vuelve a intentarlo.", other: "Usar email", close: "Ahora no" },
+    fr: { button: "Se connecter avec son téléphone", title: "Connexion avec votre téléphone", scan: "Scannez avec l'appareil photo du téléphone", orType: "Ou ouvrez ceci sur votre téléphone et saisissez le code :", waiting: "En attente de votre téléphone…", done: "Connecté", failed: "Impossible d'obtenir un code. Vérifiez internet et réessayez.", other: "Utiliser l'e-mail", close: "Pas maintenant" },
+    de: { button: "Mit dem Handy anmelden", title: "Mit dem Handy anmelden", scan: "Mit der Handykamera scannen", orType: "Oder öffne das auf dem Handy und gib den Code ein:", waiting: "Warte auf dein Handy…", done: "Angemeldet", failed: "Kein Code erhalten. Prüfe das Internet und versuche es erneut.", other: "Per E-Mail", close: "Nicht jetzt" },
+    pt: { button: "Entrar com o celular", title: "Entrar com o celular", scan: "Escaneie com a câmera do celular", orType: "Ou abra isto no celular e digite o código:", waiting: "Aguardando o seu celular…", done: "Conectado", failed: "Não foi possível obter um código. Verifique a internet e tente de novo.", other: "Usar e-mail", close: "Agora não" },
+    id: { button: "Masuk dengan ponsel", title: "Masuk dengan ponsel", scan: "Pindai dengan kamera ponsel", orType: "Atau buka ini di ponsel dan masukkan kodenya:", waiting: "Menunggu ponsel Anda…", done: "Sudah masuk", failed: "Gagal mendapat kode. Periksa internet lalu coba lagi.", other: "Pakai email", close: "Nanti saja" },
+};
+
+export function tvPhoneSignInWords(lang: string | null | undefined): TvPhoneSignInWords {
+    const base = String(lang ?? "").toLowerCase().split(/[-_]/)[0];
+    return TV_PHONE_SIGN_IN[base] ?? TV_PHONE_SIGN_IN.en;
+}

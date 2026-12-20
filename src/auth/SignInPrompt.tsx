@@ -22,6 +22,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "./AuthContext";
 import { openEmailSignIn } from "./emailSignInBus";
 import { tvFirstFocus, tvNotFocusable } from "../lib/tv/tvFocus";
+import { openTvPhoneSignIn } from "../lib/tv/tvPhoneSignInBus";
 
 const DISMISSED_KEY = "imotara.auth.prompt.dismissed.v1";
 
@@ -216,7 +217,20 @@ export function SignInPrompt({ ready }: Props) {
                             even if you switch devices. No account creation needed.
                         </Text>
 
-                        {/* Google button */}
+                        {/* #290 TV: Google cannot open on a TV (no browser, no Google sign-in box) — the
+                            phone does it: QR ⇒ sign in on the phone any way, Google included. */}
+                        {Platform.isTV ? (
+                            <TouchableOpacity
+                                style={styles.googleBtn}
+                                onPress={() => { handleDismiss(); openTvPhoneSignIn(); }}
+                                activeOpacity={0.8}
+                                accessibilityRole="button"
+                                {...tvFirstFocus}
+                            >
+                                <MaterialCommunityIcons name="cellphone" size={20} color="#1a1a2e" style={{ marginRight: 8 }} />
+                                <Text style={styles.googleBtnText}>Sign in with your phone</Text>
+                            </TouchableOpacity>
+                        ) : (
                         <TouchableOpacity
                             style={[styles.googleBtn, signingInApple && { opacity: 0.45 }]}
                             onPress={handleGoogle}
@@ -230,6 +244,7 @@ export function SignInPrompt({ ready }: Props) {
                             )}
                             <Text style={styles.googleBtnText}>{signingInGoogle ? "Signing in…" : "Continue with Google"}</Text>
                         </TouchableOpacity>
+                        )}
 
                         {/* Apple button — iOS only */}
                         {Platform.OS === "ios" && appleSignInAvailable && (
@@ -253,7 +268,6 @@ export function SignInPrompt({ ready }: Props) {
                             style={[styles.emailBtn, signingIn && { opacity: 0.45 }]}
                             onPress={handleEmail}
                             disabled={signingIn}
-                            {...tvFirstFocus}
                             activeOpacity={0.8}
                             accessibilityRole="button"
                         >
