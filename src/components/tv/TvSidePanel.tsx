@@ -11,7 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { getVoiceFirstStrings } from "../../lib/voiceFirst";
 import type { VoiceInputState } from "../../hooks/useVoiceInput";
 import { tvKeepTalking } from "../../lib/tv/tvWords";
-import { TvSelfView } from "./TvSelfView";
+import { TV_CIRCLE, TvSelfView } from "./TvSelfView";
 
 const SCENE = require("../../../assets/tv/scene.jpg");
 const SKY = "#38bdf8";
@@ -58,15 +58,17 @@ export function TvSidePanel({ lang, phase, onTalk }: Props) {
     return (
         <View style={{ flex: 1, overflow: "hidden", backgroundColor: "#120e1a" }}>
             <Image source={SCENE} resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} />
-            {/* Webcam plugged in ⇒ the person sees themself (owner 20 Dec). */}
-            <View style={{ position: "absolute", top: "5%", left: "7%", right: "7%" }}>
-                <TvSelfView lang={lang} />
-            </View>
-            <View style={{ position: "absolute", left: 0, right: 0, bottom: "16%", alignItems: "center" }}>
+            {/* Column: webcam circle (only when plugged in) in the space above, Talk circle at the
+                bottom — both TV_CIRCLE wide so they match (owner 20 Dec: "both round, same size"). */}
+            <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", paddingBottom: "6%" }}>
+                <View style={{ flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingHorizontal: "7%" }}>
+                    <TvSelfView lang={lang} />
+                </View>
+                <View style={{ width: TV_CIRCLE, height: TV_CIRCLE, alignItems: "center", justifyContent: "center" }}>
                 <View
                     pointerEvents="none"
                     style={{
-                        position: "absolute", top: -40, width: 200, height: 200, borderRadius: 100,
+                        position: "absolute", top: 0, left: 0, width: TV_CIRCLE, height: TV_CIRCLE, borderRadius: TV_CIRCLE / 2,
                         backgroundColor: SKY, opacity: glowOpacity, transform: [{ scale: glowScale }],
                     }}
                 />
@@ -88,7 +90,8 @@ export function TvSidePanel({ lang, phase, onTalk }: Props) {
                 >
                     <Ionicons name={live ? "checkmark" : "mic"} size={54} color="#ffffff" />
                 </Pressable>
-                <Text style={{ marginTop: 18, paddingHorizontal: 24, fontSize: 26, fontWeight: "600", color: "#ffffff", textAlign: "center" }}>{label}</Text>
+                </View>
+                <Text style={{ marginTop: 12, paddingHorizontal: 24, fontSize: 26, fontWeight: "600", color: "#ffffff", textAlign: "center" }}>{label}</Text>
             </View>
         </View>
     );

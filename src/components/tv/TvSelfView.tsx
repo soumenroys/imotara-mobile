@@ -14,6 +14,10 @@ function cameraPresent(): boolean {
     try { return TvSpeech?.hasCamera() === true; } catch { return false; }
 }
 
+/** Diameter of the round self-view — the SAME as the glow circle round the Talk button, so the
+ *  two circles match (owner 20 Dec: "both round, same size"). */
+export const TV_CIRCLE = 170;
+
 export function TvSelfView({ lang }: { lang: string | null | undefined }) {
     const [present, setPresent] = useState(cameraPresent);
     const [perm, requestPerm] = useCameraPermissions();
@@ -39,7 +43,7 @@ export function TvSelfView({ lang }: { lang: string | null | undefined }) {
     if (!present || !perm?.granted) return null;
     return (
         <View style={{ alignItems: "center" }}>
-            <View style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 22, overflow: "hidden", borderWidth: 3, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "#000" }}>
+            <View style={{ width: TV_CIRCLE, height: TV_CIRCLE, borderRadius: TV_CIRCLE / 2, overflow: "hidden", borderWidth: 3, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "#000" }}>
                 <CameraView
                     style={{ flex: 1 }}
                     facing="front"
@@ -49,7 +53,7 @@ export function TvSelfView({ lang }: { lang: string | null | undefined }) {
                     onMountError={(e) => console.warn("[TvSelfView] camera error:", e?.message ?? "unknown")}
                 />
             </View>
-            <Text style={{ marginTop: 8, fontSize: 16, color: "rgba(255,255,255,0.85)", textAlign: "center" }}>{tvSelfViewNote(lang)}</Text>
+            <Text style={{ marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.85)", textAlign: "center" }}>{tvSelfViewNote(lang)}</Text>
         </View>
     );
 }
