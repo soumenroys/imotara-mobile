@@ -4,6 +4,8 @@ import android.content.Context
 import android.hardware.camera2.CameraManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.view.View
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -39,6 +41,15 @@ class ImotaraTvSpeechModule : Module() {
       val d = am.activeRecordingConfigurations.firstOrNull()?.audioDevice ?: return@Function null
       "${d.type} ${d.productName}"
     }
+
+    // TV remote arrows: make DOWN from one view go to another (both React view tags).
+    // React Native does not pass `nextFocusDown` on to a text box on Android, so Android's own
+    // arrow search skipped the "Sign in" button under the password box (emulator, 20 Dec).
+    AsyncFunction("linkFocusDown") { fromTag: Int, toTag: Int ->
+      val from = appContext.findView<View>(fromTag) ?: return@AsyncFunction false
+      from.nextFocusDownId = toTag
+      true
+    }.runOnQueue(Queues.MAIN)
 
     // True when the TV has any camera (on a TV that means a plugged-in USB webcam).
     Function("hasCamera") {

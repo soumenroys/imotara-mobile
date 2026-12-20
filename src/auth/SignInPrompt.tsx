@@ -21,6 +21,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "./AuthContext";
 import { openEmailSignIn } from "./emailSignInBus";
+import { tvFirstFocus, tvNotFocusable } from "../lib/tv/tvFocus";
 
 const DISMISSED_KEY = "imotara.auth.prompt.dismissed.v1";
 
@@ -198,7 +199,7 @@ export function SignInPrompt({ ready }: Props) {
             animationType="none"
             onRequestClose={handleDismiss}
         >
-            <Pressable style={styles.backdrop} onPress={handleDismiss}>
+            <Pressable style={styles.backdrop} onPress={handleDismiss} {...tvNotFocusable}>
                 <Animated.View
                     style={[
                         styles.sheet,
@@ -206,7 +207,7 @@ export function SignInPrompt({ ready }: Props) {
                     ]}
                 >
                     {/* Stop backdrop press propagating into the sheet */}
-                    <Pressable>
+                    <Pressable {...tvNotFocusable}>
                         <View style={styles.handle} />
 
                         <Text style={styles.title}>Remember you, always</Text>
@@ -252,6 +253,7 @@ export function SignInPrompt({ ready }: Props) {
                             style={[styles.emailBtn, signingIn && { opacity: 0.45 }]}
                             onPress={handleEmail}
                             disabled={signingIn}
+                            {...tvFirstFocus}
                             activeOpacity={0.8}
                             accessibilityRole="button"
                         >

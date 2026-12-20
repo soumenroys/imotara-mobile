@@ -1,0 +1,124 @@
+diff --git a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
+index abcc3d8..b22c0d2 100644
+--- a/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
++++ b/node_modules/react-native/Libraries/Components/TextInput/TextInput.js
+@@ -244,6 +244,13 @@ function useTextInputStateSynchronization({
+   return {setLastNativeSelection, setLastNativeText};
+ }
+ 
++// Imotara patch #290: shown only on TV while the remote's focus is in this box.
++// A border colour, not an outline: on Android an outline swapped the box's background and its
++// inner padding was lost while focused (TV emulator, 20 Dec).
++const IMOTARA_TV_FOCUS_RING = {
++  borderColor: '#FFFFFF',
++};
++
+ function InternalTextInput(props: TextInputProps): React.Node {
+   const {
+     'aria-busy': ariaBusy,
+@@ -285,6 +292,8 @@ function InternalTextInput(props: TextInputProps): React.Node {
+       : RCTSinglelineTextInputNativeCommands);
+ 
+   const [mostRecentEventCount, setMostRecentEventCount] = useState<number>(0);
++  // Imotara patch #290: TV remote focus = visible white ring (never on phones).
++  const [imotaraTvFocused, setImotaraTvFocused] = useState<boolean>(false);
+   const {setLastNativeText, setLastNativeSelection} =
+     useTextInputStateSynchronization({
+       inputRef,
+@@ -425,6 +434,9 @@ function InternalTextInput(props: TextInputProps): React.Node {
+   };
+ 
+   const _onFocus = (event: FocusEvent) => {
++    if (Platform.isTV) {
++      setImotaraTvFocused(true);
++    }
+     TextInputState.focusInput(inputRef.current);
+     if (props.onFocus) {
+       props.onFocus(event);
+@@ -432,6 +444,9 @@ function InternalTextInput(props: TextInputProps): React.Node {
+   };
+ 
+   const _onBlur = (event: BlurEvent) => {
++    if (Platform.isTV) {
++      setImotaraTvFocused(false);
++    }
+     TextInputState.blurInput(inputRef.current);
+     if (props.onBlur) {
+       props.onBlur(event);
+@@ -684,7 +699,11 @@ function InternalTextInput(props: TextInputProps): React.Node {
+           onScroll={_onScroll}
+           onSelectionChange={_onSelectionChange}
+           placeholder={placeholder}
+-          style={_style}
++          style={
++            Platform.isTV && imotaraTvFocused
++              ? [_style, IMOTARA_TV_FOCUS_RING]
++              : _style
++          }
+           text={text}
+           textBreakStrategy={props.textBreakStrategy}
+         />
+diff --git a/node_modules/react-native/Libraries/Components/Touchable/TouchableOpacity.js b/node_modules/react-native/Libraries/Components/Touchable/TouchableOpacity.js
+index c957356..cb9c28e 100644
+--- a/node_modules/react-native/Libraries/Components/Touchable/TouchableOpacity.js
++++ b/node_modules/react-native/Libraries/Components/Touchable/TouchableOpacity.js
+@@ -102,6 +102,14 @@ type TouchableOpacityState = Readonly<{
+  *
+  * @see https://reactnative.dev/docs/touchableopacity
+  */
++// Imotara patch #290: shown only on TV while the remote's focus is on this button.
++const IMOTARA_TV_FOCUS_RING = {
++  outlineWidth: 3,
++  outlineColor: '#FFFFFF',
++  outlineOffset: 3,
++  outlineStyle: 'solid',
++};
++
+ class TouchableOpacity extends React.Component<
+   TouchableOpacityProps,
+   TouchableOpacityState,
+@@ -125,8 +133,9 @@ class TouchableOpacity extends React.Component<
+       minPressDuration: 0,
+       pressRectOffset: this.props.pressRetentionOffset,
+       onBlur: event => {
++        // Imotara patch #290: TV remote focus = visible white ring (never on phones).
+         if (Platform.isTV) {
+-          this._opacityInactive(250);
++          this.setState({imotaraTvFocused: false});
+         }
+         if (this.props.onBlur != null) {
+           this.props.onBlur(event);
+@@ -134,7 +143,7 @@ class TouchableOpacity extends React.Component<
+       },
+       onFocus: event => {
+         if (Platform.isTV) {
+-          this._opacityActive(150);
++          this.setState({imotaraTvFocused: true});
+         }
+         if (this.props.onFocus != null) {
+           this.props.onFocus(event);
+@@ -252,7 +261,13 @@ class TouchableOpacity extends React.Component<
+         accessibilityElementsHidden={
+           this.props['aria-hidden'] ?? this.props.accessibilityElementsHidden
+         }
+-        style={[this.props.style, {opacity: this.state.anim}]}
++        style={[
++          this.props.style,
++          {opacity: this.state.anim},
++          Platform.isTV && this.state.imotaraTvFocused === true
++            ? IMOTARA_TV_FOCUS_RING
++            : null,
++        ]}
+         nativeID={this.props.id ?? this.props.nativeID}
+         testID={this.props.testID}
+         onLayout={this.props.onLayout}
+@@ -270,7 +285,8 @@ class TouchableOpacity extends React.Component<
+         }
+         // $FlowFixMe[prop-missing]
+         ref={this.props.hostRef}
+-        {...eventHandlersWithoutBlurAndFocus}>
++        {...eventHandlersWithoutBlurAndFocus}
++        {...(Platform.isTV ? {onFocus, onBlur} : null)}>
+         {this.props.children}
+         {__DEV__ ? (
+           <PressabilityDebugView color="cyan" hitSlop={this.props.hitSlop} />

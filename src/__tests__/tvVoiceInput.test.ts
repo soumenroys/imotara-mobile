@@ -85,3 +85,47 @@ describe("TV words — all 22 languages + English", () => {
         expect(w.tvKeepTalking("auto")).toBe(w.TV_KEEP_TALKING.en);
     });
 });
+
+// #290 (20 Dec): TV remote focus — buttons and text boxes show where the remote is, popups can be
+// entered and left. Every piece is TV-only so phones and tablets are untouched.
+describe("TV remote focus (phones untouched)", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const root = path.join(__dirname, "..", "..");
+    const patch = fs.readFileSync(path.join(root, "patches", "react-native+0.88.1.patch"), "utf8");
+
+    it("the React Native patch only adds TV-gated focus rings", () => {
+        const added = patch.split("\n").filter((l: string) => l.startsWith("+") && !l.startsWith("+++"));
+        const code = added.map((l: string) => l.slice(1).trim()).filter((l: string) => l && !l.startsWith("//"));
+        // every state change and style use sits behind Platform.isTV
+        expect(patch).toMatch(/if \(Platform\.isTV\) \{\n-.*\n\+\s*this\.setState\(\{imotaraTvFocused: true\}\)/);
+        expect(patch).toMatch(/if \(Platform\.isTV\) \{\n-.*\n\+\s*this\.setState\(\{imotaraTvFocused: false\}\)/);
+        expect(patch).toMatch(/if \(Platform\.isTV\) \{\s*\n\+\s*setImotaraTvFocused\(true\)/);
+        expect(code.join("\n")).toMatch(/Platform\.isTV && this\.state\.imotaraTvFocused === true/);
+        expect(code.join("\n")).toMatch(/Platform\.isTV && imotaraTvFocused/);
+        expect(code.join("\n")).toMatch(/\.\.\.\(Platform\.isTV \? \{onFocus, onBlur\} : null\)/);
+        // only these two files are patched
+        const files = patch.split("\n").filter((l: string) => l.startsWith("diff --git")).length;
+        expect(files).toBe(2);
+    });
+
+    it("tvFocus helpers are empty objects off TV", () => {
+        const src = fs.readFileSync(path.join(root, "src", "lib", "tv", "tvFocus.ts"), "utf8");
+        expect(src).toMatch(/tvNotFocusable[^=]*= Platform\.isTV[\s\S]*?: \{\};/);
+        expect(src).toMatch(/tvFirstFocus[^=]*= Platform\.isTV \? \{ hasTVPreferredFocus: true \} : \{\};/);
+    });
+
+    it("sign-in popups keep their backdrop out of the remote's way and start on a button", () => {
+        for (const f of ["EmailSignInSheet.tsx", "SignInPrompt.tsx"]) {
+            const src = fs.readFileSync(path.join(root, "src", "auth", f), "utf8");
+            expect(src).toMatch(/<Pressable style=\{styles\.backdrop\} onPress=\{\w+\} \{\.\.\.tvNotFocusable\}>/);
+            expect(src).toContain("{...tvFirstFocus}");
+        }
+        const sheet = fs.readFileSync(path.join(root, "src", "auth", "EmailSignInSheet.tsx"), "utf8");
+        // hand-wired arrows exist only on TV
+        expect(sheet).toMatch(/if \(!Platform\.isTV\) return;/);
+        const wired = sheet.match(/nextFocus(Up|Down): tvArrowTags/g) ?? [];
+        expect(wired.length).toBeGreaterThanOrEqual(5);
+        for (const m of sheet.matchAll(/\{\.\.\.\(([^?]+)\? \{ nextFocus/g)) expect(m[1]).toMatch(/^Platform\.isTV && /);
+    });
+});

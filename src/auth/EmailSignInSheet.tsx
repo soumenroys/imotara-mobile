@@ -10,10 +10,13 @@ import React, { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
     StyleSheet, Text, TextInput, TouchableOpacity, View,
+    findNodeHandle,
 } from "react-native";
 import { useAuth } from "./AuthContext";
 import { emailSignInClosed, onOpenEmailSignIn, type EmailIntent } from "./emailSignInBus";
 import { sheetTitle, type Step } from "./emailSheetSteps";
+import { tvFirstFocus, tvNotFocusable } from "../lib/tv/tvFocus";
+import { TvSpeech } from "../../modules/imotara-tv-speech";
 
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const CODE_MIN = 6;
@@ -28,6 +31,13 @@ export default function EmailSignInSheet() {
     const [email, setEmail] = useState("");
     const [code, setCode] = useState("");
     const [password, setPassword] = useState("");
+    // #290 TV: the keyboard's ✓ in the email box moves on to the password box (phones unchanged).
+    const passwordBoxRef = useRef<import("react-native").TextInputInstance>(null);
+    // #290 TV: Android's arrow search skipped "Sign in" between the password box and the links
+    // (both directions, emulator 20 Dec), so on TV the arrows around it are wired by hand.
+    const signInButtonRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const newHereButtonRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const [tvArrowTags, setTvArrowTags] = useState<{ password?: number; signIn?: number; newHere?: number }>({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const awaitingPasswordRef = useRef(false);
@@ -107,10 +117,26 @@ export default function EmailSignInSheet() {
         setVisible(false);
     }
 
+    useEffect(() => {
+        if (!Platform.isTV) return;
+        if (!visible || step.kind !== "password") { setTvArrowTags({}); return; }
+        const t = setTimeout(() => {
+            const tags = {
+                password: findNodeHandle(passwordBoxRef.current) ?? undefined,
+                signIn: findNodeHandle(signInButtonRef.current) ?? undefined,
+                newHere: findNodeHandle(newHereButtonRef.current) ?? undefined,
+            };
+            setTvArrowTags(tags);
+            if (tags.password && tags.signIn) void TvSpeech?.linkFocusDown(tags.password, tags.signIn).catch(() => {});
+        }, 0);
+        return () => clearTimeout(t);
+    }, [visible, step.kind]);
+
     if (!visible) return null;
 
     const back = (
-        <TouchableOpacity onPress={() => { setError(""); setStep({ kind: "choose" }); }} style={styles.linkBtn} accessibilityRole="button">
+        <TouchableOpacity onPress={() => { setError(""); setStep({ kind: "choose" }); }} style={styles.linkBtn} accessibilityRole="button"
+            {...(Platform.isTV && tvArrowTags.newHere ? { nextFocusUp: tvArrowTags.newHere } : {})}>
             <Text style={styles.linkMuted}>← Other ways</Text>
         </TouchableOpacity>
     );
@@ -122,8 +148,8 @@ export default function EmailSignInSheet() {
                 forever once a box had focus (live 1.7.9 on the emulator, 19 Dec: nobody could type).
                 "padding" leaves the view's own size alone, so there is nothing to feed back. */}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-                <Pressable style={styles.backdrop} onPress={close}>
-                    <Pressable style={styles.sheet} accessibilityViewIsModal>
+                <Pressable style={styles.backdrop} onPress={close} {...tvNotFocusable}>
+                    <Pressable style={styles.sheet} accessibilityViewIsModal {...tvNotFocusable}>
                         {/* "always", not "handled": seen in the simulator (12 Nov) — with a field focused, the
                             FIRST tap on Send / Sign in / Not now was swallowed and only a second tap worked.
                             Each action dismisses the keyboard itself instead. */}
@@ -137,7 +163,7 @@ export default function EmailSignInSheet() {
                             {step.kind === "choose" && (
                                 <>
                                     <Text style={styles.subtitle}>Any address works — personal, work or school.</Text>
-                                    <TouchableOpacity style={styles.primary} onPress={() => { setError(""); setStep({ kind: "code-email", intent: "signin" }); }} accessibilityRole="button">
+                                    <TouchableOpacity style={styles.primary} onPress={() => { setError(""); setStep({ kind: "code-email", intent: "signin" }); }} accessibilityRole="button" {...tvFirstFocus}>
                                         <Text style={styles.primaryText}>Email me a code</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity style={styles.secondary} onPress={() => { setError(""); setStep({ kind: "password" }); }} accessibilityRole="button">
@@ -207,20 +233,25 @@ export default function EmailSignInSheet() {
                                         key="in-pw-email" style={styles.input} value={email} onChangeText={setEmail} placeholder="Email — any address"
                                         placeholderTextColor="rgba(255,255,255,0.35)" keyboardType="email-address" autoCapitalize="none"
                                         autoCorrect={false} autoComplete="email" textContentType="emailAddress" autoFocus accessibilityLabel="Email"
+                                        {...(Platform.isTV ? { returnKeyType: "next" as const, submitBehavior: "submit" as const, onSubmitEditing: () => passwordBoxRef.current?.focus() } : {})}
                                     />
                                     <TextInput
-                                        key="in-pw-password" style={styles.input} value={password} onChangeText={setPassword} placeholder="Password"
+                                        key="in-pw-password" ref={passwordBoxRef} style={styles.input} value={password} onChangeText={setPassword} placeholder="Password"
                                         placeholderTextColor="rgba(255,255,255,0.35)" secureTextEntry autoComplete="password" textContentType="password"
                                         returnKeyType="go" onSubmitEditing={() => void withPassword()} accessibilityLabel="Password"
                                     />
-                                    <TouchableOpacity style={styles.primary} onPress={() => void withPassword()} disabled={busy} accessibilityRole="button">
+                                    <TouchableOpacity ref={signInButtonRef} style={styles.primary} onPress={() => void withPassword()} disabled={busy} accessibilityRole="button"
+                                        {...(Platform.isTV && tvArrowTags.password ? { nextFocusUp: tvArrowTags.password } : {})}
+                                        {...(Platform.isTV && tvArrowTags.newHere ? { nextFocusDown: tvArrowTags.newHere } : {})}>
                                         {busy ? <ActivityIndicator color="#1a1a2e" /> : <Text style={styles.primaryText}>Sign in</Text>}
                                     </TouchableOpacity>
                                     <View style={styles.row}>
-                                        <TouchableOpacity onPress={() => { setError(""); setPassword(""); setStep({ kind: "code-email", intent: "create" }); }} style={styles.linkBtn} accessibilityRole="button">
+                                        <TouchableOpacity ref={newHereButtonRef} onPress={() => { setError(""); setPassword(""); setStep({ kind: "code-email", intent: "create" }); }} style={styles.linkBtn} accessibilityRole="button"
+                                            {...(Platform.isTV && tvArrowTags.signIn ? { nextFocusUp: tvArrowTags.signIn } : {})}>
                                             <Text style={styles.link}>New here? Create an account</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={() => { setError(""); setPassword(""); setStep({ kind: "code-email", intent: "reset" }); }} style={styles.linkBtn} accessibilityRole="button">
+                                        <TouchableOpacity onPress={() => { setError(""); setPassword(""); setStep({ kind: "code-email", intent: "reset" }); }} style={styles.linkBtn} accessibilityRole="button"
+                                            {...(Platform.isTV && tvArrowTags.signIn ? { nextFocusUp: tvArrowTags.signIn } : {})}>
                                             <Text style={styles.linkMuted}>Forgot password?</Text>
                                         </TouchableOpacity>
                                     </View>
