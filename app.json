@@ -176,6 +176,7 @@
       "./plugins/withAndroidRawSounds",
       "./plugins/withAndroidTextBounds",
       "./plugins/withAndroidOptionalFeatures",
+      "./plugins/withAndroidTv",
       "@react-native-community/datetimepicker",
       [
         "expo-build-properties",
