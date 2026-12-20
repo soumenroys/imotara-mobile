@@ -23,7 +23,7 @@ describe("TV voice + self-view (#290)", () => {
     });
 
     it("the TV hook is the phone hook + a mic choice (same transcription, same quality)", () => {
-        expect(hook).toMatch(/const inner = useVoiceInput\(onTranscript, apiBaseUrl, opts\);/);
+        expect(hook).toMatch(/const inner = useVoiceInput\(onTranscript, apiBaseUrl, tvOpts\);/);
         expect(hook).toMatch(/setPreferredRecordingInput\(usb\);/);
         for (const line of hook.split("\n").filter((l) => /console\./.test(l))) {
             expect(line).not.toMatch(/\btext\b|transcript/i);
@@ -34,6 +34,21 @@ describe("TV voice + self-view (#290)", () => {
         expect(av).toMatch(/let preferredInputUid: string \| null = null;/);
         const setters = [chat, read("src/hooks/useVoiceInput.ts")].filter((s) => /setPreferredRecordingInput/.test(s));
         expect(setters).toHaveLength(0);
+    });
+
+    it("forgiving auto-stop is TV-only: phones never pass quietStopMs / noSpeechStopMs", () => {
+        expect(chat).not.toMatch(/quietStopMs|noSpeechStopMs/);
+        const { TV_QUIET_STOP_MS, TV_NO_SPEECH_STOP_MS } = require("../hooks/useTvMicInput");
+        expect(TV_QUIET_STOP_MS).toBeGreaterThanOrEqual(6000);   // longer than a thinking pause
+        expect(TV_NO_SPEECH_STOP_MS).toBeGreaterThanOrEqual(10000);
+        const voice = read("src/hooks/useVoiceInput.ts");
+        // without the TV options a manual turn is still never metered-gated (always uploaded)
+        expect(voice).toMatch(/const metered = autoStopOnSilenceRef\.current \|\| quietStopMsRef\.current > 0;/);
+        expect(voice).toMatch(/useRef\(opts\?\.quietStopMs \?\? 0\)/);
+    });
+
+    it("TV + USB mic records with the plain mic source (the speech source also woke the remote)", () => {
+        expect(av).toMatch(/withVoiceSource\(options, preferredInputUid \? "default" : "voice_recognition"\)/);
     });
 
     it("tvMicKind: USB when a USB mic id exists, else the remote", () => {

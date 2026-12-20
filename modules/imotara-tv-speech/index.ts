@@ -6,6 +6,8 @@ import { requireOptionalNativeModule } from "expo";
 export type TvSpeechModule = {
     /** expo-audio input uid of the first USB mic (a webcam's mic), or null. */
     usbMicId(): string | null;
+    /** Device this app records from right now ("<type> <name>"), or null. Name only. */
+    recordingDevice(): string | null;
     /** A camera is attached (on a TV: a USB webcam). */
     hasCamera(): boolean;
 };

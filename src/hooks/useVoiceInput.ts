@@ -72,6 +72,12 @@ export type VoiceInputOptions = {
     // since a user composing a longer message by voice may intentionally
     // pause mid-thought and shouldn't get cut off.
     autoStopOnSilence?: boolean;
+    // TV only (#290, owner 20 Dec 2026): a MANUAL turn (OK to start, OK to stop) that also
+    // ends itself if the person forgets to press OK — after `quietStopMs` of quiet once they
+    // have spoken (sent as usual), or after `noSpeechStopMs` if nothing was ever heard
+    // (nothing is sent). Phones never pass these ⇒ their behaviour is unchanged.
+    quietStopMs?: number;
+    noSpeechStopMs?: number;
     // Called when the recording produced no usable transcript. Return true to
     // say "handled" and suppress the "Couldn't transcribe" alert.
     //
@@ -384,6 +390,10 @@ export function useVoiceInput(
     const optsAccessToken = opts?.accessToken;
     useEffect(() => { accessTokenRef.current = optsAccessToken; }, [optsAccessToken]);
     const autoStopOnSilenceRef = useRef(opts?.autoStopOnSilence ?? false);
+    const quietStopMsRef = useRef(opts?.quietStopMs ?? 0);
+    useEffect(() => { quietStopMsRef.current = opts?.quietStopMs ?? 0; }, [opts?.quietStopMs]);
+    const noSpeechStopMsRef = useRef(opts?.noSpeechStopMs ?? 0);
+    useEffect(() => { noSpeechStopMsRef.current = opts?.noSpeechStopMs ?? 0; }, [opts?.noSpeechStopMs]);
     const optsAutoStopOnSilence = opts?.autoStopOnSilence;
     useEffect(() => { autoStopOnSilenceRef.current = optsAutoStopOnSilence ?? false; }, [optsAutoStopOnSilence]);
     // No dep array — stopRecording holds this callback for the whole life of a
@@ -663,9 +673,12 @@ export function useVoiceInput(
             setDurationMs(0);
             setState("recording");
 
+            // Metering runs for hands-free AND for the TV's forgiving manual turn.
+            const metered = autoStopOnSilenceRef.current || quietStopMsRef.current > 0;
             heardSpeechThisTurnRef.current = autoStopOnSilenceRef.current ? false : null;
+            if (quietStopMsRef.current > 0) heardSpeechThisTurnRef.current = false; // TV forgiving turn (never on phones)
             meteringSamplesRef.current = [];
-            if (autoStopOnSilenceRef.current) {
+            if (metered) {
                 hasSpokenRef.current = false;
                 firstSpeechAtRef.current = 0;
                 silenceStartRef.current = null;
@@ -694,7 +707,8 @@ export function useVoiceInput(
                     if (silenceStartRef.current === null) silenceStartRef.current = now;
                     const sinceFirstSpeech = now - firstSpeechAtRef.current;
                     const sinceSilenceStart = now - silenceStartRef.current;
-                    if (sinceFirstSpeech >= MIN_SPEECH_MS_BEFORE_AUTOSTOP && sinceSilenceStart >= SILENCE_STOP_MS) {
+                    const quietLimit = autoStopOnSilenceRef.current ? SILENCE_STOP_MS : quietStopMsRef.current;
+                    if (sinceFirstSpeech >= MIN_SPEECH_MS_BEFORE_AUTOSTOP && sinceSilenceStart >= quietLimit) {
                         void stopRecordingRef.current();
                     }
                 });
@@ -726,6 +740,16 @@ export function useVoiceInput(
                     ) === "nothing-to-send"
                         ? NO_SPEECH_GIVE_UP_MS          // metered, and nothing reached the mic
                         : NO_CLEAR_SPEECH_GIVE_UP_MS;   // noise, someone very quiet, or no metering
+                }
+                // TV forgiving manual turn: nothing heard at all for noSpeechStopMs ⇒ end it.
+                // Only when the device really meters (else we cannot tell, keep the full cap).
+                if (!autoStopOnSilenceRef.current && quietStopMsRef.current > 0 && noSpeechStopMsRef.current > 0
+                    && !hasSpokenRef.current
+                    && classifyTurnAudio(
+                        heardSpeechThisTurnRef.current,
+                        meteringSamplesRef.current.length,
+                    ) === "nothing-to-send") {
+                    deadline = noSpeechStopMsRef.current;
                 }
                 if (elapsed >= deadline || elapsed >= maxDurationMs) {
                     void stopRecordingRef.current();

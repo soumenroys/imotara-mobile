@@ -11,10 +11,16 @@
 // remote's voice arrived 2–4 s late, so people were cut off mid-sentence.
 //
 // ⛔ Logs: device kind only, never words.
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { TvSpeech } from "../../modules/imotara-tv-speech";
 import { setPreferredRecordingInput } from "../lib/audio/av";
 import { useVoiceInput, type UseVoiceInputResult, type VoiceInputOptions } from "./useVoiceInput";
+
+// Owner 20 Dec: OK starts and OK stops, but if someone forgets OK the turn ends by itself.
+//   • after speaking: 8 s of quiet ⇒ stop and send (thinking pauses are usually 2–5 s);
+//   • nothing said at all: 15 s ⇒ stop, nothing sent.
+export const TV_QUIET_STOP_MS = 8000;
+export const TV_NO_SPEECH_STOP_MS = 15000;
 
 /** Which mic a TV recording will use — "usb" (webcam / USB mic) or "remote". */
 export function tvMicKind(usbMicId: string | null | undefined): "usb" | "remote" {
@@ -26,14 +32,25 @@ export function useTvMicInput(
     apiBaseUrl?: string,
     opts?: VoiceInputOptions,
 ): UseVoiceInputResult {
-    const inner = useVoiceInput(onTranscript, apiBaseUrl, opts);
+    const tvOpts = useMemo<VoiceInputOptions>(
+        () => ({ quietStopMs: TV_QUIET_STOP_MS, noSpeechStopMs: TV_NO_SPEECH_STOP_MS, ...(opts ?? {}) }),
+        [opts],
+    );
+    const inner = useVoiceInput(onTranscript, apiBaseUrl, tvOpts);
     const innerStart = inner.startRecording;
     const startRecording = useCallback(async (): Promise<boolean> => {
         let usb: string | null = null;
         try { usb = TvSpeech?.usbMicId() ?? null; } catch { usb = null; }
         setPreferredRecordingInput(usb);
         console.log(`[useTvMicInput] mic=${tvMicKind(usb)}`);
-        return innerStart();
+        const ok = await innerStart();
+        // Which device actually records (name only) — proves USB vs remote on real TVs.
+        setTimeout(() => {
+            let dev: string | null = null;
+            try { dev = TvSpeech?.recordingDevice() ?? null; } catch { dev = null; }
+            console.log(`[useTvMicInput] recording from=${dev ?? "unknown"}`);
+        }, 1500);
+        return ok;
     }, [innerStart]);
     return { ...inner, startRecording };
 }

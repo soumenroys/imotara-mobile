@@ -146,7 +146,9 @@ class Recording {
     static async createAsync(options: Record<string, any>): Promise<{ recording: Recording; status: AvRecordingStatus }> {
         let rec: RecorderLike | null = null;
         try {
-            rec = Recording.make(withVoiceSource(options, "voice_recognition"));
+            // TV + USB mic: plain "mic" source. With "voice_recognition" the TV also switched on
+            // the REMOTE's mic (owner's Haier TV, 20 Dec); "mic" + the USB device used only the webcam.
+            rec = Recording.make(withVoiceSource(options, preferredInputUid ? "default" : "voice_recognition"));
             await rec.prepareToRecordAsync();
             if (preferredInputUid) {
                 // After prepare (the native MediaRecorder exists), before record().

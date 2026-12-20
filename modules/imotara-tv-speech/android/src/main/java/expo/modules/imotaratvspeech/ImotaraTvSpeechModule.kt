@@ -31,6 +31,15 @@ class ImotaraTvSpeechModule : Module() {
       }?.id?.toString()
     }
 
+    // Which device THIS app is recording from right now, e.g. "11 USB-Audio - Kreo Owl Camera"
+    // or "25 remote-submix" (the remote) — a device name only, never sound. null if not recording.
+    Function("recordingDevice") {
+      val ctx = appContext.reactContext ?: return@Function null
+      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      val d = am.activeRecordingConfigurations.firstOrNull()?.audioDevice ?: return@Function null
+      "${d.type} ${d.productName}"
+    }
+
     // True when the TV has any camera (on a TV that means a plugged-in USB webcam).
     Function("hasCamera") {
       val ctx = appContext.reactContext ?: return@Function false
