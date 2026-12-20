@@ -51,7 +51,7 @@ describe("TV voice + self-view (#290)", () => {
     it("the self-view is a preview only: never takes a picture or records", () => {
         const code = selfView.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
         expect(code).not.toMatch(/takePicture|recordAsync|takePictureAsync|onPictureSaved/);
-        expect(selfView).toMatch(/<CameraView /);
+        expect(selfView).toMatch(/<CameraView\b/);
     });
 });
 
