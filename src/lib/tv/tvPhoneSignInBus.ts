@@ -10,3 +10,6 @@ export function onOpenTvPhoneSignIn(l: Listener): () => void {
     listeners.add(l);
     return () => { listeners.delete(l); };
 }
+
+/** #290: Settings focus id — chat ••• → "Sign in" on a TV lands ON "Sign in with your phone". */
+export const TV_SIGNIN_FOCUS = "tv_signin";

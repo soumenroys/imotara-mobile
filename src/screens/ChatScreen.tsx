@@ -86,6 +86,7 @@ import { useTvApplyUpdate } from "../hooks/useTvApplyUpdate";
 import { TvVoiceFirst, type TvCrisis } from "../components/tv/TvVoiceFirst";
 import { tvNoMic } from "../lib/tv/tvWords";
 import { setTvVoiceVisible, useTvScreenMode } from "../lib/tv/tvScreenMode";
+import { TV_SIGNIN_FOCUS } from "../lib/tv/tvPhoneSignInBus";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
 import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
@@ -7751,7 +7752,9 @@ export default function ChatScreen() {
                     ],
                   );
                 } else {
-                  navigation.navigate("Settings");
+                  // #290 TV: land ON "Sign in with your phone" (phones: unchanged, top of Settings).
+                  if (Platform.isTV) navigation.navigate("Settings", { focus: TV_SIGNIN_FOCUS });
+                  else navigation.navigate("Settings");
                 }
               }}
               accessibilityRole="button"

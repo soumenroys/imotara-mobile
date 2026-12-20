@@ -92,7 +92,7 @@ import { DONATION_PRESETS, formatINRFromPaise, fetchDonationPresets } from "../p
 import { orgBillingTypeMeta } from "../lib/imotara/orgBilling";
 import { setCrisisCountryOverride } from "../lib/safety/resolveCrisisCountry";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
-import { openTvPhoneSignIn } from "../lib/tv/tvPhoneSignInBus";
+import { openTvPhoneSignIn, TV_SIGNIN_FOCUS } from "../lib/tv/tvPhoneSignInBus";
 import { setTvScreenMode, useTvScreenMode } from "../lib/tv/tvScreenMode";
 import { tvVoiceFirstWords } from "../lib/tv/tvWords";
 import { tvUrduStyle } from "../lib/tv/tvUrduFont";
@@ -970,8 +970,18 @@ function SettingsScreenContent() {
 
     // navigation.navigate("Settings", { focus: "<catalog id>" }) opens that setting.
     const focusId: string | undefined = route?.params?.focus;
+    // #290 TV: chat ••• → "Sign in" opens Settings with focus "tv_signin" ⇒ scroll to and FOCUS
+    // "Sign in with your phone" (it sat off-screen below 'Your plan', nothing focused — owner 20 Dec).
+    const [tvSignInFocus, setTvSignInFocus] = React.useState(false);
     React.useEffect(() => {
         if (!focusId) return;
+        if (Platform.isTV && focusId === TV_SIGNIN_FOCUS) {
+            setTvSignInFocus(true);
+            setTimeout(() => setTvSignInFocus(false), 2000); // one-off: a later visit is not pulled there
+            handleSearchSelect("plan", TV_SIGNIN_FOCUS);
+            navigation.setParams?.({ focus: undefined });
+            return;
+        }
         const entry = SETTINGS_CATALOG.find((e) => e.id === focusId);
         if (entry) handleSearchSelect(entry.sectionKey, entry.id);
         navigation.setParams?.({ focus: undefined }); // once — a later tab tap opens at the top
@@ -2378,8 +2388,10 @@ function SettingsScreenContent() {
                     ) : null}
                     {!accessToken ? (
                         <>
+                        <View ref={itemRef(TV_SIGNIN_FOCUS)} collapsable={false}>
                         <TouchableOpacity
                             // #290 TV: no Google box on a TV ⇒ sign in on the phone (QR), any way incl. Google.
+                            hasTVPreferredFocus={Platform.isTV && tvSignInFocus}
                             onPress={Platform.isTV ? () => openTvPhoneSignIn() : async () => { try { await signInWithGoogle(); } catch { Alert.alert("Sign in failed", "Please try again."); } }}
                             style={{ marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primaryTint, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}
                         >
@@ -2394,6 +2406,7 @@ function SettingsScreenContent() {
                             <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600", flex: 1 }}>{Platform.isTV ? "Sign in with your phone" : "Sign in or restore your plan"}</Text>
                             <Text style={{ fontSize: 13, color: colors.primary }}>→</Text>
                         </TouchableOpacity>
+                        </View>
                         {/* #134 (12 Nov 2026): the button above is Google. Settings offered nothing else —
                             not even Apple — so anyone without Google (or an NGO member invited with a
                             work address) could not sign in here. */}
