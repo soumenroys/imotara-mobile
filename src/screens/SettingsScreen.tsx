@@ -970,6 +970,18 @@ function SettingsScreenContent() {
 
     // navigation.navigate("Settings", { focus: "<catalog id>" }) opens that setting.
     const focusId: string | undefined = route?.params?.focus;
+    // #290 TV (owner 20 Dec): after signing in from Settings (phone QR or email) the TV stayed on
+    // Settings — confusing ⇒ go back to the chat. Only on a TV, only while Settings is the screen
+    // in front, only on the signed-out → signed-in change (the sign-in button shows for !accessToken).
+    const tvWasSignedOut = React.useRef(!accessToken);
+    React.useEffect(() => {
+        const wasOut = tvWasSignedOut.current;
+        tvWasSignedOut.current = !accessToken;
+        if (!Platform.isTV || !wasOut || !accessToken) return;
+        if (navigation.isFocused?.() === false) return;
+        navigation.navigate("Chat");
+    }, [accessToken, navigation]);
+
     // #290 TV: chat ••• → "Sign in" opens Settings with focus "tv_signin" ⇒ scroll to and FOCUS
     // "Sign in with your phone" (it sat off-screen below 'Your plan', nothing focused — owner 20 Dec).
     const [tvSignInFocus, setTvSignInFocus] = React.useState(false);
