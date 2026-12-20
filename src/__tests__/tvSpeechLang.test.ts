@@ -45,10 +45,14 @@ describe("tvNeedsSpeechLang (owner's TV 20 Dec: auto ⇒ Bengali heard as Englis
         const { LANG_NATIVE_NAMES } = require("../lib/voiceFirst");
         for (const l of LANG_NATIVE_NAMES) expect(tvNeedsSpeechLang(l.code)).toBe(false);
     });
-    it("ChatScreen asks on TV even after 'Mixed' and hides 'Mixed' on TV", () => {
+    it("ChatScreen asks on TV even after 'Mixed' and asks in its own window on TV, without 'Mixed'", () => {
         const src = require("fs").readFileSync(require("path").join(__dirname, "../screens/ChatScreen.tsx"), "utf8");
         expect(src).toMatch(/Platform\.isTV && tvNeedsSpeechLang\(toneContext\?\.user\?\.preferredLang\)/);
-        expect(src).toMatch(/\{!Platform\.isTV && <TouchableOpacity/);
-        expect(src).toMatch(/hasTVPreferredFocus=\{Platform\.isTV && l\.code === voiceUiLang\}/);
+        expect(src).toMatch(/\{askVoiceLang && !Platform\.isTV && \(/);
+        const tv = src.slice(src.indexOf("{Platform.isTV && (\n        <Modal visible={askVoiceLang}"));
+        expect(tv.length).toBeGreaterThan(100);
+        const block = tv.slice(0, tv.indexOf("</Modal>"));
+        expect(block).toMatch(/hasTVPreferredFocus=/);
+        expect(block).not.toMatch(/mixedLang|pickVoiceLang\(null\)/);
     });
 });

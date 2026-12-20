@@ -80,7 +80,7 @@ import { shouldOfferSignIn } from "../auth/signInTiming";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { useTvVoiceInput } from "../hooks/useTvVoiceInput";
 import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
-import { tvNeedsSpeechLang } from "../lib/tv/tvSpeechLang";
+import { tvNeedsSpeechLang, tvSpeechLocale } from "../lib/tv/tvSpeechLang";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
 import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
@@ -7361,7 +7361,7 @@ export default function ChatScreen() {
       {/* discovery: behind the 🔔 (owner 18 Dec 2026, A–G) — see bellItems */}
 
       {/* 🔑 Owner, 29 Nov 2026: asked once — which language will be spoken (the first sentence was mis-heard). */}
-      {askVoiceLang && (
+      {askVoiceLang && !Platform.isTV && (
         <View style={{ borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
             <Text style={{ flex: 1, fontSize: 13, fontWeight: "600", color: colors.textPrimary, writingDirection: isRtlLang(voiceUiLang) ? "rtl" : "ltr" }}>{voiceUi.whichLang}</Text>
@@ -7370,33 +7370,57 @@ export default function ChatScreen() {
             </TouchableOpacity>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {LANG_NATIVE_NAMES.map((l) => {
-              // TV: the remote lands on the screen's own language first, and the focused chip is clearly ringed.
-              const tvFocused = Platform.isTV && tvLangFocus === l.code;
-              return (
-                <TouchableOpacity
-                  key={l.code}
-                  onPress={() => pickVoiceLang(l.code)}
-                  onFocus={Platform.isTV ? () => setTvLangFocus(l.code) : undefined}
-                  onBlur={Platform.isTV ? () => setTvLangFocus((c) => (c === l.code ? null : c)) : undefined}
-                  hasTVPreferredFocus={Platform.isTV && l.code === voiceUiLang}
-                  accessibilityRole="button"
-                  style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: tvFocused ? 3 : 1, borderColor: tvFocused ? colors.textPrimary : colors.border, backgroundColor: colors.surfaceSoft, transform: tvFocused ? [{ scale: 1.1 }] : undefined }}
-                >
-                  <Text style={{ fontSize: 13, color: colors.textPrimary }}>{l.name}</Text>
-                </TouchableOpacity>
-              );
-            })}
-            {/* TV: no "Mixed / not sure" — the TV's speech service cannot listen without one language. */}
-            {!Platform.isTV && <TouchableOpacity
+            {LANG_NATIVE_NAMES.map((l) => (
+              <TouchableOpacity
+                key={l.code}
+                onPress={() => pickVoiceLang(l.code)}
+                accessibilityRole="button"
+                style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft }}
+              >
+                <Text style={{ fontSize: 13, color: colors.textPrimary }}>{l.name}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
               onPress={() => pickVoiceLang(null)}
               accessibilityRole="button"
               style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.border }}
             >
               <Text style={{ fontSize: 13, color: colors.textSecondary }}>{voiceUi.mixedLang}</Text>
-            </TouchableOpacity>}
+            </TouchableOpacity>
           </View>
         </View>
+      )}
+
+      {/* TV (#290, owner 20 Dec 2026): the remote could not reach the in-page chips, so on a TV the
+          question is its own window — focus stays inside, starts on the screen's language, Back closes.
+          No "Mixed / not sure": the TV's speech service cannot listen without one language. */}
+      {Platform.isTV && (
+        <Modal visible={askVoiceLang} transparent animationType="fade" onRequestClose={() => setAskVoiceLang(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: "80%", borderRadius: 24, backgroundColor: colors.surface, paddingHorizontal: 32, paddingVertical: 28 }}>
+              <Text style={{ fontSize: 26, fontWeight: "700", color: colors.textPrimary, marginBottom: 20, textAlign: "center", writingDirection: isRtlLang(voiceUiLang) ? "rtl" : "ltr" }}>{voiceUi.whichLang}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14 }}>
+                {LANG_NATIVE_NAMES.map((l) => {
+                  const focused = tvLangFocus === l.code;
+                  return (
+                    <Pressable
+                      key={l.code}
+                      onPress={() => pickVoiceLang(l.code)}
+                      onFocus={() => setTvLangFocus(l.code)}
+                      onBlur={() => setTvLangFocus((c) => (c === l.code ? null : c))}
+                      hasTVPreferredFocus={l.code === (tvSpeechLocale(voiceUiLang) ? voiceUiLang : "en")}
+                      focusable
+                      accessibilityRole="button"
+                      style={{ minWidth: 150, alignItems: "center", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999, borderWidth: focused ? 4 : 1, borderColor: focused ? colors.textPrimary : colors.border, backgroundColor: focused ? colors.surfaceSoft : "transparent", transform: [{ scale: focused ? 1.1 : 1 }] }}
+                    >
+                      <Text style={{ fontSize: 22, fontWeight: focused ? "700" : "500", color: colors.textPrimary }}>{l.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </Modal>
       )}
 
       <ChatInputBar
