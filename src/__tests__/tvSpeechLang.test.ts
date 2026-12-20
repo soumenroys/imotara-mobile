@@ -56,3 +56,20 @@ describe("tvNeedsSpeechLang (owner's TV 20 Dec: auto ⇒ Bengali heard as Englis
         expect(block).not.toMatch(/mixedLang|pickVoiceLang\(null\)/);
     });
 });
+
+describe("TV get-ready word (remote warm-up, owner 20 Dec)", () => {
+    const { TV_GET_READY, tvGetReady, TV_REMOTE_WARMUP_MS } = require("../lib/tv/tvGetReady");
+    it("has a word for all 22 languages + English, never empty, no 'AI'", () => {
+        const { LANG_NATIVE_NAMES } = require("../lib/voiceFirst");
+        for (const l of LANG_NATIVE_NAMES) {
+            expect(TV_GET_READY[l.code]).toBeTruthy();
+            expect(TV_GET_READY[l.code]).not.toMatch(/\bAI\b/);
+        }
+        expect(tvGetReady("auto")).toBe(TV_GET_READY.en);
+        expect(tvGetReady("bn-IN")).toBe(TV_GET_READY.bn);
+    });
+    it("waits longer than the remote's measured warm-up (2.1–2.5 s)", () => {
+        expect(TV_REMOTE_WARMUP_MS).toBeGreaterThanOrEqual(2500);
+        expect(TV_REMOTE_WARMUP_MS).toBeLessThanOrEqual(3500);
+    });
+});

@@ -86,6 +86,12 @@ class ImotaraTvSpeechModule : Module() {
         // Same extras as the 20 Dec test that worked on the owner's TV.
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         if (lang.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+        // Owner 20 Dec: it stopped while he still had more to say. Ask for a longer pause
+        // allowance (a service may ignore these; harmless if it does). The remote's ~2.5 s
+        // warm-up counts inside the minimum length.
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5000L)
       }
       sr.startListening(intent)
     }.runOnQueue(Queues.MAIN)
