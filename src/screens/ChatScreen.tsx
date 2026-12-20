@@ -78,9 +78,8 @@ import { useAuth } from "../auth/AuthContext";
 import { SignInPrompt } from "../auth/SignInPrompt";
 import { shouldOfferSignIn } from "../auth/signInTiming";
 import { useVoiceInput } from "../hooks/useVoiceInput";
-import { useTvVoiceInput } from "../hooks/useTvVoiceInput";
+import { useTvMicInput } from "../hooks/useTvMicInput";
 import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
-import { tvNeedsSpeechLang, tvSpeechLocale } from "../lib/tv/tvSpeechLang";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
 import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
@@ -1845,7 +1844,7 @@ export const VOICE_QUOTA_NUDGE =
 // through the system speech service, so on TV the words come from there instead
 // of a recording. Chosen ONCE per process (Platform.isTV never changes), so the
 // hook order is stable. Phones: exactly the old useVoiceInput.
-const useDeviceVoiceInput = Platform.isTV ? useTvVoiceInput : useVoiceInput;
+const useDeviceVoiceInput = Platform.isTV ? useTvMicInput : useVoiceInput;
 
 export default function ChatScreen() {
   const colors = useColors();
@@ -2872,12 +2871,7 @@ export default function ChatScreen() {
     lang: toneContext?.user?.preferredLang ?? null,
   });
   inputModeRef.current = inputMode;
-  // On a TV, Google's speech service needs the language up front: without one it listens in the TV's own
-  // language (en-US on the owner's TV, 20 Dec 2026) and Bengali came back as nothing. So on a TV "auto"
-  // always asks first, even if "Mixed" was answered before; phones keep the ask-once rule.
-  needsVoiceLangRef.current =
-    needsVoiceLangChoice(toneContext?.user?.preferredLang, voiceLangAsked) ||
-    (Platform.isTV && tvNeedsSpeechLang(toneContext?.user?.preferredLang));
+  needsVoiceLangRef.current = needsVoiceLangChoice(toneContext?.user?.preferredLang, voiceLangAsked);
   // The answer becomes the person's language — the speech hint, the replies and the voice. null = "Mixed / not
   // sure" (keeps Auto). Either way never asked again; the recording then starts as if the mic was tapped.
   const pickVoiceLang = (code: string | null) => {
@@ -6171,7 +6165,6 @@ export default function ChatScreen() {
           <TvSidePanel
             lang={voiceUiLang}
             phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
-            stage={voiceInput.tvStage ?? null}
             onTalk={() => { void handleMicPress(); }}
           />
         </View>
@@ -7394,7 +7387,7 @@ export default function ChatScreen() {
 
       {/* TV (#290, owner 20 Dec 2026): the remote could not reach the in-page chips, so on a TV the
           question is its own window — focus stays inside, starts on the screen's language, Back closes.
-          No "Mixed / not sure": the TV's speech service cannot listen without one language. */}
+          Same choices as phones, "Mixed / not sure" included. */}
       {Platform.isTV && (
         <Modal visible={askVoiceLang} transparent animationType="fade" onRequestClose={() => setAskVoiceLang(false)}>
           <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
@@ -7409,7 +7402,7 @@ export default function ChatScreen() {
                       onPress={() => pickVoiceLang(l.code)}
                       onFocus={() => setTvLangFocus(l.code)}
                       onBlur={() => setTvLangFocus((c) => (c === l.code ? null : c))}
-                      hasTVPreferredFocus={l.code === (tvSpeechLocale(voiceUiLang) ? voiceUiLang : "en")}
+                      hasTVPreferredFocus={l.code === (LANG_NATIVE_NAMES.some((x) => x.code === voiceUiLang) ? voiceUiLang : "en")}
                       focusable
                       accessibilityRole="button"
                       style={{ minWidth: 150, alignItems: "center", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999, borderWidth: focused ? 4 : 1, borderColor: focused ? colors.textPrimary : colors.border, backgroundColor: focused ? colors.surfaceSoft : "transparent", transform: [{ scale: focused ? 1.1 : 1 }] }}
@@ -7418,6 +7411,16 @@ export default function ChatScreen() {
                     </Pressable>
                   );
                 })}
+                <Pressable
+                  onPress={() => pickVoiceLang(null)}
+                  onFocus={() => setTvLangFocus("mixed")}
+                  onBlur={() => setTvLangFocus((c) => (c === "mixed" ? null : c))}
+                  focusable
+                  accessibilityRole="button"
+                  style={{ minWidth: 150, alignItems: "center", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999, borderWidth: tvLangFocus === "mixed" ? 4 : 1, borderColor: tvLangFocus === "mixed" ? colors.textPrimary : colors.border, transform: [{ scale: tvLangFocus === "mixed" ? 1.1 : 1 }] }}
+                >
+                  <Text style={{ fontSize: 22, color: colors.textSecondary }}>{voiceUi.mixedLang}</Text>
+                </Pressable>
               </View>
             </View>
           </View>

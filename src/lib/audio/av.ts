@@ -116,6 +116,13 @@ export function withVoiceSource(options: Record<string, any>, source: "voice_rec
     return { ...options, android: { ...(options.android ?? {}), audioSource: source } };
 }
 
+// TV only (#290): the recorder input to use instead of the system default — a USB
+// webcam/mic's device id. null (always, on phones) = unchanged behaviour.
+let preferredInputUid: string | null = null;
+export function setPreferredRecordingInput(uid: string | null): void {
+    preferredInputUid = uid;
+}
+
 class Recording {
     private rec: RecorderLike;
     private timer: ReturnType<typeof setInterval> | null = null;
@@ -141,6 +148,10 @@ class Recording {
         try {
             rec = Recording.make(withVoiceSource(options, "voice_recognition"));
             await rec.prepareToRecordAsync();
+            if (preferredInputUid) {
+                // After prepare (the native MediaRecorder exists), before record().
+                try { (rec as any).setInput(preferredInputUid); } catch {}
+            }
             rec.record();
         } catch (first) {
             // A manufacturer may refuse VOICE_RECOGNITION — fall back rather than leave the

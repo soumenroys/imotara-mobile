@@ -1,0 +1,21 @@
+diff --git a/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt b/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+index a676d64..c267c9a 100644
+--- a/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
++++ b/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+@@ -497,8 +497,15 @@ class ExpoCameraView(
+       }
+     }
+ 
++    // Imotara patch (#290, 20 Dec 2026): a USB webcam on Android TV reports LENS_FACING_EXTERNAL,
++    // so "front"/"back" matched nothing and the preview stayed black. Same choice as before
++    // when the asked-for lens exists; otherwise the first camera there is.
++    val wantedLens = lensFacing.mapToCharacteristic()
+     val cameraSelector = CameraSelector.Builder()
+-      .requireLensFacing(lensFacing.mapToCharacteristic())
++      .addCameraFilter { infos ->
++        val matching = infos.filter { it.lensFacing == wantedLens }
++        if (matching.isNotEmpty()) matching else infos.take(1)
++      }
+       .build()
+ 
+     // Screen flash only works with front camera - fall back to ON for back camera

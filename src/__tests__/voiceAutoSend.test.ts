@@ -21,7 +21,7 @@ const src = fs.readFileSync(SRC, "utf8");
 const onTranscript = (() => {
     const start = src.indexOf("const onTranscript = useCallback(");
     expect(start).toBeGreaterThan(-1);
-    // #290: phones still get useVoiceInput — via useDeviceVoiceInput (TV ⇒ useTvVoiceInput).
+    // #290: phones still get useVoiceInput — via useDeviceVoiceInput (TV ⇒ useTvMicInput, which wraps it).
     const end = src.indexOf("const voiceInput = useDeviceVoiceInput(", start);
     expect(end).toBeGreaterThan(start);
     return src.slice(start, end);
