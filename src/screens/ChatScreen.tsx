@@ -81,6 +81,8 @@ import { useVoiceInput } from "../hooks/useVoiceInput";
 import { useTvMicInput } from "../hooks/useTvMicInput";
 import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
 import { useTvIdleClear } from "../hooks/useTvIdleClear";
+import { TvVoiceFirst, type TvCrisis } from "../components/tv/TvVoiceFirst";
+import { setTvVoiceVisible, useTvScreenMode } from "../lib/tv/tvScreenMode";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
 import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
@@ -120,7 +122,7 @@ import {
   getActiveLoop,
   type OpenLoop,
 } from "../lib/imotara/openLoops";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useNavigation, useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { savePendingInsight } from "../lib/pendingInsights";
 import { ImotaraTypingIndicator } from "../components/imotara/ImotaraTypingIndicator";
@@ -2890,12 +2892,55 @@ export default function ChatScreen() {
   const voiceUi = getVoiceFirstStrings(voiceUiLang);
   // #290 TV (owner 20 Dec): ~2 min with nothing happening ⇒ fresh screen for the next person; the chat
   // stays in History (same as "+ New"). Never while talking / typing / waiting / speaking. TV only.
+  // #290 Mode C (owner 20 Dec): the voice-first TV screen, chosen in Settings. "◀ whole chat" shows screen B
+  // for a while; idle-clear and "Voice-first screen ▶" bring C back. TV only — phones never see any of it.
+  const tvScreenMode = useTvScreenMode();
+  const [tvWholeChat, setTvWholeChat] = useState(false);
+  const chatIsFocused = useIsFocused();
+  const tvVoiceOn = Platform.isTV && tvScreenMode === "voice" && !tvWholeChat;
+  useEffect(() => {
+    if (!Platform.isTV) return;
+    setTvVoiceVisible(tvVoiceOn && chatIsFocused);
+  }, [tvVoiceOn, chatIsFocused]);
+  const tvVoiceView = useMemo(() => {
+    if (!Platform.isTV || tvScreenMode !== "voice") return null;
+    let u: ChatMessage | null = null;
+    let b: ChatMessage | null = null;
+    for (let i = messages.length - 1; i >= 0 && (!u || !b); i--) {
+      const m = messages[i];
+      if (!u && m.from === "user") u = m;
+      if (!b && m.from === "bot" && !m.isCheckInInvite && !m.isExitQuestion && !m.isFeelingHint && !m.isShareLine) b = m;
+    }
+    const answered = !!b && (!u || b.timestamp >= u.timestamp);
+    let crisis: TvCrisis | null = null;
+    // From the person's own words — shown even before a reply comes (offline / queued / slow), never hidden by this mode.
+    if (u && !(answered && b && dismissedCrisisCards.has(b.id))) {
+      const tier = detectMobileCrisisTier(u.text);
+      const minTier: CrisisTier = crisisThresholdSetting === "conservative" ? 2 : 1;
+      if (tier > 0 && tier >= minTier) {
+        const copy = getCrisisCopy(crisisCardLangFor(
+          toneContext?.user?.preferredLang,
+          messages.filter((m) => m.from === "user").slice(-4).map((m) => m.text),
+        ));
+        crisis = {
+          title: tier === 2 ? copy.t2Title : copy.t1Title,
+          footer: copy.t2Footer,
+          resources: getCrisisResourcesForCountry(resolveCrisisCountry()),
+        };
+      }
+    }
+    // Nothing said yet ⇒ the same display-only greeting the chat screen shows (never saved, never sent).
+    const greet = !u && !b ? warmWelcomeText(welcomeLang(toneContext?.user?.preferredLang), toneContext?.user?.name) : null;
+    return { youSaid: u?.text ?? null, reply: answered ? b?.text ?? null : greet, crisis };
+  }, [messages, tvScreenMode, dismissedCrisisCards, crisisThresholdSetting, toneContext?.user?.preferredLang, toneContext?.user?.name]);
+
   useTvIdleClear({
     enabled: Platform.isTV,
     busy: voiceInput.state !== "idle" || isTyping || speakingMessageId !== null,
     hasConversation: messages.some((m) => m.from === "user"),
     activityKey: `${messages.length}|${input.length}|${voiceInput.state}|${isTyping}|${speakingMessageId ?? ""}`,
     onClear: () => {
+      setTvWholeChat(false);
       setUnsentLetterSetup(null);
       setInput("");
       startNewThread();
@@ -6171,16 +6216,19 @@ export default function ChatScreen() {
       // (see RootNavigator).
       enabled={!(Platform.OS === "ios" && Platform.isPad)}
     >
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: iPadKeyboardLift }} {...edgeSwipeResponder.panHandlers}>
+    {/* #290 Mode C: the chat column is not drawn (and so not reachable by the remote) while the voice-first
+        screen is up; popups (Modal) still open over it. TV only — on phones tvVoiceOn is always false. */}
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: iPadKeyboardLift, display: tvVoiceOn ? "none" : "flex" }} {...edgeSwipeResponder.panHandlers}>
       {/* TV (#290, layout "B" chosen by the owner 20 Dec): the right third is a
           calm picture with one big Talk button that holds the remote's focus.
           It is absolutely placed, so the chat column below is untouched. */}
-      {Platform.isTV ? (
+      {Platform.isTV && !tvVoiceOn ? (
         <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "36%" }}>
           <TvSidePanel
             lang={voiceUiLang}
             phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
             onTalk={() => { void handleMicPress(); }}
+            onVoiceFirst={tvScreenMode === "voice" ? () => setTvWholeChat(false) : undefined}
           />
         </View>
       ) : null}
@@ -7859,6 +7907,20 @@ export default function ChatScreen() {
         orgBillingType={orgBillingType}
       />
     </View>
+      {tvVoiceOn && tvVoiceView ? (
+        <TvVoiceFirst
+          lang={voiceUiLang}
+          phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
+          youSaid={tvVoiceView.youSaid}
+          reply={tvVoiceView.reply}
+          crisis={tvVoiceView.crisis}
+          resources={getCrisisResourcesForCountry(resolveCrisisCountry())}
+          onTalk={() => { void handleMicPress(); }}
+          onWholeChat={() => setTvWholeChat(true)}
+          onHistory={() => navigation.navigate("History")}
+          onSettings={() => navigation.navigate("Settings")}
+        />
+      ) : null}
       {/* 🔔 the sheet (owner 18 Dec 2026, E) — the tucked-away capsules, each with its own buttons */}
       <Modal visible={bellOpen && bellItems.length > 0} transparent animationType="fade" onRequestClose={() => setBellOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close} {...tvNotFocusable}>

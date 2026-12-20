@@ -100,3 +100,41 @@ export function tvPhoneSignInWords(lang: string | null | undefined): TvPhoneSign
     const base = String(lang ?? "").toLowerCase().split(/[-_]/)[0];
     return TV_PHONE_SIGN_IN[base] ?? TV_PHONE_SIGN_IN.en;
 }
+
+// Mode C — "voice first" TV screen (#290, owner 20 Dec: mock-up C as a second mode).
+export type TvVoiceFirstWords = {
+    wholeChat: string;  // ◀ button: see the whole chat (screen B)
+    youSaid: string;    // small line above the reply: You said: "…"
+    voiceFirst: string; // button on screen B to go back to the voice-first screen
+    setting: string;    // Settings row title
+    modeChat: string;   // Settings choice B
+    modeVoice: string;  // Settings choice C
+};
+export const TV_VOICE_FIRST: Readonly<Record<string, TvVoiceFirstWords>> = {
+    en: { wholeChat: "Whole chat", youSaid: "You said", voiceFirst: "Voice-first screen", setting: "TV screen", modeChat: "Chat + picture", modeVoice: "Voice first" },
+    hi: { wholeChat: "पूरी बातचीत", youSaid: "तुमने कहा", voiceFirst: "आवाज़ वाली स्क्रीन", setting: "टीवी स्क्रीन", modeChat: "चैट + तस्वीर", modeVoice: "आवाज़ पहले" },
+    bn: { wholeChat: "পুরো কথোপকথন", youSaid: "তুমি বললে", voiceFirst: "কণ্ঠ-প্রধান স্ক্রিন", setting: "টিভি স্ক্রিন", modeChat: "চ্যাট + ছবি", modeVoice: "কণ্ঠ-প্রধান" },
+    mr: { wholeChat: "संपूर्ण संभाषण", youSaid: "तुम्ही म्हणालात", voiceFirst: "आवाज-प्रधान स्क्रीन", setting: "टीव्ही स्क्रीन", modeChat: "चॅट + चित्र", modeVoice: "आवाज-प्रधान" },
+    ta: { wholeChat: "முழு உரையாடல்", youSaid: "நீங்கள் சொன்னது", voiceFirst: "குரல் முதன்மைத் திரை", setting: "டிவி திரை", modeChat: "உரையாடல் + படம்", modeVoice: "குரல் முதன்மை" },
+    te: { wholeChat: "పూర్తి సంభాషణ", youSaid: "మీరు చెప్పింది", voiceFirst: "వాయిస్ ప్రధాన స్క్రీన్", setting: "టీవీ స్క్రీన్", modeChat: "చాట్ + చిత్రం", modeVoice: "వాయిస్ ప్రధానం" },
+    gu: { wholeChat: "આખી વાતચીત", youSaid: "તમે કહ્યું", voiceFirst: "અવાજ-પ્રધાન સ્ક્રીન", setting: "ટીવી સ્ક્રીન", modeChat: "ચેટ + ચિત્ર", modeVoice: "અવાજ-પ્રધાન" },
+    pa: { wholeChat: "ਪੂਰੀ ਗੱਲਬਾਤ", youSaid: "ਤੁਸੀਂ ਕਿਹਾ", voiceFirst: "ਆਵਾਜ਼-ਪ੍ਰਧਾਨ ਸਕ੍ਰੀਨ", setting: "ਟੀਵੀ ਸਕ੍ਰੀਨ", modeChat: "ਚੈਟ + ਤਸਵੀਰ", modeVoice: "ਆਵਾਜ਼-ਪ੍ਰਧਾਨ" },
+    kn: { wholeChat: "ಪೂರ್ಣ ಸಂಭಾಷಣೆ", youSaid: "ನೀವು ಹೇಳಿದ್ದು", voiceFirst: "ಧ್ವನಿ-ಪ್ರಧಾನ ಪರದೆ", setting: "ಟಿವಿ ಪರದೆ", modeChat: "ಚಾಟ್ + ಚಿತ್ರ", modeVoice: "ಧ್ವನಿ-ಪ್ರಧಾನ" },
+    ml: { wholeChat: "മുഴുവൻ സംഭാഷണം", youSaid: "നിങ്ങൾ പറഞ്ഞത്", voiceFirst: "ശബ്ദ-പ്രധാന സ്ക്രീൻ", setting: "ടിവി സ്ക്രീൻ", modeChat: "ചാറ്റ് + ചിത്രം", modeVoice: "ശബ്ദ-പ്രധാനം" },
+    or: { wholeChat: "ସମ୍ପୂର୍ଣ୍ଣ କଥାବାର୍ତ୍ତା", youSaid: "ତୁମେ କହିଲ", voiceFirst: "ସ୍ୱର-ପ୍ରଧାନ ସ୍କ୍ରିନ୍", setting: "ଟିଭି ସ୍କ୍ରିନ୍", modeChat: "ଚାଟ୍ + ଛବି", modeVoice: "ସ୍ୱର-ପ୍ରଧାନ" },
+    ur: { wholeChat: "پوری گفتگو", youSaid: "آپ نے کہا", voiceFirst: "آواز والی اسکرین", setting: "ٹی وی اسکرین", modeChat: "چیٹ + تصویر", modeVoice: "آواز پہلے" },
+    ar: { wholeChat: "المحادثة كاملة", youSaid: "ما قلته", voiceFirst: "شاشة الصوت أولًا", setting: "شاشة التلفاز", modeChat: "محادثة + صورة", modeVoice: "الصوت أولًا" },
+    he: { wholeChat: "כל השיחה", youSaid: "מה שאמרת", voiceFirst: "מסך קולי", setting: "מסך הטלוויזיה", modeChat: "צ'אט + תמונה", modeVoice: "קול קודם" },
+    ru: { wholeChat: "Весь разговор", youSaid: "Вы сказали", voiceFirst: "Голосовой экран", setting: "Экран ТВ", modeChat: "Чат + картинка", modeVoice: "Сначала голос" },
+    zh: { wholeChat: "完整对话", youSaid: "你说", voiceFirst: "语音优先界面", setting: "电视屏幕", modeChat: "聊天 + 图片", modeVoice: "语音优先" },
+    ja: { wholeChat: "会話全体", youSaid: "あなたの言葉", voiceFirst: "音声中心の画面", setting: "テレビ画面", modeChat: "チャット + 絵", modeVoice: "音声中心" },
+    es: { wholeChat: "Toda la conversación", youSaid: "Dijiste", voiceFirst: "Pantalla de voz", setting: "Pantalla de TV", modeChat: "Chat + imagen", modeVoice: "Primero la voz" },
+    fr: { wholeChat: "Toute la conversation", youSaid: "Vous avez dit", voiceFirst: "Écran vocal", setting: "Écran TV", modeChat: "Discussion + image", modeVoice: "La voix d'abord" },
+    de: { wholeChat: "Ganzer Chat", youSaid: "Du hast gesagt", voiceFirst: "Sprach-Bildschirm", setting: "TV-Bildschirm", modeChat: "Chat + Bild", modeVoice: "Sprache zuerst" },
+    pt: { wholeChat: "Conversa inteira", youSaid: "Você disse", voiceFirst: "Tela de voz", setting: "Tela da TV", modeChat: "Chat + imagem", modeVoice: "Voz primeiro" },
+    id: { wholeChat: "Seluruh obrolan", youSaid: "Kamu bilang", voiceFirst: "Layar suara", setting: "Layar TV", modeChat: "Obrolan + gambar", modeVoice: "Suara dulu" },
+};
+export function tvVoiceFirstWords(lang: string | null | undefined): TvVoiceFirstWords {
+    const base = String(lang ?? "").trim().toLowerCase().split(/[-_]/)[0];
+    return TV_VOICE_FIRST[base] ?? TV_VOICE_FIRST.en;
+}

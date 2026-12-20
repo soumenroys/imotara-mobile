@@ -93,6 +93,8 @@ import { orgBillingTypeMeta } from "../lib/imotara/orgBilling";
 import { setCrisisCountryOverride } from "../lib/safety/resolveCrisisCountry";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
 import { openTvPhoneSignIn } from "../lib/tv/tvPhoneSignInBus";
+import { setTvScreenMode, useTvScreenMode } from "../lib/tv/tvScreenMode";
+import { tvVoiceFirstWords } from "../lib/tv/tvWords";
 
 /**
  * ✅ TS FIX:
@@ -431,6 +433,7 @@ function SettingsScreenContent() {
     } = useSettings();
 
     const { themePref, setThemePref, isDark, colors, accent, setAccent, fontSize, setFontSize } = useTheme();
+    const tvScreenMode = useTvScreenMode();
 
     // The name to use wherever THE COMPANION is the subject of a sentence on this
     // screen. Same derivation as ChatScreen's, deliberately — one companion, one
@@ -2253,6 +2256,38 @@ function SettingsScreenContent() {
 
                 {/* AI-powered settings search */}
                 <SettingsSearch onResultSelect={handleSearchSelect} />
+
+                {/* #290 TV only: which TV screen — chat + picture (B) or voice first (C) */}
+                {Platform.isTV ? (() => {
+                    const tvW = tvVoiceFirstWords(concreteLang(toneContext?.user?.preferredLang));
+                    return (
+                        <View style={{ marginBottom: 20 }}>
+                            <Text style={{ fontSize: 15, fontWeight: "600", color: colors.textPrimary, marginBottom: 10 }}>{tvW.setting}</Text>
+                            <View style={{ flexDirection: "row", gap: 12 }}>
+                                {(["chat", "voice"] as const).map((m) => {
+                                    const active = tvScreenMode === m;
+                                    return (
+                                        <TouchableOpacity
+                                            key={m}
+                                            onPress={() => { void setTvScreenMode(m); }}
+                                            accessibilityRole="button"
+                                            accessibilityState={{ selected: active }}
+                                            style={{
+                                                paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999,
+                                                borderWidth: 2,
+                                                borderColor: active ? colors.primary : colors.border,
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 15, color: active ? colors.primary : colors.textSecondary }}>
+                                                {active ? "✓ " : ""}{m === "chat" ? tvW.modeChat : tvW.modeVoice}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
+                    );
+                })() : null}
 
                 {/* How to use Imotara */}
                 <TouchableOpacity

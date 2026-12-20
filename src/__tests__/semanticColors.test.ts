@@ -118,6 +118,7 @@ describe("every semantic accent is readable in its own theme", () => {
     // backdrop on every theme, so light text is the readable choice there.
     const FIXED_DARK_BACKDROP = new Set([
       "src/components/tv/TvPhoneSignIn.tsx", // #290 TV-only QR sign-in, rgba(10,8,20,0.94) behind it
+      "src/components/tv/TvVoiceFirst.tsx", // #290 TV-only voice-first screen, always on the dark night picture
     ]);
 
     for (const file of walk(path.join(process.cwd(), "src"))) {

@@ -232,3 +232,73 @@ describe("TV idle clear", () => {
         expect(block).not.toMatch(/clearHistory|deleteThread|deleteFromHistory/);
     });
 });
+
+/** #290 (owner 20 Dec 2026): mock-up C — the voice-first TV screen, a second mode beside B. */
+describe("TV voice-first screen (mode C)", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { parseTvScreenMode } = require("../lib/tv/tvScreenMode");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { TV_VOICE_FIRST, tvVoiceFirstWords } = require("../lib/tv/tvWords");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { tvReplyFit, tvCrisisLine, TV_REPLY_BOX } = require("../components/tv/TvVoiceFirst");
+    const chat = read("src/screens/ChatScreen.tsx");
+    const settings = read("src/screens/SettingsScreen.tsx");
+    const nav = read("src/navigation/RootNavigator.tsx");
+    const LANGS = ["en", "hi", "bn", "mr", "ta", "te", "gu", "pa", "kn", "ml", "or", "ur", "ar", "he", "ru", "zh", "ja", "es", "fr", "de", "pt", "id"];
+
+    it("starts in chat + picture (B); only 'voice' switches to C", () => {
+        expect(parseTvScreenMode(null)).toBe("chat");
+        expect(parseTvScreenMode("junk")).toBe("chat");
+        expect(parseTvScreenMode("voice")).toBe("voice");
+        expect(parseTvScreenMode("chat")).toBe("chat");
+    });
+
+    it("has every word in all 22 languages", () => {
+        for (const l of LANGS) {
+            const w = TV_VOICE_FIRST[l];
+            expect(w).toBeTruthy();
+            for (const k of ["wholeChat", "youSaid", "voiceFirst", "setting", "modeChat", "modeVoice"]) {
+                expect(typeof w[k]).toBe("string");
+                expect(w[k].trim().length).toBeGreaterThan(0);
+            }
+        }
+        expect(tvVoiceFirstWords("bn-IN")).toBe(TV_VOICE_FIRST.bn);
+        expect(tvVoiceFirstWords("xx")).toBe(TV_VOICE_FIRST.en);
+    });
+
+    it("reply text shrinks to fit the box, never past 18, and fits the room it is given", () => {
+        const H = TV_REPLY_BOX.height - 36;
+        expect(tvReplyFit("a".repeat(40), H).size).toBe(42);
+        const mid = tvReplyFit("word ".repeat(40), H);
+        expect(mid.size).toBeLessThan(42);
+        expect(mid.size).toBeGreaterThanOrEqual(20);
+        const huge = tvReplyFit("word ".repeat(400), H);
+        expect(huge.size).toBe(18);
+        for (const len of [20, 80, 160, 260, 400, 900]) {
+            const f = tvReplyFit("x".repeat(len), H);
+            expect(f.lines * f.size * 1.3).toBeLessThanOrEqual(H + 0.01);
+        }
+        // Chinese / Japanese letters are wider ⇒ smaller for the same length
+        expect(tvReplyFit("你".repeat(60), H).size).toBeLessThan(tvReplyFit("a".repeat(60), H).size);
+    });
+
+    it("always shows a help line when numbers exist", () => {
+        const line = tvCrisisLine({ emergency: { label: "Emergency", contact: "112" }, primary: [{ label: "Tele-MANAS", contact: "14416" }] });
+        expect(line).toContain("112");
+        expect(line).toContain("14416");
+    });
+
+    it("is TV only, and the phone screen is untouched", () => {
+        expect(chat).toMatch(/const tvVoiceOn = Platform\.isTV && tvScreenMode === "voice" && !tvWholeChat;/);
+        expect(chat).toMatch(/\{tvVoiceOn && tvVoiceView \? \(?\s*<TvVoiceFirst/);
+        expect(settings).toMatch(/\{Platform\.isTV \? \(\(\) => \{\s+const tvW = tvVoiceFirstWords/);
+        expect(nav).toMatch(/Platform\.isTV && tvVoiceVisible \? \{ display: "none" as const \} : \{\}/);
+    });
+
+    it("the crisis card is never hidden on the voice-first screen", () => {
+        const view = chat.slice(chat.indexOf("const tvVoiceView"), chat.indexOf("const tvVoiceView") + 2000);
+        expect(view).toMatch(/detectMobileCrisisTier\(/);
+        // shown from the person's own message, even before a reply arrives
+        expect(view).toMatch(/if \(u && !\(answered && b && dismissedCrisisCards\.has\(b\.id\)\)\) \{/);
+    });
+});

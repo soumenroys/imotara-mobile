@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getBadgeCount } from "../lib/pendingInsights";
 import { View, Text, TouchableOpacity, Platform } from "react-native";
+import { useTvVoiceVisible } from "../lib/tv/tvScreenMode";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keepPhonesUpright } from "../lib/orientation";
 
@@ -131,6 +132,8 @@ export default function RootNavigator() {
     const colors = useColors();
     const { isDark } = useTheme();
     const insets = useSafeAreaInsets();
+    // #290 TV voice-first screen (mode C) covers the whole TV ⇒ no tab bar under it. Always false on phones.
+    const tvVoiceVisible = useTvVoiceVisible();
     // Phones upright, tablets / an opened foldable free to turn (owner, 29 Nov 2026).
     useEffect(() => keepPhonesUpright(), []);
 
@@ -341,6 +344,7 @@ export default function RootNavigator() {
                             ...(Platform.OS === "android"
                                 ? {}
                                 : { paddingBottom: insets.bottom > 0 ? insets.bottom : 4, height: 56 + (insets.bottom > 0 ? insets.bottom : 4) }),
+                            ...(Platform.isTV && tvVoiceVisible ? { display: "none" as const } : {}),
                         },
                         tabBarVisibilityAnimationConfig: {
                             hide: { animation: "timing", config: { duration: 150 } },
