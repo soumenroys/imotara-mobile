@@ -12,6 +12,7 @@ import UpgradeSheet from "./UpgradeSheet";
 import { DONATION_PRESETS, fetchDonationPresets } from "../../payments/donations";
 import { normaliseTier, prettyTier, type LicenseTier } from "../../licensing/featureGates";
 import { orgBillingTypeMeta } from "../../lib/imotara/orgBilling";
+import { tvNotFocusable } from "../../lib/tv/tvFocus";
 
 type DonationItem = { id: string; label: string; amount: number };
 const DONATE_PRESETS = DONATION_PRESETS as readonly DonationItem[];
@@ -141,6 +142,7 @@ export function PlanSupportQuickPanel({
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       {/* Backdrop */}
       <TouchableOpacity
+        {...tvNotFocusable}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
           backgroundColor: "rgba(0,0,0,0.38)" }}
         activeOpacity={1}

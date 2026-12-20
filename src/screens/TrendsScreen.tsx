@@ -27,6 +27,7 @@ import {
   reviewYear,
   type YearReview,
 } from "../lib/imotara/yearInReview";
+import { tvNotFocusable } from "../lib/tv/tvFocus";
 
 // ── Quick Mood Check-in ─────────────────────────────────────────────────────────
 const FEEL_EMOTIONS: { key: EmotionBucket; emoji: string; label: string }[] = [
@@ -474,11 +475,12 @@ function JournalSection({ colors, topEmotion, notify }: {
         onRequestClose={() => setExpandedEntry(null)}
       >
         <TouchableOpacity
+          {...tvNotFocusable}
           style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: 24 }}
           activeOpacity={1}
           onPress={() => setExpandedEntry(null)}
         >
-          <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+          <TouchableOpacity activeOpacity={1} onPress={() => {}} {...tvNotFocusable}>
             <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.border }}>
               {expandedEntry && (
                 <>

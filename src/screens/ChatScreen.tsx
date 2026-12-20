@@ -162,6 +162,7 @@ import { detectAdultContent, buildAdultSafetyRefusal } from "../lib/safety/adult
 import { speakMessage, stopSpeaking, currentSpeakingId, startStreamingSpeech, type StreamingSpeech } from "../lib/tts/mobileTTS";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tvNotFocusable } from "../lib/tv/tvFocus";
 
 // Message-action touch target.
 //
@@ -7596,6 +7597,7 @@ export default function ChatScreen() {
         onRequestClose={() => setShowHeaderMenu(false)}
       >
         <TouchableOpacity
+          {...tvNotFocusable}
           style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-start", alignItems: "flex-end" }}
           activeOpacity={1}
           onPress={() => setShowHeaderMenu(false)}
@@ -7845,8 +7847,9 @@ export default function ChatScreen() {
     </View>
       {/* 🔔 the sheet (owner 18 Dec 2026, E) — the tucked-away capsules, each with its own buttons */}
       <Modal visible={bellOpen && bellItems.length > 0} transparent animationType="fade" onRequestClose={() => setBellOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close} {...tvNotFocusable}>
           <Pressable
+            {...tvNotFocusable}
             onPress={() => {}}
             testID="capsule-bell-sheet"
             style={{ marginTop: insets.top + 56, marginHorizontal: 10, maxHeight: "70%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? "#16131f" : "#ffffff", paddingTop: 10, paddingBottom: 6 }} // solid — never see-through

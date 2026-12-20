@@ -36,6 +36,7 @@ let DocumentPicker: typeof import("expo-document-picker") | null = null;
 try { DocumentPicker = require("expo-document-picker"); } catch { /* not available in dev builds */ }
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Slider from "@react-native-community/slider";
+import { tvNotFocusable } from "../../lib/tv/tvFocus";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Consultant {
@@ -1820,6 +1821,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 >
                     {/* Tap-to-dismiss backdrop — blocked during in-flight request to prevent ghost navigation */}
                     <TouchableOpacity
+                      {...tvNotFocusable}
                         activeOpacity={1}
                         style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)" }}
                         onPress={scheduleLoading ? undefined : () => setScheduleVisible(false)}

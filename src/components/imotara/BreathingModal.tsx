@@ -18,6 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { musicSource } from "./musicSources";
 import { useColors } from "../../theme/ThemeContext";
+import { tvNotFocusable } from "../../lib/tv/tvFocus";
 
 // ── Lotus mandala header ─────────────────────────────────────────────────────
 function LotusHeader() {
@@ -333,10 +334,12 @@ export function BreathingModal({ visible, onClose }: Props) {
       onRequestClose={() => { stopExercise(); onClose(); }}
     >
       <Pressable
+        {...tvNotFocusable}
         style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}
         onPress={() => { stopExercise(); onClose(); }}
       >
         <Pressable
+          {...tvNotFocusable}
           style={{
             backgroundColor: colors.background,
             borderTopLeftRadius: 24,

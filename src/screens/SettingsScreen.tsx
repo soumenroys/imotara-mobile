@@ -91,6 +91,7 @@ import { gate } from "../licensing/featureGates";
 import { DONATION_PRESETS, formatINRFromPaise, fetchDonationPresets } from "../payments/donations";
 import { orgBillingTypeMeta } from "../lib/imotara/orgBilling";
 import { setCrisisCountryOverride } from "../lib/safety/resolveCrisisCountry";
+import { tvNotFocusable } from "../lib/tv/tvFocus";
 
 /**
  * ✅ TS FIX:
@@ -4891,11 +4892,12 @@ function SettingsScreenContent() {
                         onRequestClose={() => setShowCrisisCountryModal(false)}
                     >
                         <TouchableOpacity
+                          {...tvNotFocusable}
                             style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}
                             activeOpacity={1}
                             onPress={() => setShowCrisisCountryModal(false)}
                         >
-                            <TouchableOpacity activeOpacity={1} onPress={() => {}}>
+                            <TouchableOpacity activeOpacity={1} onPress={() => {}} {...tvNotFocusable}>
                                 <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingBottom: 32, maxHeight: 480 }}>
                                     <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, textAlign: "center", marginBottom: 12, paddingHorizontal: 16 }}>
                                         Select country for crisis resources
