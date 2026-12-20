@@ -78,6 +78,8 @@ import { useAuth } from "../auth/AuthContext";
 import { SignInPrompt } from "../auth/SignInPrompt";
 import { shouldOfferSignIn } from "../auth/signInTiming";
 import { useVoiceInput } from "../hooks/useVoiceInput";
+import { useTvVoiceInput } from "../hooks/useTvVoiceInput";
+import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
 import { reportReplyFallback } from "../lib/network/fallbackBeacon";
 import { classifyNetworkFailure } from "../lib/network/fetchWithTimeout";
@@ -1838,6 +1840,12 @@ export const VOICE_QUOTA_NUDGE =
 
 
 
+// TV (#290): a TV has no microphone of its own — the remote's mic is reached only
+// through the system speech service, so on TV the words come from there instead
+// of a recording. Chosen ONCE per process (Platform.isTV never changes), so the
+// hook order is stable. Phones: exactly the old useVoiceInput.
+const useDeviceVoiceInput = Platform.isTV ? useTvVoiceInput : useVoiceInput;
+
 export default function ChatScreen() {
   const colors = useColors();
   const { isDark, toggleTheme } = useTheme();
@@ -2405,7 +2413,7 @@ export default function ChatScreen() {
   // toneContext is declared further down, so useVoiceInput cannot read the
   // companion's name from it directly; this state is filled once it exists.
   const [voiceCompanionName, setVoiceCompanionName] = useState<string | undefined>(undefined);
-  const voiceInput = useVoiceInput(
+  const voiceInput = useDeviceVoiceInput(
     onTranscript,
     process.env.EXPO_PUBLIC_IMOTARA_API_BASE_URL,
     {
@@ -6148,8 +6156,22 @@ export default function ChatScreen() {
       enabled={!(Platform.OS === "ios" && Platform.isPad)}
     >
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: iPadKeyboardLift }} {...edgeSwipeResponder.panHandlers}>
-      {/* iPad: constrain content to a centered column so the UI doesn't span the full iPad width */}
-      <View style={isPad ? { flex: 1, maxWidth: 700, width: "100%", alignSelf: "center" } : { flex: 1 }}>
+      {/* TV (#290, layout "B" chosen by the owner 20 Dec): the right third is a
+          calm picture with one big Talk button that holds the remote's focus.
+          It is absolutely placed, so the chat column below is untouched. */}
+      {Platform.isTV ? (
+        <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "36%" }}>
+          <TvSidePanel
+            lang={voiceUiLang}
+            phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
+            onTalk={() => { void handleMicPress(); }}
+          />
+        </View>
+      ) : null}
+      {/* iPad: constrain content to a centered column so the UI doesn't span the full iPad width.
+          TV: the left 64%, full height — the TV is wider than an iPad, and the
+          centred 700-wide column is what made it a thin strip on the owner's TV. */}
+      <View style={Platform.isTV ? { flex: 1, width: "64%" } : isPad ? { flex: 1, maxWidth: 700, width: "100%", alignSelf: "center" } : { flex: 1 }}>
       {/* Hands-free indicator.
           Hands-free could open the microphone, listen, send, speak and reopen
           the microphone without anything on screen ever saying so — the state

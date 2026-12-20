@@ -21,4 +21,8 @@ describe("phones upright, tablets free", () => {
     expect(ORI).toContain('Dimensions.addEventListener("change", apply)');
     expect(NAV).toContain("useEffect(() => keepPhonesUpright(), []);");
   });
+  it("never locks a TV upright (#290: a 1080p TV is 960×540 dp and was letterboxed as a 'phone')", () => {
+    expect(isPhoneSized(960, 540)).toBe(true); // the size alone looks like a phone held sideways…
+    expect(ORI).toContain("const phone = !Platform.isTV && isPhoneSized(width, height);"); // …so the TV check comes first
+  });
 });
