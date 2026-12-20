@@ -38,6 +38,21 @@ describe("the Android optional-features plugin", () => {
         );
     });
 
+    it("TV (#287): marks microphone, camera, autofocus and touchscreen as NOT required", () => {
+        // The owner's Google TV reports no microphone; TVs have no camera or touchscreen.
+        // Without these, Play hides the app from TVs (implied by RECORD_AUDIO / CAMERA).
+        const out = plugin.addOptionalFeatures(manifest());
+        expect(features(out)).toEqual(
+            expect.arrayContaining([
+                "android.hardware.microphone=false",
+                "android.hardware.camera=false",
+                "android.hardware.camera.autofocus=false",
+                "android.hardware.touchscreen=false",
+            ]),
+        );
+        expect(features(out).filter((f: string) => f.endsWith("=true"))).toEqual([]);
+    });
+
     it("leaves permissions alone (the app still works the same)", () => {
         const out = plugin.addOptionalFeatures(manifest());
         expect(out.manifest["uses-permission"]).toEqual([{ $: { "android:name": "android.permission.RECORD_AUDIO" } }]);
