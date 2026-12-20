@@ -20,6 +20,7 @@
 // initial status (AV.js _DEFAULT_INITIAL_PLAYBACK_STATUS).
 
 import { Platform } from "react-native";
+import { emitTalkLevel, rmsOf } from "../tv/tvTalkLevel";
 import {
     createAudioPlayer,
     setAudioModeAsync as eaSetAudioModeAsync,
@@ -243,6 +244,8 @@ type InitialStatus = {
     shouldCorrectPitch?: boolean;
     volume?: number;
     isLooping?: boolean;
+    /** #290 TV only: report the voice's loudness to the TV's talking spirit (numbers only). */
+    tvTalkLevel?: boolean;
 };
 
 /** Pure — exported for tests. expo-audio player status ⇒ expo-av playback status. */
@@ -264,6 +267,7 @@ class Sound {
     private player: AudioPlayer;
     private sub: { remove(): void } | null = null;
     private unloaded = false;
+    private levelSub: { remove(): void } | null = null;
 
     private constructor(player: AudioPlayer) {
         this.player = player;
@@ -283,6 +287,7 @@ class Sound {
             }
             player.volume = initial.volume ?? 1.0;
             player.loop = initial.isLooping ?? false;
+            if (initial.tvTalkLevel && Platform.isTV) sound.startTalkLevel();
             if (initial.shouldPlay) player.play();
         } catch (e) {
             try { player.remove(); } catch {}
@@ -332,9 +337,31 @@ class Sound {
         await this.player.seekTo(0).catch(() => {});
     }
 
+    /** #290 TV: loudness of the playing voice ⇒ the spirit's mouth. Fails quietly (the spirit then
+     *  uses its own talking rhythm). Needs the mic permission on Android — the TV already has it. */
+    startTalkLevel() {
+        try {
+            if ((this.player as any).isAudioSamplingSupported === false) return;
+            this.levelSub = (this.player as any).addListener("audioSampleUpdate", (d: { channels?: { frames?: number[] }[] }) => {
+                const f = d?.channels?.[0]?.frames;
+                if (f && !this.unloaded) emitTalkLevel(rmsOf(f));
+            });
+            (this.player as any).setAudioSamplingEnabled(true);
+        } catch {
+            this.levelSub?.remove();
+            this.levelSub = null;
+        }
+    }
+
     async unloadAsync() {
         if (this.unloaded) return;
         this.unloaded = true;
+        if (this.levelSub) {
+            this.levelSub.remove();
+            this.levelSub = null;
+            try { (this.player as any).setAudioSamplingEnabled(false); } catch {}
+            emitTalkLevel(0);
+        }
         this.sub?.remove();
         this.sub = null;
         try { this.player.pause(); } catch {}

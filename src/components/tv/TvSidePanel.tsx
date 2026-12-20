@@ -12,9 +12,11 @@ import { getVoiceFirstStrings } from "../../lib/voiceFirst";
 import type { VoiceInputState } from "../../hooks/useVoiceInput";
 import { tvKeepTalking } from "../../lib/tv/tvWords";
 import { TV_CIRCLE, TvSelfView } from "./TvSelfView";
+import { TvSpirit } from "./TvSpirit";
 
 const SCENE = require("../../../assets/tv/scene.jpg");
 const SKY = "#38bdf8";
+const SPIRIT = 156; // the Talk circle with the spirit, inside the TV_CIRCLE glow
 
 /** "Listening… tap to stop" → "Listening…" — nobody taps a TV. */
 export function tvStatusWord(full: string): string {
@@ -81,14 +83,25 @@ export function TvSidePanel({ lang, phase, onTalk }: Props) {
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     style={{
-                        width: 120, height: 120, borderRadius: 60, backgroundColor: live ? "#f472b6" : SKY,
+                        width: SPIRIT, height: SPIRIT, borderRadius: SPIRIT / 2,
                         alignItems: "center", justifyContent: "center",
-                        borderWidth: focused ? 5 : 0, borderColor: "#ffffff",
+                        borderWidth: focused ? 5 : 3, borderColor: focused ? "#ffffff" : "rgba(255,255,255,0.75)",
                         transform: [{ scale: focused ? 1.08 : 1 }],
                         elevation: focused ? 16 : 4,
                     }}
                 >
-                    <Ionicons name={live ? "checkmark" : "mic"} size={54} color="#ffffff" />
+                    {/* #290 owner 20 Dec: the forest spirit (option E) talks here instead of a mic icon */}
+                    <TvSpirit phase={phase} size={SPIRIT - (focused ? 10 : 6)} />
+                    {/* small badge keeps "press OK to talk" obvious; pink ✓ = listening, press OK when done */}
+                    <View
+                        pointerEvents="none"
+                        style={{
+                            position: "absolute", right: -4, bottom: -4, width: 46, height: 46, borderRadius: 23,
+                            backgroundColor: live ? "#f472b6" : "#ffffff", alignItems: "center", justifyContent: "center", elevation: 6,
+                        }}
+                    >
+                        <Ionicons name={live ? "checkmark" : "mic"} size={28} color={live ? "#ffffff" : SKY} />
+                    </View>
                 </Pressable>
                 </View>
                 <Text style={{ marginTop: 12, paddingHorizontal: 24, fontSize: 26, fontWeight: "600", color: "#ffffff", textAlign: "center" }}>{label}</Text>

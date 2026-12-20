@@ -170,3 +170,43 @@ describe("TV sign-in with the phone (QR)", () => {
         for (const l of logs) expect(l).not.toMatch(/userCode|deviceCode|tokenHash|token_hash|qrPng/);
     });
 });
+
+/**
+ * #290 (owner 20 Dec 2026): the forest spirit in the TV's Talk circle — mouth follows the voice,
+ * still while the mic is live, phones untouched.
+ */
+describe("TV forest spirit", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const lvl = require("../lib/tv/tvTalkLevel");
+    const av = read("src/lib/audio/av.ts");
+    const tts = read("src/lib/tts/mobileTTS.ts");
+    const spirit = read("src/components/tv/TvSpirit.tsx");
+
+    it("loudness ⇒ mouth: silence closed, loud open, quiet voices still move", () => {
+        expect(lvl.rmsOf([])).toBe(0);
+        expect(lvl.rmsOf([0.5, -0.5])).toBeCloseTo(0.5);
+        expect(lvl.mouthFromLevel(0.001, 0.3).mouth).toBe(0);
+        expect(lvl.mouthFromLevel(0.3, 0.3).mouth).toBe(2);
+        expect(lvl.mouthFromLevel(0.1, 0.3).mouth).toBe(1);
+        // a quiet voice: the peak adapts, so the mouth still opens
+        let peak = 0.05, opened = false;
+        for (let i = 0; i < 30; i++) { const r = lvl.mouthFromLevel(0.04, peak); peak = r.peak; if (r.mouth === 2) opened = true; }
+        expect(opened).toBe(true);
+    });
+
+    it("never moves while listening (TV drops speech if it draws then)", () => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { spiritFrame } = require("../components/tv/TvSpirit");
+        expect(spiritFrame("listening", 2, true)).toBe(0);
+        expect(spiritFrame("speaking", 2, false)).toBe(2);
+        expect(spiritFrame("idle", 2, false)).toBe(0);
+        expect(spiritFrame("thinking", 0, true)).toBe(3);
+        expect(spirit).toMatch(/if \(phase === "listening"\) \{ setBlink\(false\); return; \}/);
+    });
+
+    it("loudness is read only on a TV, only for replies, numbers only", () => {
+        expect(av).toMatch(/if \(initial\.tvTalkLevel && Platform\.isTV\) sound\.startTalkLevel\(\);/);
+        expect((tts.match(/tvTalkLevel: true/g) ?? []).length).toBe(2);
+        expect(av).not.toMatch(/console\.\w+\([^)]*frames/);
+    });
+});

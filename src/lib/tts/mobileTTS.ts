@@ -523,7 +523,7 @@ function playChunkAndWait(file: File, rate: number, onStart?: () => void): Promi
                     // slightly different, "off" voice. Azure's own audio is already at
                     // the correct pitch; only the rate should change on playback.
                     // Option A: at exactly 1.0 there is nothing to correct — no time-stretch at all.
-                    { shouldPlay: true, rate: isFinite(rate) ? rate : 0.95, shouldCorrectPitch: rate !== 1.0, volume: 1.0 },
+                    { shouldPlay: true, rate: isFinite(rate) ? rate : 0.95, shouldCorrectPitch: rate !== 1.0, volume: 1.0, tvTalkLevel: true },
                 );
                 _soundObject = sound;
                 onStart?.();
@@ -599,7 +599,7 @@ async function playSound(uri: string, onDone?: () => void, rate = 0.95): Promise
         { uri },
         // shouldCorrectPitch: see playChunkAndWait's identical fix above — without
         // it, the playback rate also shifts pitch, not just speed.
-        { shouldPlay: true, rate: isFinite(rate) ? rate : 0.95, shouldCorrectPitch: true, volume: 1.0 },
+        { shouldPlay: true, rate: isFinite(rate) ? rate : 0.95, shouldCorrectPitch: true, volume: 1.0, tvTalkLevel: true },
     );
     _soundObject = sound;
     sound.setOnPlaybackStatusUpdate((status) => {
