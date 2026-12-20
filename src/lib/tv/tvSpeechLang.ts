@@ -33,3 +33,9 @@ export function tvSpeechLocale(lang: string | null | undefined): string {
     const base = String(lang ?? "").trim().toLowerCase().split(/[-_]/)[0];
     return TV_SPEECH_LOCALES[base] ?? "";
 }
+
+// True when the TV would have to guess the speech language ("auto", empty or unknown) —
+// ChatScreen then asks "Which language will you speak?" before listening.
+export function tvNeedsSpeechLang(lang: string | null | undefined): boolean {
+    return tvSpeechLocale(lang) === "";
+}

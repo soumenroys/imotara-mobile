@@ -28,6 +28,11 @@ import expo.modules.kotlin.modules.ModuleDefinition
 // module is only called when Platform.isTV.
 class ImotaraTvSpeechModule : Module() {
   private var recognizer: SpeechRecognizer? = null
+  // Diagnostics — NUMBERS ONLY (never words): loudest level heard and timings.
+  private var maxRms = -100f
+  private var startedAt = 0L
+  private var readyAt = -1L
+  private var speechAt = -1L
 
   override fun definition() = ModuleDefinition {
     Name("ImotaraTvSpeech")
@@ -43,22 +48,30 @@ class ImotaraTvSpeechModule : Module() {
     AsyncFunction("start") { lang: String ->
       val ctx = appContext.reactContext ?: throw IllegalStateException("no context")
       destroy()
+      maxRms = -100f; readyAt = -1L; speechAt = -1L
+      startedAt = System.currentTimeMillis()
       val sr = SpeechRecognizer.createSpeechRecognizer(ctx)
       recognizer = sr
       sr.setRecognitionListener(object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { sendEvent("onReady", mapOf<String, Any>()) }
-        override fun onBeginningOfSpeech() { sendEvent("onSpeechStart", mapOf<String, Any>()) }
-        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onReadyForSpeech(params: Bundle?) {
+          readyAt = System.currentTimeMillis() - startedAt
+          sendEvent("onReady", mapOf<String, Any>())
+        }
+        override fun onBeginningOfSpeech() {
+          speechAt = System.currentTimeMillis() - startedAt
+          sendEvent("onSpeechStart", mapOf<String, Any>())
+        }
+        override fun onRmsChanged(rmsdB: Float) { if (rmsdB > maxRms) maxRms = rmsdB }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onError(error: Int) {
-          sendEvent("onError", mapOf("code" to error))
+          sendEvent("onError", mapOf("code" to error, "diag" to diag()))
           sendEvent("onEnd", mapOf<String, Any>())
           destroy()
         }
         override fun onResults(results: Bundle?) {
           val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-          sendEvent("onResult", mapOf("text" to text))
+          sendEvent("onResult", mapOf("text" to text, "diag" to diag()))
           sendEvent("onEnd", mapOf<String, Any>())
           destroy()
         }
@@ -70,12 +83,9 @@ class ImotaraTvSpeechModule : Module() {
       })
       val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        if (lang.isNotBlank()) {
-          putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-          putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
-        }
+        // Same extras as the 20 Dec test that worked on the owner's TV.
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        if (lang.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
       }
       sr.startListening(intent)
     }.runOnQueue(Queues.MAIN)
@@ -94,6 +104,9 @@ class ImotaraTvSpeechModule : Module() {
 
     OnDestroy { destroy() }
   }
+
+  private fun diag(): String =
+    "ready_ms=$readyAt speech_ms=$speechAt total_ms=${System.currentTimeMillis() - startedAt} max_db=${maxRms.toInt()}"
 
   // SpeechRecognizer must be touched on the main thread; OnDestroy may not be.
   private fun destroy() {

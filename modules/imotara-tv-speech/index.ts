@@ -7,8 +7,8 @@ export type TvSpeechEvents = {
     onReady: () => void;
     onSpeechStart: () => void;
     onPartial: (e: { text: string }) => void;
-    onResult: (e: { text: string }) => void;
-    onError: (e: { code: number }) => void;
+    onResult: (e: { text: string; diag?: string }) => void;
+    onError: (e: { code: number; diag?: string }) => void;
     onEnd: () => void;
 };
 

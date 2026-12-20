@@ -50,7 +50,10 @@ export function useTvVoiceInput(
         if (!TvSpeech) return;
         const subs = [
             TvSpeech.addListener("onSpeechStart", () => { /* the mic heard a voice */ }),
-            TvSpeech.addListener("onResult", ({ text }) => {
+            TvSpeech.addListener("onResult", ({ text, diag }) => {
+                // numbers only — never the words
+                const charCount = String(text ?? "").length;
+                console.log(`[useTvVoiceInput] result chars=${charCount} ${diag ?? ""}`);
                 clearTimer();
                 const clean = String(text ?? "").trim();
                 setState("idle");
@@ -61,7 +64,8 @@ export function useTvVoiceInput(
                     onNoSpeechRef.current?.({ userInitiated: userStopRef.current });
                 }
             }),
-            TvSpeech.addListener("onError", ({ code }) => {
+            TvSpeech.addListener("onError", ({ code, diag }) => {
+                console.log(`[useTvVoiceInput] error code=${code} ${diag ?? ""}`);
                 clearTimer();
                 setState("idle");
                 if (NO_SPEECH_CODES.has(code)) {
@@ -108,6 +112,7 @@ export function useTvVoiceInput(
     }, []);
 
     const stopRecording = useCallback(async (o?: { userInitiated?: boolean }) => {
+        console.log(`[useTvVoiceInput] stop requested userInitiated=${o?.userInitiated === true}`);
         userStopRef.current = o?.userInitiated === true;
         if (!TvSpeech) return;
         setState("transcribing");

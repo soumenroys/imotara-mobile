@@ -35,3 +35,20 @@ describe("TV speech language tags (#290)", () => {
         expect(tvSpeechLocale("pt_PT")).toBe("pt-BR");
     });
 });
+
+describe("tvNeedsSpeechLang (owner's TV 20 Dec: auto ⇒ Bengali heard as English)", () => {
+    const { tvNeedsSpeechLang } = require("../lib/tv/tvSpeechLang");
+    it("asks when the language is auto, empty or unknown", () => {
+        for (const v of ["auto", "", null, undefined, "xx"]) expect(tvNeedsSpeechLang(v)).toBe(true);
+    });
+    it("never asks once a real language is chosen (all 22)", () => {
+        const { LANG_NATIVE_NAMES } = require("../lib/voiceFirst");
+        for (const l of LANG_NATIVE_NAMES) expect(tvNeedsSpeechLang(l.code)).toBe(false);
+    });
+    it("ChatScreen asks on TV even after 'Mixed' and hides 'Mixed' on TV", () => {
+        const src = require("fs").readFileSync(require("path").join(__dirname, "../screens/ChatScreen.tsx"), "utf8");
+        expect(src).toMatch(/Platform\.isTV && tvNeedsSpeechLang\(toneContext\?\.user\?\.preferredLang\)/);
+        expect(src).toMatch(/\{!Platform\.isTV && <TouchableOpacity/);
+        expect(src).toMatch(/hasTVPreferredFocus=\{Platform\.isTV && l\.code === voiceUiLang\}/);
+    });
+});
