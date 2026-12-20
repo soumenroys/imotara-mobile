@@ -1,6 +1,6 @@
 {
   "name": "imotara-mobile",
-  "version": "1.7.9",
+  "version": "1.8.0",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
