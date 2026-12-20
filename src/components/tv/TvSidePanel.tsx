@@ -5,8 +5,8 @@
 // (hasTVPreferredFocus), so the first OK press always means "talk" — on the
 // owner's TV the phone layout let focus land on the Settings tab instead.
 // Focus is always VISIBLE: a bright ring + glow + slight grow.
-import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getVoiceFirstStrings } from "../../lib/voiceFirst";
 import type { VoiceInputState } from "../../hooks/useVoiceInput";
@@ -38,23 +38,11 @@ type Props = {
 export function TvSidePanel({ lang, phase, onTalk }: Props) {
     const s = getVoiceFirstStrings(lang);
     const [focused, setFocused] = useState(false);
-    const breathe = useRef(new Animated.Value(0)).current;
-
-    // Slow "breathing" glow behind the button; faster while listening.
-    useEffect(() => {
-        const ms = phase === "listening" ? 700 : 2600;
-        const loop = Animated.loop(
-            Animated.sequence([
-                Animated.timing(breathe, { toValue: 1, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-                Animated.timing(breathe, { toValue: 0, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            ]),
-        );
-        loop.start();
-        return () => loop.stop();
-    }, [breathe, phase]);
-
-    const glowScale = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] });
-    const glowOpacity = breathe.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.55] });
+    // A STILL glow (owner's TV, 20 Dec 2026): the breathing animation kept the TV's drawing thread busy
+    // non-stop (~27% CPU, 96% late frames on a 0.9 GB TV) and the remote's voice bridge then dropped the
+    // person's speech ("dropped audio samples") ⇒ nothing heard. Listening = brighter, bigger glow, no motion.
+    const glowScale = phase === "listening" ? 1.18 : 1;
+    const glowOpacity = phase === "listening" ? 0.55 : 0.3;
 
     const label =
         phase === "listening" ? tvStatusWord(s.listening)
@@ -66,7 +54,7 @@ export function TvSidePanel({ lang, phase, onTalk }: Props) {
         <View style={{ flex: 1, overflow: "hidden", backgroundColor: "#120e1a" }}>
             <Image source={SCENE} resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" }} />
             <View style={{ position: "absolute", left: 0, right: 0, bottom: "16%", alignItems: "center" }}>
-                <Animated.View
+                <View
                     pointerEvents="none"
                     style={{
                         position: "absolute", top: -40, width: 200, height: 200, borderRadius: 100,

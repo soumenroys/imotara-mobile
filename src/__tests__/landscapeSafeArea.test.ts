@@ -11,5 +11,6 @@ const BAR = readFileSync(join(__dirname, "..", "components/chat/ChatInputBar.tsx
 it("any wide screen (iPad, Android tablet, opened foldable) gets the centred chat column — not iPad only", () => {
   expect(CHAT).toContain("const isPad = winWidth >= 768;");
   expect(BAR).toContain("const isPad = useWindowDimensions().width >= 768;");
-  expect(CHAT).toContain('<View style={isPad ? { flex: 1, maxWidth: 700, width: "100%", alignSelf: "center" } : { flex: 1 }}>');
+  // TV (#290) gets its own 64% column first; phones and tablets keep exactly this rule.
+  expect(CHAT).toContain('<View style={Platform.isTV ? { flex: 1, width: "64%" } : isPad ? { flex: 1, maxWidth: 700, width: "100%", alignSelf: "center" } : { flex: 1 }}>');
 });
