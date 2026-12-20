@@ -60,8 +60,12 @@ describe("dead microphone (remote without a mic, nothing plugged in)", () => {
 describe("camera that will not open", () => {
     it("hides the circle instead of showing black, and retries after re-plug", () => {
         const s = src("components/tv/TvSelfView.tsx");
-        expect(s).toMatch(/onMountError=\{\(e\) => \{[^}]*setFailed\(true\)/);
+        expect(s).toMatch(/onMountError=\{\(e\) => onCameraError\(/);
+        expect(s).toMatch(/const onCameraError = [\s\S]*?setFailed\(true\)/);
+        // owner's TV 20 Dec: first start after re-plug fails ⇒ retried up to 3 times with a fresh view
+        expect(s).toMatch(/if \(attempt < 3\)/);
+        expect(s).toMatch(/<CameraView key=\{attempt\}/);
         expect(s).toMatch(/if \(!present \|\| failed \|\| !perm\?\.granted\) return null;/);
-        expect(s).toMatch(/if \(!present\) setFailed\(false\)/);
+        expect(s).toMatch(/if \(!present\) \{ setFailed\(false\); setAttempt\(0\); \}/);
     });
 });

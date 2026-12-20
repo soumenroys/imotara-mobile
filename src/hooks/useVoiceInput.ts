@@ -413,6 +413,8 @@ export function useVoiceInput(
     const onDeadMicRef = useRef(opts?.onDeadMic);
     useEffect(() => { onDeadMicRef.current = opts?.onDeadMic; });
     const deadMicTurnRef = useRef(false);
+    // Why the last turn stopped (TV log only): quiet | dead | limit | user | other.
+    const stopWhyRef = useRef("other");
     const optsAutoStopOnSilence = opts?.autoStopOnSilence;
     useEffect(() => { autoStopOnSilenceRef.current = optsAutoStopOnSilence ?? false; }, [optsAutoStopOnSilence]);
     // No dep array — stopRecording holds this callback for the whole life of a
@@ -462,6 +464,9 @@ export function useVoiceInput(
 
     const stopRecording = useCallback(async (opts?: { userInitiated?: boolean }): Promise<void> => {
         const userInitiated = opts?.userInitiated === true;
+        const stopWhy = userInitiated ? "user" : stopWhyRef.current;
+        stopWhyRef.current = "other";
+        const turnMs = Date.now() - startTsRef.current;
         clearTimer();
         const recording = recordingRef.current;
         if (!recording) { setState("idle"); return; }
@@ -529,7 +534,7 @@ export function useVoiceInput(
                 const lo = m.length ? Math.round(Math.min(...m)) : null;
                 const hi = m.length ? Math.round(Math.max(...m)) : null;
                 const firstSec = m.slice(0, 5).map((v) => Math.round(v)).join(",");
-                console.log(`[useTvMicInput] levels n=${m.length} min=${lo} max=${hi} first1s=${firstSec} dead=${deadMicTurnRef.current}`);
+                console.log(`[useTvMicInput] levels n=${m.length} min=${lo} max=${hi} first1s=${firstSec} dead=${deadMicTurnRef.current} stop=${stopWhy} ms=${turnMs}`);
             }
             // A room making noise, rather than a person talking. Only ever
             // applied to hands-free, which is the mode that opens the mic on
@@ -708,7 +713,7 @@ export function useVoiceInput(
             heardSpeechThisTurnRef.current = autoStopOnSilenceRef.current ? false : null;
             if (quietStopMsRef.current > 0) heardSpeechThisTurnRef.current = false; // TV forgiving turn (never on phones)
             meteringSamplesRef.current = [];
-            deadMicTurnRef.current = false;
+            deadMicTurnRef.current = false; stopWhyRef.current = "other";
             if (metered) {
                 hasSpokenRef.current = false;
                 firstSpeechAtRef.current = 0;
@@ -740,6 +745,7 @@ export function useVoiceInput(
                     const sinceSilenceStart = now - silenceStartRef.current;
                     const quietLimit = autoStopOnSilenceRef.current ? SILENCE_STOP_MS : quietStopMsRef.current;
                     if (sinceFirstSpeech >= MIN_SPEECH_MS_BEFORE_AUTOSTOP && sinceSilenceStart >= quietLimit) {
+                        stopWhyRef.current = "quiet";
                         void stopRecordingRef.current();
                     }
                 });
@@ -787,10 +793,12 @@ export function useVoiceInput(
                     && isDeadMic(meteringSamplesRef.current)) {
                     deadMicTurnRef.current = true;
                     console.log(`[useTvMicInput] dead mic: ${meteringSamplesRef.current.length} readings, all <= ${DEAD_MIC_DB} dB`);
+                    stopWhyRef.current = "dead";
                     void stopRecordingRef.current();
                     return;
                 }
                 if (elapsed >= deadline || elapsed >= maxDurationMs) {
+                    stopWhyRef.current = `limit${deadline}`;
                     void stopRecordingRef.current();
                 }
             }, 500);

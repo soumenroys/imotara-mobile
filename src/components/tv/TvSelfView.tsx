@@ -34,7 +34,19 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
     // HDMI input as a camera) would show a black circle — hide it instead; try again when the
     // camera disappears and comes back (re-plugged).
     const [failed, setFailed] = useState(false);
-    useEffect(() => { if (!present) setFailed(false); }, [present]);
+    // Owner's TV 20 Dec 22:11: webcam re-plugged ⇒ "Camera could not be started … read-only
+    // collection" on the first try. Start it again (fresh camera view) up to 3 times, 3 s apart.
+    const [attempt, setAttempt] = useState(0);
+    const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current); }, []);
+    useEffect(() => { if (!present) { setFailed(false); setAttempt(0); } }, [present]);
+    const onCameraError = (msg: string) => {
+        console.warn("[TvSelfView] camera error:", msg, "attempt=" + attempt);
+        setFailed(true);
+        if (attempt < 3) {
+            retryTimer.current = setTimeout(() => { setAttempt((n) => n + 1); setFailed(false); }, 3000);
+        }
+    };
     const [perm, requestPerm] = cam.useCameraPermissions();
 
     // A webcam can be plugged in or out while the app is open — re-check on return to the app.
@@ -59,13 +71,13 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
     return (
         <View style={{ alignItems: "center" }}>
             <View style={{ width: TV_CIRCLE, height: TV_CIRCLE, borderRadius: TV_CIRCLE / 2, overflow: "hidden", borderWidth: 3, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "#000" }}>
-                <CameraView
+                <CameraView key={attempt}
                     style={{ flex: 1 }}
                     facing="front"
                     active
                     animateShutter={false}
                     onCameraReady={() => console.log("[TvSelfView] camera ready")}
-                    onMountError={(e) => { console.warn("[TvSelfView] camera error:", e?.message ?? "unknown"); setFailed(true); }}
+                    onMountError={(e) => onCameraError(e?.message ?? "unknown")}
                 />
             </View>
             <Text style={{ marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.85)", textAlign: "center" }}>{tvSelfViewNote(lang)}</Text>
