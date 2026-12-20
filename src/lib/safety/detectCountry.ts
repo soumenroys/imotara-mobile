@@ -47,7 +47,7 @@ function extractRegion(tag: string): string | null {
  * Maps IANA timezone identifiers that unambiguously belong to one country.
  * Only covers zones where the prefix clearly identifies the country.
  */
-function tzToCountry(tz: string): string | null {
+export function tzToCountry(tz: string): string | null {
     if (!tz) return null;
     const t = tz.toLowerCase();
     if (t.startsWith("asia/kolkata") || t.startsWith("asia/calcutta")) return "IN";
@@ -113,4 +113,27 @@ function tzToCountry(tz: string): string | null {
     if (t.startsWith("america/mexico_city") || t.startsWith("america/cancun") ||
         t.startsWith("america/monterrey")) return "MX";
     return null;
+}
+
+/**
+ * 🔑 #290 (20 Dec 2026): the country for CRISIS NUMBERS when nothing better is
+ * known yet — the device TIME ZONE first, the language-setting region second.
+ *
+ * Why: the owner's TV in Kolkata is set to English (United States), so the
+ * locale said "US" and the first start showed 911 / 988. The time zone is a
+ * place (Asia/Kolkata ⇒ IN); the language setting is only a preference — an
+ * en-US TV in India, a Bengali phone in London. Same on phones.
+ *
+ * ⚠️ Only for crisis numbers (resolveCrisisCountry). detectCountryCode() stays
+ * as it is for everything else it feeds.
+ */
+export function detectCrisisCountryGuess(): string | null {
+    try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+        const fromTz = tzToCountry(tz);
+        if (fromTz) return fromTz;
+    } catch {
+        // fall through to the locale guess
+    }
+    return detectCountryCode();
 }

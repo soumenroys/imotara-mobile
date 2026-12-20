@@ -25,7 +25,7 @@
 //   2. the country the SERVER saw, from the network the request arrived on
 //      (meta.resolvedCountry). No permission, no coordinate, and it is a
 //      location rather than a language preference;
-//   3. detectCountryCode(), the locale guess — kept because it is the only
+//   3. detectCrisisCountryGuess() — device TIME ZONE, then the locale (#290, 20 Dec 2026) — kept because it is the only
 //      source that works offline and before the first reply. ⛔ Never remove
 //      it: a worse answer beats no answer on a crisis card.
 //
@@ -33,7 +33,7 @@
 // async; the two stored values are hydrated once at startup and cached here.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { detectCountryCode } from "./detectCountry";
+import { detectCrisisCountryGuess } from "./detectCountry";
 import { buildApiUrl } from "../../config/api";
 import { fetchWithTimeout } from "../fetchWithTimeout";
 
@@ -129,7 +129,8 @@ export async function refreshServerCountry(timeoutMs = 4_000): Promise<string | 
 export function resolveCrisisCountry(): string | null {
     if (overrideCache) return overrideCache;
     if (serverCache) return serverCache;
-    return detectCountryCode();
+    // #290: time zone first, then the language-setting region (see detectCountry.ts).
+    return detectCrisisCountryGuess();
 }
 
 /** Exposed for tests and for a Settings screen that wants to show the source. */
