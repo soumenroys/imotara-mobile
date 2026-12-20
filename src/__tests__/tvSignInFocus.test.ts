@@ -21,9 +21,9 @@ describe("TV sign-in focus", () => {
     expect(SETTINGS).toContain("hasTVPreferredFocus={Platform.isTV && tvSignInFocus}");
     expect(SETTINGS).toContain("setTimeout(() => setTvSignInFocus(false), 2000)");
   });
-  it("after signing in from Settings, a TV goes back to the chat (signed-out → signed-in only, Settings in front)", () => {
-    expect(SETTINGS).toContain("const tvWasSignedOut = React.useRef(!accessToken);");
-    expect(SETTINGS).toContain("if (!Platform.isTV || !wasOut || !accessToken) return;");
+  it("after signing in from Settings, TV AND phone go to the chat (signed-out → signed-in only, Settings in front)", () => {
+    expect(SETTINGS).toContain("const wasSignedOut = React.useRef(!accessToken);");
+    expect(SETTINGS).toContain("if (!wasOut || !accessToken) return;");
     expect(SETTINGS).toContain("if (navigation.isFocused?.() === false) return;");
     expect(SETTINGS).toContain('navigation.navigate("Chat");');
   });
