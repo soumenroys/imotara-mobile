@@ -21,6 +21,9 @@ function cameraPresent(): boolean {
 /** Diameter of the round self-view — the SAME as the glow circle round the Talk button, so the
  *  two circles match (owner 20 Dec: "both round, same size"). */
 export const TV_CIRCLE = 170;
+/** A re-plugged webcam needed ~25 s on the owner's TV before it would start. */
+export const CAMERA_RETRIES = 15;
+export const CAMERA_RETRY_MS = 4000;
 
 export function TvSelfView({ lang }: { lang: string | null | undefined }) {
     if (!Camera) return null; // iPhone / iPad: no camera library linked
@@ -35,7 +38,8 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
     // camera disappears and comes back (re-plugged).
     const [failed, setFailed] = useState(false);
     // Owner's TV 20 Dec 22:11: webcam re-plugged ⇒ "Camera could not be started … read-only
-    // collection" on the first try. Start it again (fresh camera view) up to 3 times, 3 s apart.
+    // collection" for ~25 s after plugging in (3 tries over 9 s all failed, 22:19), then fine.
+    // Start it again (fresh camera view) every 4 s for up to a minute.
     const [attempt, setAttempt] = useState(0);
     const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current); }, []);
@@ -43,8 +47,8 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
     const onCameraError = (msg: string) => {
         console.warn("[TvSelfView] camera error:", msg, "attempt=" + attempt);
         setFailed(true);
-        if (attempt < 3) {
-            retryTimer.current = setTimeout(() => { setAttempt((n) => n + 1); setFailed(false); }, 3000);
+        if (attempt < CAMERA_RETRIES) {
+            retryTimer.current = setTimeout(() => { setAttempt((n) => n + 1); setFailed(false); }, CAMERA_RETRY_MS);
         }
     };
     const [perm, requestPerm] = cam.useCameraPermissions();

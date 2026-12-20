@@ -13,6 +13,9 @@ export type VoiceInputState = "idle" | "recording" | "transcribing";
 
 export type UseVoiceInputResult = {
     state: VoiceInputState;
+    /** TV only (#290): Talk pressed, the microphone is still opening (remote mic 2–8 s on the
+     *  owner's TV). Phones never set it. */
+    starting?: boolean;
     startRecording: () => Promise<boolean>;
     /** `userInitiated: true` means a PERSON tapped stop. Hands-free uses it to
      *  tell "the turn ended by itself, reopen the mic" apart from "they asked

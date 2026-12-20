@@ -11,7 +11,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getVoiceFirstStrings } from "../../lib/voiceFirst";
 import type { VoiceInputState } from "../../hooks/useVoiceInput";
-import { tvKeepTalking, tvVoiceFirstWords } from "../../lib/tv/tvWords";
+import { tvKeepTalking, tvOneMoment, tvVoiceFirstWords } from "../../lib/tv/tvWords";
 import { TV_CIRCLE, TvSelfView } from "./TvSelfView";
 import { TvSpirit } from "./TvSpirit";
 
@@ -25,10 +25,11 @@ export function tvStatusWord(full: string): string {
     return i >= 0 ? full.slice(0, i + 1) : full;
 }
 
-export type TvTalkPhase = "idle" | "listening" | "thinking" | "speaking";
+export type TvTalkPhase = "idle" | "starting" | "listening" | "thinking" | "speaking";
 
-export function tvTalkPhase(voice: VoiceInputState, replyPending: boolean, speaking: boolean): TvTalkPhase {
+export function tvTalkPhase(voice: VoiceInputState, replyPending: boolean, speaking: boolean, starting = false): TvTalkPhase {
     if (voice === "recording") return "listening";
+    if (starting) return "starting"; // mic still opening — "One moment…", don't speak yet
     if (voice === "transcribing" || replyPending) return "thinking";
     if (speaking) return "speaking";
     return "idle";
@@ -55,6 +56,7 @@ export function TvTalkButton({ lang, phase, onTalk, preferFocus = true }: Props 
 
     const label =
         live ? tvKeepTalking(lang)
+        : phase === "starting" ? tvOneMoment(lang)
         : phase === "thinking" ? s.thinking
         : phase === "speaking" ? tvStatusWord(s.speaking)
         : s.talk;

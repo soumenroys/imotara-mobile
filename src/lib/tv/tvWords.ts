@@ -31,6 +31,16 @@ function pick(table: Readonly<Record<string, string>>, lang: string | null | und
 }
 export const tvKeepTalking = (lang: string | null | undefined) => pick(TV_KEEP_TALKING, lang);
 
+// Talk pressed, the microphone is still opening (remote mic takes 2–8 s on some TVs) — wait.
+export const TV_ONE_MOMENT: Readonly<Record<string, string>> = {
+    en: "One moment…", hi: "एक पल…", bn: "এক মুহূর্ত…", mr: "एक क्षण…", ta: "ஒரு நொடி…",
+    te: "ఒక్క క్షణం…", gu: "એક પળ…", pa: "ਇੱਕ ਪਲ…", kn: "ಒಂದು ಕ್ಷಣ…", ml: "ഒരു നിമിഷം…",
+    or: "ଗୋଟିଏ ମୁହୂର୍ତ୍ତ…", ur: "ایک لمحہ…", ar: "لحظة…", he: "רגע…", ru: "Секунду…",
+    zh: "请稍候…", ja: "少々お待ちください…", es: "Un momento…", fr: "Un instant…", de: "Einen Moment…",
+    pt: "Um momento…", id: "Sebentar…",
+};
+export const tvOneMoment = (lang: string | null | undefined) => pick(TV_ONE_MOMENT, lang);
+
 // Under the TV self-view (webcam): only a mirror, nothing recorded.
 export const TV_SELF_VIEW_NOTE: Readonly<Record<string, string>> = {
     en: "Only on this screen · nothing is recorded",

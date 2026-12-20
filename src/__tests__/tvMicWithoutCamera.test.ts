@@ -63,9 +63,32 @@ describe("camera that will not open", () => {
         expect(s).toMatch(/onMountError=\{\(e\) => onCameraError\(/);
         expect(s).toMatch(/const onCameraError = [\s\S]*?setFailed\(true\)/);
         // owner's TV 20 Dec: first start after re-plug fails ⇒ retried up to 3 times with a fresh view
-        expect(s).toMatch(/if \(attempt < 3\)/);
+        expect(s).toMatch(/if \(attempt < CAMERA_RETRIES\)/);
+        expect(s).toMatch(/CAMERA_RETRIES = 15;/);
+        expect(s).toMatch(/CAMERA_RETRY_MS = 4000;/);
         expect(s).toMatch(/<CameraView key=\{attempt\}/);
         expect(s).toMatch(/if \(!present \|\| failed \|\| !perm\?\.granted\) return null;/);
         expect(s).toMatch(/if \(!present\) \{ setFailed\(false\); setAttempt\(0\); \}/);
+    });
+});
+
+describe("Talk pressed while the microphone is still opening (owner's TV: 2–8 s)", () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { tvTalkPhase } = require("../components/tv/TvSidePanel");
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { TV_ONE_MOMENT } = require("../lib/tv/tvWords");
+    it("shows 'One moment…' until the mic is really open, then listening", () => {
+        expect(tvTalkPhase("idle", false, false, true)).toBe("starting");
+        expect(tvTalkPhase("recording", false, false, true)).toBe("listening");
+        expect(tvTalkPhase("idle", false, false)).toBe("idle"); // phones / not starting: unchanged
+    });
+    it("'One moment…' exists in all 22 languages + English", () => {
+        for (const l of LANGS) expect(TV_ONE_MOMENT[l]).toMatch(/…$/);
+    });
+    it("a second OK while starting is ignored (no second recording)", () => {
+        const s = src("hooks/useTvMicInput.ts");
+        expect(s).toMatch(/if \(startingRef\.current\) return false;/);
+        expect(s).toMatch(/finally \{\s*startingRef\.current = false;\s*setStarting\(false\);/);
+        expect(src("screens/ChatScreen.tsx").match(/voiceInput\.starting === true/g)?.length).toBe(2);
     });
 });

@@ -6270,7 +6270,7 @@ export default function ChatScreen() {
         <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "36%" }}>
           <TvSidePanel
             lang={voiceUiLang}
-            phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
+            phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null, voiceInput.starting === true)}
             onTalk={() => { void handleMicPress(); }}
             onVoiceFirst={tvScreenMode === "voice" ? () => setTvWholeChat(false) : undefined}
           />
@@ -7955,7 +7955,7 @@ export default function ChatScreen() {
       {tvVoiceOn && tvVoiceView ? (
         <TvVoiceFirst
           lang={voiceUiLang}
-          phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null)}
+          phase={tvTalkPhase(voiceInput.state, isTyping, speakingMessageId !== null, voiceInput.starting === true)}
           youSaid={tvVoiceView.youSaid}
           reply={tvVoiceView.reply}
           crisis={tvVoiceView.crisis}

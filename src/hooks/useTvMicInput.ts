@@ -11,7 +11,7 @@
 // remote's voice arrived 2–4 s late, so people were cut off mid-sentence.
 //
 // ⛔ Logs: device kind only, never words.
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { TvSpeech } from "../../modules/imotara-tv-speech";
 import { setPreferredRecordingInput } from "../lib/audio/av";
 import { useVoiceInput, type UseVoiceInputResult, type VoiceInputOptions } from "./useVoiceInput";
@@ -41,12 +41,23 @@ export function useTvMicInput(
     );
     const inner = useVoiceInput(onTranscript, apiBaseUrl, tvOpts);
     const innerStart = inner.startRecording;
+    // Owner's TV 20 Dec 22:18: OK pressed ⇒ the mic opened 2–8 s later while the screen still said
+    // "Talk" ⇒ the start of the sentence was lost, and a second OK started a second recording.
+    // `starting` drives a "One moment…" on the Talk circle; a press while starting is ignored.
+    const [starting, setStarting] = useState(false);
+    const startingRef = useRef(false);
     const startRecording = useCallback(async (): Promise<boolean> => {
+        if (startingRef.current) return false;
+        startingRef.current = true;
+        setStarting(true);
+        try {
         let usb: string | null = null;
         try { usb = TvSpeech?.usbMicId() ?? null; } catch { usb = null; }
         setPreferredRecordingInput(usb);
         console.log(`[useTvMicInput] mic=${tvMicKind(usb)}`);
+        const t0 = Date.now();
         const ok = await innerStart();
+        console.log(`[useTvMicInput] open ok=${ok} ms=${Date.now() - t0}`);
         // Which device actually records (name only) — proves USB vs remote on real TVs.
         setTimeout(() => {
             let dev: string | null = null;
@@ -54,6 +65,10 @@ export function useTvMicInput(
             console.log(`[useTvMicInput] recording from=${dev ?? "unknown"}`);
         }, 1500);
         return ok;
+        } finally {
+            startingRef.current = false;
+            setStarting(false);
+        }
     }, [innerStart]);
-    return { ...inner, startRecording };
+    return { ...inner, startRecording, starting };
 }
