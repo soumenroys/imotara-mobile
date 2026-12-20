@@ -4,7 +4,7 @@
 // ⛔ PRIVACY: preview ONLY. Nothing is photographed, recorded, stored or sent; the camera
 // stream goes to this screen and nowhere else (no takePicture / recordAsync anywhere).
 // The caption says so, in the person's language.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { TvSpeech } from "../../../modules/imotara-tv-speech";
@@ -25,8 +25,15 @@ export function TvSelfView({ lang }: { lang: string | null | undefined }) {
         return () => { sub.remove(); clearInterval(t); };
     }, []);
 
+    // Ask ONCE per app start. A "Don't allow" must not bring the question straight back
+    // (found on the TV emulator 20 Dec: it re-asked in a loop).
+    const askedRef = useRef(false);
     useEffect(() => {
-        if (present && perm && !perm.granted && perm.canAskAgain) void requestPerm();
+        if (askedRef.current) return;
+        if (present && perm && !perm.granted && perm.canAskAgain) {
+            askedRef.current = true;
+            void requestPerm();
+        }
     }, [present, perm, requestPerm]);
 
     if (!present || !perm?.granted) return null;
