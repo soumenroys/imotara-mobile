@@ -46,6 +46,7 @@ import { concreteLang, transcriptionLangHint, resolveReplyLang, callImotaraAI, s
 import { getInviteState, shouldOfferInvite } from "../notifications/checkInInvite";
 import { askForRating, getRatingState, shouldAskForRating } from "../feedback/ratingPrompt";
 import { warmWelcomeText } from "../lib/welcome/warmWelcome";
+import { tvUrduStyle, useTvUrduFontReady } from "../lib/tv/tvUrduFont";
 import { STARTER_EMOJI, startersFor } from "../lib/welcome/starters";
 
 /**
@@ -1380,7 +1381,7 @@ function MessageBubble({
         : null}
 
       {/* #207: the app is no longer mirrored for ar/he/ur — each bubble lines up by its OWN text */}
-      <Text style={[{ fontSize: 14, color: colors.textPrimary }, textIsRtl(message.text) ? { textAlign: "right", writingDirection: "rtl" } : null]} selectable>
+      <Text style={[{ fontSize: 14, color: colors.textPrimary }, textIsRtl(message.text) ? { textAlign: "right", writingDirection: "rtl" } : null, tvUrduStyle(message.text, 14)]} selectable>
         {(() => {
           if (isUser) return message.text;
           const seed = getReflectionSeedCard({ message: message.text, reflectionSeed: message.reflectionSeed } as any);
@@ -1390,7 +1391,7 @@ function MessageBubble({
       </Text>
 
       {!isUser && typeof message.followUp === "string" && message.followUp.trim() ? (
-        <Text style={[{ fontSize: 13, color: colors.textPrimary, marginTop: 8, opacity: 0.92 }, textIsRtl(message.followUp) ? { textAlign: "right", writingDirection: "rtl" } : null]}>
+        <Text style={[{ fontSize: 13, color: colors.textPrimary, marginTop: 8, opacity: 0.92 }, textIsRtl(message.followUp) ? { textAlign: "right", writingDirection: "rtl" } : null, tvUrduStyle(message.followUp, 13)]}>
           {message.followUp.trim()}
         </Text>
       ) : null}
@@ -2902,6 +2903,7 @@ export default function ChatScreen() {
   const tvScreenMode = useTvScreenMode();
   const [tvWholeChat, setTvWholeChat] = useState(false);
   const chatIsFocused = useIsFocused();
+  useTvUrduFontReady(); // #290: redraw once the TV's Urdu font is loaded (no-op on phones)
   const tvVoiceOn = Platform.isTV && tvScreenMode === "voice" && !tvWholeChat;
   useEffect(() => {
     if (!Platform.isTV) return;
@@ -3062,9 +3064,9 @@ export default function ChatScreen() {
   const startLiveSpeechIfEnabled = async (
     rawUserText: string,
   ): Promise<{ live: StreamingSpeech; settle: () => void } | null> => {
-    const readAloud = await shouldReadReplyAloud();
-    tvDiag("live-speech decision=" + readAloud, "hf=" + handsfreeRef.current, "mode=" + inputModeRef.current, "readAloudRef=" + voiceReadAloudRef.current);
-    if (!readAloud) return null;
+    tvDiag("live-speech refs hf=" + handsfreeRef.current, "mode=" + inputModeRef.current, "readAloudRef=" + voiceReadAloudRef.current);
+    if (!(await shouldReadReplyAloud())) return null;
+    tvDiag("live-speech on");
     const { g, l } = replyVoice();
     let shownId: string | null = null;
     let settle: () => void = () => {};
@@ -3100,9 +3102,9 @@ export default function ChatScreen() {
     botMessage: { id: string; text?: string },
     emotion: string | undefined,
   ) => {
-    const readAloud = await shouldReadReplyAloud();
-    tvDiag("speak decision=" + readAloud, "hf=" + handsfreeRef.current, "mode=" + inputModeRef.current, "readAloudRef=" + voiceReadAloudRef.current);
-    if (readAloud && botMessage.text) {
+    tvDiag("speak refs hf=" + handsfreeRef.current, "mode=" + inputModeRef.current, "readAloudRef=" + voiceReadAloudRef.current);
+    if ((await shouldReadReplyAloud()) && botMessage.text) {
+      tvDiag("speak on");
       const { g, l } = replyVoice();
       setPreparingSpeechId(botMessage.id);
       speakMessage(
@@ -6456,6 +6458,7 @@ export default function ChatScreen() {
               // ar/ur/he read right-to-left but stay aligned under the name, like every other language
               // ("left" is the leading side: in a right-to-left app layout RN swaps it to the right, under the name there too).
               ...(COMPOSER_RTL.has(composerLangOf(chatSurface)) ? { writingDirection: "rtl" as const, textAlign: "left" as const } : {}),
+              ...(tvUrduStyle(getComposerStrings(chatSurface).tagline, 12) ?? {}),
             }}
           >
             {getComposerStrings(chatSurface).tagline}
@@ -6783,7 +6786,7 @@ export default function ChatScreen() {
                 {(() => {
                   const greet = warmWelcomeText(welcomeLang(toneContext?.user?.preferredLang), toneContext?.user?.name);
                   return (
-                    <Text style={[{ fontSize: 15, color: colors.textPrimary }, textIsRtl(greet) ? { textAlign: "right", writingDirection: "rtl" } : null]}>
+                    <Text style={[{ fontSize: 15, color: colors.textPrimary }, textIsRtl(greet) ? { textAlign: "right", writingDirection: "rtl" } : null, tvUrduStyle(greet, 15, toneContext?.user?.preferredLang)]}>
                       {greet}
                     </Text>
                   );
@@ -6792,7 +6795,7 @@ export default function ChatScreen() {
 
               {/* Conversation starters */}
               <Text
-                style={[{ fontSize: 11, color: colors.textSecondary, marginBottom: 10, opacity: 0.7 }, isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? { textAlign: "right", writingDirection: "rtl" } : null]}
+                style={[{ fontSize: 11, color: colors.textSecondary, marginBottom: 10, opacity: 0.7 }, isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? { textAlign: "right", writingDirection: "rtl" } : null, tvUrduStyle(startersFor(welcomeLang(toneContext?.user?.preferredLang)).heading, 11)]}
               >
                 {/* #205 (30 Nov 2026): heading + starters in the greeting's language ⇒ lib/welcome/starters.ts */}
                 {startersFor(welcomeLang(toneContext?.user?.preferredLang)).heading}
@@ -6817,7 +6820,7 @@ export default function ChatScreen() {
                     }}
                   >
                     <Text style={[{ fontSize: 14 }, isRtlLang(startersFor(welcomeLang(toneContext?.user?.preferredLang)).lang) ? { marginLeft: 6 } : { marginRight: 6 }]}>{emoji}</Text>
-                    <Text style={{ fontSize: 12, color: colors.textPrimary }}>{label}</Text>
+                    <Text style={[{ fontSize: 12, color: colors.textPrimary }, tvUrduStyle(label, 12)]}>{label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>

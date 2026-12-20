@@ -1,4 +1,5 @@
 // App.tsx
+import { loadTvUrduFont } from "./src/lib/tv/tvUrduFont";
 import React, { useEffect } from "react";
 import { noteVisit, reportVisit } from "./src/lib/analytics/visitTally";
 import { startConnectivityWatch } from "./src/lib/network/online";
@@ -180,6 +181,8 @@ export default function App() {
   // connectivity state stays "unknown" forever, every fetch behaves exactly
   // as it did before, and the offline short-circuit never fires (UX-10).
   useEffect(() => startConnectivityWatch(), []);
+  // #290: Urdu in Nastaliq on a TV (TV only — phones use their own system font).
+  useEffect(() => { void loadTvUrduFont(); }, []);
 
   // Give debug output somewhere to go. ⛔ A no-op unless the logging flag is
   // set, which no store profile sets — this neither registers a sink nor

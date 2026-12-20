@@ -95,6 +95,7 @@ import { tvNotFocusable } from "../lib/tv/tvFocus";
 import { openTvPhoneSignIn } from "../lib/tv/tvPhoneSignInBus";
 import { setTvScreenMode, useTvScreenMode } from "../lib/tv/tvScreenMode";
 import { tvVoiceFirstWords } from "../lib/tv/tvWords";
+import { tvUrduStyle } from "../lib/tv/tvUrduFont";
 
 /**
  * ✅ TS FIX:
@@ -2262,7 +2263,7 @@ function SettingsScreenContent() {
                     const tvW = tvVoiceFirstWords(concreteLang(toneContext?.user?.preferredLang));
                     return (
                         <View style={{ marginBottom: 20 }}>
-                            <Text style={{ fontSize: 15, fontWeight: "600", color: colors.textPrimary, marginBottom: 10 }}>{tvW.setting}</Text>
+                            <Text style={[{ fontSize: 15, fontWeight: "600", color: colors.textPrimary, marginBottom: 10 }, tvUrduStyle(tvW.setting, 15)]}>{tvW.setting}</Text>
                             <View style={{ flexDirection: "row", gap: 12 }}>
                                 {(["chat", "voice"] as const).map((m) => {
                                     const active = tvScreenMode === m;
@@ -2278,7 +2279,7 @@ function SettingsScreenContent() {
                                                 borderColor: active ? colors.primary : colors.border,
                                             }}
                                         >
-                                            <Text style={{ fontSize: 15, color: active ? colors.primary : colors.textSecondary }}>
+                                            <Text style={[{ fontSize: 15, color: active ? colors.primary : colors.textSecondary }, tvUrduStyle(tvW.modeChat, 15)]}>
                                                 {active ? "✓ " : ""}{m === "chat" ? tvW.modeChat : tvW.modeVoice}
                                             </Text>
                                         </TouchableOpacity>

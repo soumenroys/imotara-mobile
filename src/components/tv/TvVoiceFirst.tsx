@@ -8,6 +8,7 @@ import { I18nManager, Image, Text, View } from "react-native";
 import type { CountryCrisisResources } from "../../lib/safety/crisisResources";
 import { tvVoiceFirstWords } from "../../lib/tv/tvWords";
 import { getVoiceFirstStrings } from "../../lib/voiceFirst";
+import { TV_URDU_LINE, tvUrduStyle, useTvUrduFontReady } from "../../lib/tv/tvUrduFont";
 import { TvPillButton, TvTalkButton, type TvTalkPhase } from "./TvSidePanel";
 
 const SCENE_WIDE = require("../../../assets/tv/scene_wide.jpg");
@@ -17,15 +18,15 @@ export const TV_REPLY_BOX = { top: 96, bottom: 262, side: "15%" as const, width:
 
 /** Biggest reply size (and line count) that fits the room left in the box. CJK letters are
  *  about twice as wide. Pure — exported for tests. Too long even at 18 ⇒ ellipsis (◀ whole chat has it all). */
-export function tvReplyFit(text: string, heightDp: number, widthDp: number = TV_REPLY_BOX.width): { size: number; lines: number } {
+export function tvReplyFit(text: string, heightDp: number, widthDp: number = TV_REPLY_BOX.width, lineFactor: number = 1.3): { size: number; lines: number } {
     const wide = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(text);
     const n = text.length * 1.1;
     for (const size of [42, 36, 30, 26, 22, 20]) {
-        const lines = Math.floor(heightDp / (size * 1.3));
+        const lines = Math.floor(heightDp / (size * lineFactor));
         const perLine = Math.floor(widthDp / (size * (wide ? 1.0 : 0.56)));
         if (lines >= 1 && Math.ceil(n / perLine) <= lines) return { size, lines };
     }
-    return { size: 18, lines: Math.max(1, Math.floor(heightDp / (18 * 1.3))) };
+    return { size: 18, lines: Math.max(1, Math.floor(heightDp / (18 * lineFactor))) };
 }
 
 /** "Emergency 112 · Tele-MANAS 14416" — the first number of each line (country-aware). Pure. */
@@ -60,8 +61,11 @@ export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, o
     const big = waiting ? s.thinking : reply ?? "";
     const dir = I18nManager.isRTL ? "rtl" : "ltr";
     // room for the reply = the box minus the "You said" line and the crisis card
-    const room = TV_REPLY_BOX.height - (youSaid ? 36 : 0) - (crisis ? 124 : 0);
-    const fit = waiting ? { size: 34, lines: 1 } : tvReplyFit(big, room);
+    useTvUrduFontReady();
+    const urdu = !waiting && tvUrduStyle(big, 20, lang) !== null; // Nastaliq ⇒ taller lines
+    const lineFactor = urdu ? TV_URDU_LINE : 1.3;
+    const room = TV_REPLY_BOX.height - (youSaid ? (tvUrduStyle(youSaid, 20, lang) ? 48 : 36) : 0) - (crisis ? 124 : 0);
+    const fit = waiting ? { size: 34, lines: 1 } : tvReplyFit(big, room, TV_REPLY_BOX.width, lineFactor);
 
     return (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#1b1640" }}>
@@ -81,7 +85,7 @@ export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, o
             {/* the conversation, big */}
             <View style={{ position: "absolute", top: TV_REPLY_BOX.top, left: TV_REPLY_BOX.side, right: TV_REPLY_BOX.side, bottom: TV_REPLY_BOX.bottom, alignItems: "center", justifyContent: "center" }}>
                 {youSaid ? (
-                    <Text numberOfLines={1} style={{ fontSize: 20, color: "rgba(255,255,255,0.72)", textAlign: "center", marginBottom: 12, writingDirection: dir }}>
+                    <Text numberOfLines={1} style={[{ fontSize: 20, color: "rgba(255,255,255,0.72)", textAlign: "center", marginBottom: 12, writingDirection: dir }, tvUrduStyle(youSaid, 20, lang)]}>
                         {w.youSaid}: “{youSaid}”
                     </Text>
                 ) : null}
@@ -89,7 +93,7 @@ export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, o
                     <Text
                         numberOfLines={fit.lines}
                         ellipsizeMode="tail"
-                        style={{ fontSize: fit.size, lineHeight: fit.size * 1.3, fontWeight: "700", color: waiting ? "rgba(255,255,255,0.7)" : "#ffffff", textAlign: "center", writingDirection: dir }}
+                        style={[{ fontSize: fit.size, lineHeight: fit.size * lineFactor, fontWeight: "700", color: waiting ? "rgba(255,255,255,0.7)" : "#ffffff", textAlign: "center", writingDirection: dir }, urdu ? tvUrduStyle(big, fit.size, lang) : null]}
                     >
                         {big}
                     </Text>

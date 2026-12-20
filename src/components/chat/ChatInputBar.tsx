@@ -7,6 +7,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
 import type { InputMode, VoiceFirstStrings } from "../../lib/voiceFirst";
 import { getComposerStrings, fillComposer, composerLangOf, COMPOSER_RTL } from "../../lib/welcome/composerStrings";
+import { tvUrduStyle } from "../../lib/tv/tvUrduFont";
 import { billingBannerText, billingButtonText, billingIsRtl, MANAGE_URL, type BillingIssue } from "../../licensing/billingIssue";
 
 export type VoiceInputState = "idle" | "recording" | "transcribing";
@@ -176,7 +177,7 @@ export function ChatInputBar({
                 />
               )}
             </TouchableOpacity>
-            <Text style={{ marginTop: 3, fontSize: 11, color: colors.textSecondary, writingDirection: voiceFirst.rtl ? "rtl" : "ltr" }}>
+            <Text style={[{ marginTop: 3, fontSize: 11, color: colors.textSecondary, writingDirection: voiceFirst.rtl ? "rtl" : "ltr" }, tvUrduStyle(voiceFirst.strings.tap, 11)]}>
               {voiceState === "recording"
                 ? `${voiceFirst.strings.listening} ${Math.round(voiceDurationMs / 1000)}s`
                 : voiceState === "transcribing"
@@ -246,6 +247,7 @@ export function ChatInputBar({
               maxHeight: 120,
               minHeight: inputHeight,
               ...(composerAlign ? { textAlign: composerAlign } : {}),
+              ...(tvUrduStyle(input, 14) ?? {}), // #290: Urdu in Nastaliq on a TV only
             }}
           />
           {/* Mic button — INSIDE the box (owner, 29 Nov 2026, layout A): it fills the box; speak, then edit. */}

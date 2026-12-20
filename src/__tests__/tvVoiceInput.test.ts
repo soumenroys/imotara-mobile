@@ -302,3 +302,63 @@ describe("TV voice-first screen (mode C)", () => {
         expect(view).toMatch(/if \(u && !\(answered && b && dismissedCrisisCards\.has\(b\.id\)\)\) \{/);
     });
 });
+
+/** #290 (owner 20 Dec 2026): Urdu in Nastaliq on the TV — the TV has no Nastaliq font of its own. */
+describe("TV Urdu font (Nastaliq)", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { isUrduText, tvUrduStyle, __setTvUrduLoadedForTest, TV_URDU_LINE } = require("../lib/tv/tvUrduFont");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { tvReplyFit, TV_REPLY_BOX } = require("../components/tv/TvVoiceFirst");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Platform } = require("react-native");
+
+    it("the font and its licence are bundled", () => {
+        const ttf = fs.statSync(path.join(process.cwd(), "assets/fonts/NotoNastaliqUrdu.ttf"));
+        expect(ttf.size).toBeGreaterThan(500_000);
+        expect(read("assets/fonts/NotoNastaliqUrdu-OFL.txt")).toMatch(/SIL Open Font License/);
+        expect(read("App.tsx")).toMatch(/void loadTvUrduFont\(\)/);
+    });
+
+    it("knows Urdu from Arabic", () => {
+        expect(isUrduText("آپ کیسے ہیں؟")).toBe(true);          // Urdu letters ک ی ہ
+        expect(isUrduText("میں ٹھیک ہوں")).toBe(true);
+        expect(isUrduText("كيف حالك؟")).toBe(false);            // Arabic ك ي
+        expect(isUrduText("كيف حالك؟", "ur")).toBe(true);        // Urdu setting + right-to-left text
+        expect(isUrduText("hello", "ur")).toBe(false);
+        expect(isUrduText("", "ur")).toBe(false);
+    });
+
+    it("never touches phones, and only Urdu text on a TV", () => {
+        const was = Platform.isTV;
+        __setTvUrduLoadedForTest(true);
+        try {
+            Object.defineProperty(Platform, "isTV", { value: false, configurable: true });
+            expect(tvUrduStyle("آپ کیسے ہیں؟", 20)).toBeNull();
+            Object.defineProperty(Platform, "isTV", { value: true, configurable: true });
+            expect(tvUrduStyle("آپ کیسے ہیں؟", 20)).toEqual({ fontFamily: "NotoNastaliqUrdu", lineHeight: 40, fontWeight: "normal" });
+            expect(tvUrduStyle("كيف حالك؟", 20)).toBeNull();
+            expect(tvUrduStyle("আমি ভালো আছি", 20, "ur")).toBeNull();
+            __setTvUrduLoadedForTest(false);
+            expect(tvUrduStyle("آپ کیسے ہیں؟", 20)).toBeNull(); // not loaded ⇒ system font, as before
+        } finally {
+            Object.defineProperty(Platform, "isTV", { value: was, configurable: true });
+            __setTvUrduLoadedForTest(false);
+        }
+    });
+
+    it("taller Nastaliq lines still fit the voice-first box", () => {
+        const H = TV_REPLY_BOX.height - 48;
+        for (const len of [20, 80, 160, 300, 700]) {
+            const f = tvReplyFit("ک".repeat(len), H, TV_REPLY_BOX.width, TV_URDU_LINE);
+            expect(f.lines * f.size * TV_URDU_LINE).toBeLessThanOrEqual(H + 0.01);
+        }
+    });
+
+    it("every Urdu style goes through the TV-only helper", () => {
+        for (const f of ["src/screens/ChatScreen.tsx", "src/components/chat/ChatInputBar.tsx", "src/components/tv/TvVoiceFirst.tsx", "src/components/tv/TvSidePanel.tsx"]) {
+            const src = read(f);
+            expect(src).not.toMatch(/fontFamily: TV_URDU_FONT|"NotoNastaliqUrdu"/);
+            expect(src).toMatch(/tvUrduStyle\(/);
+        }
+    });
+});

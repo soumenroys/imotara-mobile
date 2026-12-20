@@ -5,6 +5,7 @@
 // (hasTVPreferredFocus), so the first OK press always means "talk" — on the
 // owner's TV the phone layout let focus land on the Settings tab instead.
 // Focus is always VISIBLE: a bright ring + glow + slight grow.
+import { tvUrduStyle } from "../../lib/tv/tvUrduFont";
 import React, { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -98,7 +99,7 @@ export function TvTalkButton({ lang, phase, onTalk, preferFocus = true }: Props 
                     </View>
                 </Pressable>
             </View>
-            <Text style={{ marginTop: 12, paddingHorizontal: 24, fontSize: 26, fontWeight: "600", color: "#ffffff", textAlign: "center" }}>{label}</Text>
+            <Text style={[{ marginTop: 12, paddingHorizontal: 24, fontSize: 26, fontWeight: "600", color: "#ffffff", textAlign: "center" }, tvUrduStyle(label, 26, lang)]}>{label}</Text>
         </View>
     );
 }
@@ -141,7 +142,7 @@ export function TvPillButton({ label, onPress, style, icon }: { label: string; o
             }, style]}
         >
             {icon ? <Ionicons name={icon} size={22} color={f ? "#1a1a2e" : "#ffffff"} /> : null}
-            <Text style={{ fontSize: 20, fontWeight: "600", color: f ? "#1a1a2e" : "#ffffff" }}>{label}</Text>
+            <Text style={[{ fontSize: 20, fontWeight: "600", color: f ? "#1a1a2e" : "#ffffff" }, tvUrduStyle(label, 20)]}>{label}</Text>
         </Pressable>
     );
 }
