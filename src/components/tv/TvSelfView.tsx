@@ -5,8 +5,12 @@
 // stream goes to this screen and nowhere else (no takePicture / recordAsync anywhere).
 // The caption says so, in the person's language.
 import React, { useEffect, useRef, useState } from "react";
-import { AppState, Text, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { AppState, Platform, Text, View } from "react-native";
+// 🔴 20 Dec 2026 phone check: expo-camera is linked on ANDROID ONLY (package.json autolinking excludes
+// iOS). A top-level import ran its native lookup on iPhone too ⇒ "Cannot find native module
+// 'ExpoCamera'" ⇒ the iOS app crashed at launch. Load it only on Android, only when this view is used.
+type CameraLib = typeof import("expo-camera");
+const Camera: CameraLib | null = Platform.OS === "android" ? (require("expo-camera") as CameraLib) : null;
 import { TvSpeech } from "../../../modules/imotara-tv-speech";
 import { tvSelfViewNote } from "../../lib/tv/tvWords";
 
@@ -19,8 +23,14 @@ function cameraPresent(): boolean {
 export const TV_CIRCLE = 170;
 
 export function TvSelfView({ lang }: { lang: string | null | undefined }) {
+    if (!Camera) return null; // iPhone / iPad: no camera library linked
+    return <TvSelfViewAndroid lang={lang} cam={Camera} />;
+}
+
+function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam: CameraLib }) {
+    const CameraView = cam.CameraView;
     const [present, setPresent] = useState(cameraPresent);
-    const [perm, requestPerm] = useCameraPermissions();
+    const [perm, requestPerm] = cam.useCameraPermissions();
 
     // A webcam can be plugged in or out while the app is open — re-check on return to the app.
     useEffect(() => {
