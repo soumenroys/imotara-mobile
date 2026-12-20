@@ -52,9 +52,11 @@ type Props = {
     onWholeChat: () => void;
     onHistory: () => void;
     onSettings: () => void;
+    /** 🔑 OWNER 20 Dec 2026 (critical): the 🔔 tips — incl. 'why Imotara is different' (#214) — on TV too. Shown only while something waits. */
+    bell?: { label: string; onPress: () => void } | null;
 };
 
-export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, onTalk, onWholeChat, onHistory, onSettings }: Props) {
+export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, onTalk, onWholeChat, onHistory, onSettings, bell }: Props) {
     const w = tvVoiceFirstWords(lang);
     const s = getVoiceFirstStrings(lang);
     const waiting = phase === "thinking";
@@ -75,6 +77,7 @@ export function TvVoiceFirst({ lang, phase, youSaid, reply, crisis, resources, o
             <View style={{ position: "absolute", top: 28, left: 48, right: 48, flexDirection: "row", alignItems: "center" }}>
                 <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: "#38bdf8", marginRight: 12 }} />
                 <Text style={{ fontSize: 30, fontWeight: "700", color: "#ffffff", flex: 1 }}>Imotara</Text>
+                {bell ? <TvPillButton label={bell.label} icon="notifications-outline" onPress={bell.onPress} style={{ marginRight: 14 }} /> : null}
                 <TvPillButton label="History" icon="time-outline" onPress={onHistory} style={{ marginRight: 14 }} />
                 <TvPillButton label="Settings" icon="settings-outline" onPress={onSettings} />
             </View>

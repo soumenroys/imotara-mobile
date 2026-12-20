@@ -87,6 +87,7 @@ import { useVoiceInput } from "../hooks/useVoiceInput";
 import { useTvMicInput } from "../hooks/useTvMicInput";
 import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
 import { useTvIdleClear } from "../hooks/useTvIdleClear";
+import { useTvApplyUpdate } from "../hooks/useTvApplyUpdate";
 import { TvVoiceFirst, type TvCrisis } from "../components/tv/TvVoiceFirst";
 import { setTvVoiceVisible, useTvScreenMode } from "../lib/tv/tvScreenMode";
 import { replyFallbackNotice } from "../lib/network/failureNotice";
@@ -2941,6 +2942,12 @@ export default function ChatScreen() {
     return { youSaid: u?.text ?? null, reply: answered ? b?.text ?? null : greet, crisis };
   }, [messages, tvScreenMode, dismissedCrisisCards, crisisThresholdSetting, toneContext?.user?.preferredLang, toneContext?.user?.name]);
 
+  // 📺 OWNER 20 Dec 2026 (critical): automatic update on TV too — applied only while nobody is using it.
+  useTvApplyUpdate({
+    enabled: Platform.isTV,
+    busy: voiceInput.state !== "idle" || isTyping || speakingMessageId !== null,
+    activityKey: `${messages.length}|${input.length}|${voiceInput.state}|${isTyping}|${speakingMessageId ?? ""}`,
+  });
   useTvIdleClear({
     enabled: Platform.isTV,
     busy: voiceInput.state !== "idle" || isTyping || speakingMessageId !== null,
@@ -7936,6 +7943,7 @@ export default function ChatScreen() {
           onWholeChat={() => setTvWholeChat(true)}
           onHistory={() => navigation.navigate("History")}
           onSettings={() => navigation.navigate("Settings")}
+          bell={bellItems.length > 0 ? { label: capsuleUi.bellLabel, onPress: () => setBellOpen(true) } : null}
         />
       ) : null}
       {/* 🔔 the sheet (owner 18 Dec 2026, E) — the tucked-away capsules, each with its own buttons */}

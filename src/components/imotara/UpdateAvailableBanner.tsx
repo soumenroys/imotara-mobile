@@ -29,34 +29,38 @@ export default function UpdateAvailableBanner(props: {
     onLater: () => void;
 }) {
     const rtl = isRtlLang(props.strings.lang);
+    const tv = Platform.isTV ? 1.4 : 1; // 📺 readable from the sofa; phones unchanged
     const align = { writingDirection: rtl ? "rtl" : "ltr", textAlign: rtl ? "right" : "left" } as const;
     return (
         <View
             accessibilityRole="alert"
             style={{
                 position: "absolute", left: 12, right: 12, top: props.top + 8, zIndex: 50, elevation: 8,
+                ...(Platform.isTV ? { left: "25%" as const, right: "25%" as const, top: 24 } : {}),
                 borderRadius: 16, borderWidth: 1, borderColor: "rgba(139,92,246,0.35)",
                 backgroundColor: props.colors.surface, paddingHorizontal: 14, paddingVertical: 12,
                 shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
             }}
         >
-            <Text style={{ fontSize: 14, fontWeight: "600", color: props.colors.textPrimary, ...align }}>
+            <Text style={{ fontSize: 14 * tv, fontWeight: "600", color: props.colors.textPrimary, ...align }}>
                 ✨ {props.strings.title}
             </Text>
             <View style={{ flexDirection: rtl !== I18nManager.isRTL ? "row-reverse" : "row", marginTop: 10, gap: 8 }}>{/* no double flip in an app already laid out right-to-left */}
                 <TouchableOpacity
                     onPress={props.onUpdate}
                     accessibilityRole="button"
-                    style={{ borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: "#7c3aed" }}
+                    // 📺 OWNER 20 Dec 2026 (critical): on TV the remote lands on "Update" at once — otherwise focus stays on Talk and the notice can't be reached.
+                    hasTVPreferredFocus={Platform.isTV}
+                    style={{ borderRadius: 12, paddingHorizontal: 16 * tv, paddingVertical: 8 * tv, backgroundColor: "#7c3aed" }}
                 >
-                    <Text style={{ fontSize: 13, fontWeight: "600", color: "#ffffff" }}>{props.strings.update}</Text>
+                    <Text style={{ fontSize: 13 * tv, fontWeight: "600", color: "#ffffff" }}>{props.strings.update}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     onPress={props.onLater}
                     accessibilityRole="button"
-                    style={{ borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(139,92,246,0.35)" }}
+                    style={{ borderRadius: 12, paddingHorizontal: 16 * tv, paddingVertical: 8 * tv, borderWidth: 1, borderColor: "rgba(139,92,246,0.35)" }}
                 >
-                    <Text style={{ fontSize: 13, fontWeight: "600", color: props.colors.textPrimary }}>{props.strings.later}</Text>
+                    <Text style={{ fontSize: 13 * tv, fontWeight: "600", color: props.colors.textPrimary }}>{props.strings.later}</Text>
                 </TouchableOpacity>
             </View>
         </View>
