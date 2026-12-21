@@ -1230,7 +1230,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                                         "Semantic history search",
                                         "Data export (JSON, CSV, PDF)",
                                         "Advanced TTS — voice, speed & pitch",
-                                        "Azure Neural TTS",
+                                        "HD natural voices",
                                         "Language-matched TTS voices",
                                         "Emotion trends & mood graphs",
                                         "Conversation insights",

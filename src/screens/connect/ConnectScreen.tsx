@@ -2057,7 +2057,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
         if (rechargePayingRef.current) return;
         if (!accessToken) return;
         const estimatedINR = selectedMin * Number(ratePerMin ?? 0);
-        if (estimatedINR > RAZORPAY_MAX_INR) { setError("Amount exceeds ₹5,00,000 Razorpay limit. Please select fewer minutes."); return; }
+        if (estimatedINR > RAZORPAY_MAX_INR) { setError("Amount exceeds the ₹5,00,000 limit for one payment. Please select fewer minutes."); return; }
         rechargePayingRef.current = true;
         setLoading(true); setError("");
         try {
@@ -2183,10 +2183,10 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
                         disabled={loading}>
                         {loading
                             ? <ActivityIndicator color="#fff" />
-                            : <Text style={s.primaryBtnText}>{isFree ? `Get ${selectedMin} min free` : `Pay ${sym}${(selectedMin * ratePerMin).toFixed(2)} via Razorpay`}</Text>}
+                            : <Text style={s.primaryBtnText}>{isFree ? `Get ${selectedMin} min free` : `Pay ${sym}${(selectedMin * ratePerMin).toFixed(2)}`}</Text>}
                     </TouchableOpacity>
                     <Text style={[s.cardBio, { fontSize: 10, textAlign: "center", marginTop: 8, opacity: 0.5 }]}>
-                        {isFree ? "Extends your time with this companion" : "Secured by Razorpay · Extends your time with this companion"}
+                        {isFree ? "Extends your time with this companion" : "Secure payment · Extends your time with this companion"}
                     </Text>
                 </View>
             </View>
