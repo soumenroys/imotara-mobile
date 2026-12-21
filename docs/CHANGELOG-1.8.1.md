@@ -12,6 +12,10 @@ NOT built, NOT submitted until 1.8.0 is live on both stores.
   (funnel step 47, no words kept).
 
 ## Under the hood
+- **Our own phones are not counted (#297, owner 21 Dec):** while one of the 12 internal accounts
+  (team + family, flagged on our server as `app_metadata.imotara_internal`) is signed in, the phone's
+  anonymous visit tally sends nothing — the same rule as the website (live 21 Dec, ec06bb41).
+  No analytics SDK is added (owner 21 Dec: no Google Analytics / Firebase in the app).
 - **Over-the-air updates switched on:** builds now carry the update channel `production`
   (eas.json). Builds up to 1.8.0 had none, so no fix could reach phones without a store version.
   From 1.8.1, JavaScript-only fixes can be sent to 1.8.1 phones by `eas update --branch production`

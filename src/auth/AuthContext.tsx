@@ -26,6 +26,7 @@ try { AppleAuthentication = require("expo-apple-authentication"); } catch { /* n
 import { supabase } from "../lib/supabase/client";
 import { buildApiUrl } from "../config/api";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
+import { noteSignedInUser } from "../lib/analytics/visitTally";
 import { getGoogleIdToken, signOutNativeGoogle } from "./nativeGoogle";
 
 /** (owner, 27 Nov 2026) false: the guest identity is made on first use (ensureGuestToken), not on app open. */
@@ -206,6 +207,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 shownUserIdRef.current = null;
                 void hidePersonalData(leaving).then(announcePersonalDataChanged);
             }
+
+            // #297: an internal account (team / family) marks this phone as ours ⇒ the visit tally skips it.
+            noteSignedInUser(s?.user);
 
             setAnonymousToken(null);
             setSession(s);
