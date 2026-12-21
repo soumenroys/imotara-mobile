@@ -67,6 +67,9 @@ export const FUNNEL_STEPS = {
     share_click: 42,
     share_menu_click: 43,
     share_arrival: 44,
+    // 45/46 are website-only (#184 email reminder).
+    // 21 Dec 2026 (owner: fix the block list): the content guard refused a message — once per device per day. Never the words.
+    content_guard_refused: 47,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";

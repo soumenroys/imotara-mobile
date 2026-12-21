@@ -4522,6 +4522,7 @@ export default function ChatScreen() {
           // ── Adult content safety gate ─────────────────────────
           // "relaxed" skips the check to reduce false positives on mature-but-safe topics
           if (contentGuardSensitivity !== "relaxed" && detectAdultContent(trimmed)) {
+            void tallyFunnel("content_guard_refused");
             const lang = concreteLang(toneContext?.user?.preferredLang);
             const userAge = toneContext?.user?.ageRange ?? undefined;
             const safetyTs = Date.now();

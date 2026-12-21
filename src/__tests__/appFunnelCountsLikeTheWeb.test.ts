@@ -20,6 +20,8 @@ describe("same step numbers as the website (never renumber)", () => {
       different_tip_shown: 38, different_tip_close: 39, feeling_hint_shown: 40,
       // #196 Share Imotara (1 Dec 2026) — 44 (arrival) is counted on the website
       share_shown: 41, share_click: 42, share_menu_click: 43, share_arrival: 44,
+      // 21 Dec 2026: the content guard refused a message (owner: fix the block list)
+      content_guard_refused: 47,
     });
   });
   const web = join(__dirname, "../../../imotaraapp/src/lib/analytics/visitTally.ts");

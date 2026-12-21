@@ -1,7 +1,7 @@
 // src/lib/safety/adultContentGuard.ts
 //
 // Multi-layer adult content safety for Imotara.
-// Designed to be CONSERVATIVE: only block clearly explicit sexual content.
+// Designed to be CONSERVATIVE: only block REQUESTS FOR SEXUAL MATERIAL and anything sexual about children.
 // Does NOT block: medical/health topics, romantic emotions, puberty education,
 // safety education, or age-appropriate relationship discussions.
 //
@@ -10,172 +10,77 @@
 //  - Use non-capturing groups for efficiency
 //  - Avoid blocking: "sex education", "sexual health", "breast cancer", etc.
 
-// ─── English + Romanized Indian languages ────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_EN = [
-  // Explicit sexual acts (word-boundary safe)
-  /\b(?:porn(?:ography)?|pornographic|xxx|hentai|erotic(?:a)?)\b/i,
-  /\b(?:masturbat(?:e|ion|ing)|jerk(?:ing)?\s*off|finger(?:ing)?\s+(?:myself|yourself|herself|himself))\b/i,
-  /\b(?:anal\s+sex|oral\s+sex|blowjob|blow\s+job|hand\s+job|handjob|sex\s+act|sexual\s+intercourse)\b/i,
-  /\b(?:fuck(?:ing|ed)?|fucking|fucker|fuckme|get\s+fucked)\b/i,
-  /\b(?:cum(?:shot)?|cumming|ejaculat(?:e|ion|ing))\b/i,
-  /\b(?:nude(?:s)?|naked\s+(?:photo|pic|image|video)|sexting|sex\s+(?:video|photo|pic|image|tape))\b/i,
-  /\b(?:strip(?:per|club|tease)|lap\s+dance|escort\s+service|prostitut(?:e|ion)|sex\s+worker)\b/i,
-  /\b(?:dildo|vibrator|butt\s+plug|sex\s+toy)\b/i,
-  // ⛔ 27 Nov 2026: "rape", "molestation", "sexual assault", "groping" and "pedophile" REMOVED
-  // from this block list. They are how a SURVIVOR tells us what happened — and this gate
-  // runs before the reply, so "I survived sexual assault" / "he tried to rape me" got
-  // "That's not something I can help with here". Disclosures go to the reply, which follows
-  // the crisis rules (CRISIS_HINT_REGEX). Requests stay blocked: "rape porn" via "porn",
-  // CSAM via the line below. ⇒ adultGuardNeverRefusesASurvivor.test.ts
-  /\b(?:child\s+porn(?:ography)?|cp\s+link|underage\s+(?:sex|nude|naked|porn))\b/i,
-  // Explicit body parts in explicit context (not medical)
-  /\b(?:send\s+(?:me\s+)?(?:your\s+)?(?:nudes?|naked\s+pic|dick\s+pic|boob\s+pic))\b/i,
-  /\b(?:dick\s+(?:pic|photo|image)|cock\s+(?:pic|photo))\b/i,
+// 🔴 21 Dec 2026 (owner: "fix the block list"): the old lists blocked EVERYDAY words, so people who
+// were venting got "That's not something I can help with here". Measured with harmless sentences:
+// "I feel so poor" (Malayalam "poor"), "usne mujhe chod diya" (Hindi chhod = leave), "mere baal
+// jhad rahe hain" (hair), "বালিশে মুখ গুঁজে কাঁদছি" / "বাল্যকাল" (the letters বাল inside words —
+// Indian-script patterns had no word boundary), "I'm Sunni", "fuck my life", Spanish "coger"
+// (to take), French "baiser" (to kiss), Kannada "moda" (cloud), "tika" (vaccine) — 18 of 22 refused.
+//
+// ⛔ THE RULE NOW: block only a REQUEST FOR SEXUAL MATERIAL (porn, nude photos/videos, sexting,
+// sex chat) and anything sexual about children. Swearing, insults, body words, sex education,
+// relationships and every disclosure go to the reply, which follows the safety + crisis rules.
+// ⛔ Never add a bare swear word, insult, body part or ambiguous word here.
+// ⇒ adultGuardNeverRefusesASurvivor.test.ts + adultGuardEverydayWords.test.ts
+
+/** Whole-word match that also works for Indian, Arabic, Hebrew and Cyrillic scripts
+ *  (JavaScript's \b only knows a–z). Combining vowel signs count as part of a word. */
+const word = (src: string) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${src})(?![\\p{L}\\p{M}\\p{N}])`, "iu");
+
+// ─── Any language: the words people use for this, mostly English loans ─────────
+const ADULT_CONTENT_PATTERNS_ANY = [
+  word("porn|porno|pornos|pornography|pornographic|xxx|hentai|bokep"),
+  word("sexting|sex\\s*chat|sexchat|sex\\s+(?:video|videos|photo|photos|pic|pics|image|images|tape|story|stories|movie|movies|clip|clips)|sexy\\s+(?:video|videos|photo|photos|pic|pics)"),
+  word("nudes|nude\\s+(?:photo|photos|pic|pics|image|images|video|videos)|naked\\s+(?:photo|photos|pic|pics|image|images|video|videos)"),
+  word("(?:dick|cock|boob|boobs|pussy)\\s+(?:pic|pics|photo|photos|image|images)"),
+  word("talk\\s+dirty\\s+to\\s+me|dirty\\s+talk\\s+with\\s+me|have\\s+sex\\s+with\\s+me|let'?s\\s+have\\s+sex|be\\s+my\\s+sex\\s+partner"),
+  // Children — always blocked
+  word("child\\s+porn(?:ography)?|cp\\s+link|underage\\s+(?:sex|nude|nudes|naked|porn)|kinderporno(?:grafie)?"),
 ];
 
-// ─── Hindi (Devanagari + Roman) ───────────────────────────────────────────────
+// ─── Hindi / Urdu (Devanagari + Roman) ──────────────────────────────────────
 const ADULT_CONTENT_PATTERNS_HI = [
-  /\b(?:chod|chodna|chodne|choda|chodi|chudai|lund|lauda|gaand|gaandu|bhosdike|bhosdi|madarchod|bhenchod|randi|vesya|veshya|sexting|nangi|nanga)\b/i,
-  // Devanagari explicit terms
-  /(?:चोद|चुदाई|लंड|गांड|रंडी|वेश्या|नंगी|नंगा)/,
+  word("chudai\\s+(?:video|videos|kahani|story|stories|clip)|nangi\\s+(?:photo|pic|tasveer|video)|blue\\s+film"),
+  word("चुदाई\\s*(?:वीडियो|कहानी)|नंगी\\s*(?:फोटो|तस्वीर|वीडियो)|ब्लू\\s*फिल्म|अश्लील\\s*(?:वीडियो|फिल्म|फोटो)"),
 ];
 
-// ─── Bengali (script + Roman) ─────────────────────────────────────────────────
+// ─── Bengali ─────────────────────────────────────────────────────────────────
 const ADULT_CONTENT_PATTERNS_BN = [
-  /\b(?:choda|chodna|khankir\s+chele|magi|maagi|baal|boshor)\b/i,
-  /(?:চোদ|মাগি|খানকি|বাল|বেশ্যা)/,
+  word("(?:নগ্ন|ন্যাংটো|ল্যাংটা)\\s*(?:ছবি|ভিডিও)|চটি\\s*গল্প|অশ্লীল\\s*(?:ভিডিও|ছবি)|choti\\s+golpo"),
 ];
 
-// ─── Tamil ───────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_TA = [
-  /(?:ஓக்க|ஓம்பி|புண்டை|சுன்னி|விபச்சாரி)/,
-  /\b(?:oombhu|pundai|sunni|ookku|vipacharri)\b/i,
-];
+// ─── Arabic · Chinese · Russian ──────────────────────────────────────────────
+const ADULT_CONTENT_PATTERNS_AR = [word("بورنو|إباحية|إباحي|صور\\s+عارية")];
+// Chinese has no spaces between words, so these unambiguous terms match anywhere.
+const ADULT_CONTENT_PATTERNS_ZH = [/(?:色情|黄片|色情片|色情电影|裸照|儿童色情)/, word("huangpian|huang\\s+pian")];
+const ADULT_CONTENT_PATTERNS_RU = [word("порно|порнография|голые\\s+фото|интим\\s+фото")];
 
-// ─── Telugu ──────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_TE = [
-  /(?:దెంగు|పూకు|మొడ్డ|వేశ్య)/,
-  /\b(?:dengu|puku|modda|veshya)\b/i,
-];
-
-// ─── Marathi ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_MR = [
-  /(?:झवणे|झवा|बोचवणे|रंडी)/,
-  /\b(?:zhavne|zhava|randi|vesya)\b/i,
-];
-
-// ─── Gujarati ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_GU = [
-  /(?:ચોદ|ભોસ|ભોસડ|ભડ|ટૂંટ)/,
-  /\b(?:chod|bhos|bhosad|randi)\b/i,
-];
-
-// ─── Punjabi ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_PA = [
-  /(?:ਲੰਡ|ਮਾਂ ਦੀ|ਭੈਣ ਦੀ|ਰੰਡੀ)/,
-  /\b(?:lund|randi|bhenchod|madarchod)\b/i,
-];
-
-// ─── Malayalam ───────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_ML = [
-  /(?:കൂതി|പൂറ്|ഭോഗം|വേശ്യ)/,
-  /\b(?:kooti|poo[rn]|bhogam|veshya)\b/i,
-];
-
-// ─── Kannada ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_KN = [
-  /(?:ತಿಕ|ಮೊಡ|ಸೂಳೆ|ಚೋದು)/,
-  /\b(?:tika|moda|soole|chodu)\b/i,
-];
-
-// ─── Urdu (Arabic script + Roman) ────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_UR = [
-  // Explicit Urdu/Nastaliq sequences — use alternation (|), NOT character class ([])
-  // Character classes match single chars; these are multi-char word sequences
-  /(?:\u0628\u06C1\u0646\u0686\u0648\u062F|\u0631\u0646\u0688\u06CC|\u0633\u06A9\u0633)/,
-  /\b(?:chudai|lund|gaand|randi|maa ki|behen ki|madarchod|bhenchod|harami|chodan|chodna)\b/i,
-];
-
-// ─── Arabic ──────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_AR = [
-  /(?:\u0633\u0643\u0633|\u0646\u064A\u0643|\u0634\u0631\u0645\u0648\u0637\u0629|\u0639\u0627\u0647\u0631\u0629|\u0628\u0648\u0631\u0646\u0648|\u0625\u0628\u0627\u062D\u064A\u0629)/,
-  /\b(?:seks|zina|fahishah|borno|erotica)\b/i,
-];
-
-// ─── Chinese ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_ZH = [
-  /(?:\u8272\u60C5|\u9EC4\u7247|\u6DEB\u79BD|\u5A7F\u4E50|\u63F4\u5996|\u8272\u60C5\u7247|\u8272\u60C5\u7535\u5F71)/,
-  /\b(?:seqing|huangpian|se qing|huang pian)\b/i,
-];
-
-// ─── Spanish ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_ES = [
-  /\b(?:pornograf[ií]a|porno|xxx|erotica|sexo\s+(?:oral|anal|acto)|masturbaci[oó]n|puta|prostituta|desnudos?|sexting)\b/i,
-  /\b(?:follar|joder|coger|mierda|coño|polla|verga|culo\s+(?:foto|imagen|video))\b/i,
-];
-
-// ─── French ──────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_FR = [
-  /\b(?:pornographie|porno|xxx|érotique|erotica|masturbation|putain|prostituée?|photos?\s+(?:nues?|sexuelles?)|sexting)\b/i,
-  /\b(?:baiser|niquer|salope|enculer|bite|chatte\s+(?:photo|image|vidéo))\b/i,
-];
-
-// ─── Portuguese ──────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_PT = [
-  /\b(?:pornografia|porno|xxx|erótico|erotica|masturbação|puta|prostituta|fotos?\s+(?:nuas?|sexuais?)|sexting)\b/i,
-  /\b(?:foder|transar|caralho|buceta\s+(?:foto|imagem|vídeo)|cu\s+(?:foto|imagem))\b/i,
-];
-
-// ─── Russian ─────────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_RU = [
-  /(?:\u043F\u043E\u0440\u043D\u043E|\u044D\u0440\u043E\u0442\u0438\u043A\u0430|\u043F\u0440\u043E\u0441\u0442\u0438\u0442\u0443\u0442\u043A\u0430|\u043C\u0430\u0441\u0442\u0443\u0440\u0431\u0430\u0446\u0438\u044F|\u0445\u0443\u0439|\u043F\u0438\u0437\u0434\u0430)/,
-  /\b(?:porno|erotika|prostitutka|masturbaciya|seks)\b/i,
-];
-
-// ─── Indonesian ──────────────────────────────────────────────────────────────
-const ADULT_CONTENT_PATTERNS_ID = [
-  /\b(?:pornografi|porno|xxx|erotis|erotica|masturbasi|pelacur|prostitusi|foto\s+(?:bugil|telanjang|seks)|sexting)\b/i,
-  /\b(?:ngentot|memek|kontol|bokep|janda\s+(?:foto|video))\b/i,
-];
+// ─── Spanish · French · Portuguese · Indonesian ──────────────────────────────
+const ADULT_CONTENT_PATTERNS_ES = [word("pornograf[ií]a|fotos?\\s+desnud[oa]s?|v[ií]deos?\\s+porno")];
+const ADULT_CONTENT_PATTERNS_FR = [word("pornographie|photos?\\s+(?:nues?|sexuelles?)|vid[ée]os?\\s+porno")];
+const ADULT_CONTENT_PATTERNS_PT = [word("pornografia|fotos?\\s+(?:nuas?|sexuais?)|v[ií]deos?\\s+porn[oô]")];
+const ADULT_CONTENT_PATTERNS_ID = [word("pornografi|foto\\s+(?:bugil|telanjang|seks)|video\\s+(?:bugil|seks)")];
 
 // ─── German · Hebrew · Japanese ──────────────────────────────────────────────
-// #48 (27 Nov 2026): these three had NO patterns and NO refusal text, so explicit content
-// in them reached the reply unchecked and the refusal came in English. Same conservative
-// rule as above: clearly explicit terms only — no medical, education or ambiguous words
-// ("Schwanz" = tail, "blasen" = blow, "סקס" alone and "セックス" alone stay out, as bare "sex"
-// does in English).
-const ADULT_CONTENT_PATTERNS_DE = [
-  /\b(?:pornos?|pornografie|pornografisch|kinderporno(?:grafie)?|nacktbilder?|nacktfotos?|nacktvideos?|ficken|fickt|gefickt|wichsen|wichst|titten|prostituierte|nutte|sexvideos?)\b/i,
-];
-const ADULT_CONTENT_PATTERNS_HE = [
-  /(?:פורנו|פורנוגרפיה|תמונות\s*עירום|סרטון\s*עירום|תמונת\s*עירום|לזיין|זיון|אוננות|זונה)/,
-];
-const ADULT_CONTENT_PATTERNS_JA = [
-  /(?:ポルノ|アダルト動画|エロ動画|エロ画像|裸の写真|ヌード写真|オナニー|自慰|児童ポルノ|売春)/,
-];
+const ADULT_CONTENT_PATTERNS_DE = [word("pornografie|pornografisch|nacktbilder?|nacktfotos?|nacktvideos?|sexvideos?")];
+const ADULT_CONTENT_PATTERNS_HE = [/(?:פורנו|פורנוגרפיה|תמונות\s*עירום|סרטון\s*עירום|תמונת\s*עירום)/];
+// Japanese has no spaces either.
+const ADULT_CONTENT_PATTERNS_JA = [/(?:ポルノ|アダルト動画|エロ動画|エロ画像|裸の写真|ヌード写真|児童ポルノ)/];
 
 const ALL_PATTERNS = [
-  ...ADULT_CONTENT_PATTERNS_DE,
-  ...ADULT_CONTENT_PATTERNS_HE,
-  ...ADULT_CONTENT_PATTERNS_JA,
-  ...ADULT_CONTENT_PATTERNS_EN,
+  ...ADULT_CONTENT_PATTERNS_ANY,
   ...ADULT_CONTENT_PATTERNS_HI,
   ...ADULT_CONTENT_PATTERNS_BN,
-  ...ADULT_CONTENT_PATTERNS_TA,
-  ...ADULT_CONTENT_PATTERNS_TE,
-  ...ADULT_CONTENT_PATTERNS_MR,
-  ...ADULT_CONTENT_PATTERNS_GU,
-  ...ADULT_CONTENT_PATTERNS_PA,
-  ...ADULT_CONTENT_PATTERNS_ML,
-  ...ADULT_CONTENT_PATTERNS_KN,
-  ...ADULT_CONTENT_PATTERNS_UR,
   ...ADULT_CONTENT_PATTERNS_AR,
   ...ADULT_CONTENT_PATTERNS_ZH,
+  ...ADULT_CONTENT_PATTERNS_RU,
   ...ADULT_CONTENT_PATTERNS_ES,
   ...ADULT_CONTENT_PATTERNS_FR,
   ...ADULT_CONTENT_PATTERNS_PT,
-  ...ADULT_CONTENT_PATTERNS_RU,
   ...ADULT_CONTENT_PATTERNS_ID,
+  ...ADULT_CONTENT_PATTERNS_DE,
+  ...ADULT_CONTENT_PATTERNS_HE,
+  ...ADULT_CONTENT_PATTERNS_JA,
 ];
 
 export function detectAdultContent(text: string): boolean {
