@@ -70,6 +70,8 @@ export const FUNNEL_STEPS = {
     // 45/46 are website-only (#184 email reminder).
     // 21 Dec 2026 (owner: fix the block list): the content guard refused a message — once per device per day. Never the words.
     content_guard_refused: 47,
+    // #300 (owner 21 Dec 2026): we asked the store's rating sheet (the store may still show nothing).
+    rating_asked: 50,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";
