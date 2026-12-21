@@ -362,6 +362,8 @@ type ChatMessage = {
   isShareLine?: boolean;
   shareLang?: string;
   inviteLang?: string;
+  /** #299: the conversation the invite belongs to (its topic shows on the card). */
+  inviteThreadId?: string;
 };
 
 // Phase 2.2.2 — local followUp de-dupe (best-effort, avoids immediate repeats)
@@ -5159,6 +5161,7 @@ export default function ChatScreen() {
                   timestamp: botTimestamp + 1,
                   isCheckInInvite: true,
                   inviteLang: pref && pref !== "auto" ? pref : detectLangFromScript(trimmed),
+                  inviteThreadId: activeThreadId ?? undefined,
                 });
               }
             } catch { /* never let the invite get in the way of a reply */ }
@@ -6671,6 +6674,7 @@ export default function ChatScreen() {
               return (
                 <CheckInInviteCard
                   lang={message.inviteLang}
+                  threadId={message.inviteThreadId}
                   colors={colors}
                   onDone={({ text, kind }) => { retire(); if (text) toastRef.current?.show(text, kind); }}
                   onChooseTime={() => { retire(); navigation.navigate("Settings", { focus: "checkin_reminder" }); }}
