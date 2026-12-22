@@ -14,7 +14,7 @@
       "buildNumber": "180",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Imotara uses the microphone so you can share how you feel by speaking instead of typing.",
+        "NSMicrophoneUsageDescription": "Imotara uses the microphone so you can share how you feel by speaking instead of typing, and to talk in audio and video calls you join.",
         "NSPhotoLibraryUsageDescription": "Imotara may access your photo library when you choose to share content from the app.",
         "NSPhotoLibraryAddUsageDescription": "Imotara may save shared content to your photo library.",
         "CFBundleAllowMixedLocalizations": true,
@@ -42,7 +42,8 @@
           "pt",
           "id"
         ],
-        "UIViewControllerBasedStatusBarAppearance": false
+        "UIViewControllerBasedStatusBarAppearance": false,
+        "NSCameraUsageDescription": "Imotara uses the camera only during a video call you join with a companion. Calls are never recorded."
       },
       "usesAppleSignIn": true,
       "privacyManifests": {
@@ -115,7 +116,8 @@
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA"
       ],
       "intentFilters": [
         {

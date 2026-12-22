@@ -37,6 +37,9 @@ try { DocumentPicker = require("expo-document-picker"); } catch { /* not availab
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Slider from "@react-native-community/slider";
 import { tvNotFocusable } from "../../lib/tv/tvFocus";
+import CallScreenModal from "./calls/CallScreenModal";
+import { pickCallAndNotes, minuteStep as minuteStepOf, isCallMode, MODE_LABEL } from "./calls/sessionMode";
+import { NotesConsentBar, NotesAfterSession, type NotesFields } from "./calls/SessionNotes";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Consultant {
@@ -61,7 +64,13 @@ interface Consultant {
     // writes singular `day` — both shapes can exist in the same DB column.
     availability_windows: Array<{ day?: string; days?: string[]; start: string; end: string }> | null;
     preferred_lang?: string;
+    /** #281: audio/video this companion offers WITH a price, only while calls are on (server decides). */
+    call_modes?: string[];
 }
+
+/** #281: one combined per-minute price for a call mode (server: consultants/[id] call_prices). */
+type CallPrices = Partial<Record<"audio" | "video", { rate: number; call_charge: number; per_min: number }>>;
+type SessionMode = "chat" | "audio" | "video";
 
 interface Session {
     id: string;
@@ -84,6 +93,17 @@ interface Session {
     consultant_lang?: string | null;
     review_submitted_at?: string | null;
     connect_consultants: { display_name: string; photo_url: string | null; rate_per_min?: number } | null;
+    /** #281 */
+    mode?: SessionMode | null;
+    mode_rate_per_min?: number | null;
+    call_charge_per_min?: number | null;
+    /** #282 session notes (server GET /api/connect/sessions/[id]) */
+    notes_available?: boolean;
+    notes_user_ok?: boolean;
+    notes_companion_ok?: boolean;
+    notes_status?: string;
+    notes_charge?: number | null;
+    notes_estimate_30min?: number | null;
 }
 
 function tzLabel(tz: string): string {
@@ -844,6 +864,13 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                                     <Text style={[s.cardName, { flex: 1 }]} numberOfLines={2}>{c.display_name}</Text>
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                                        {/* #281: calls this companion offers */}
+                                        {(c.call_modes ?? []).includes("audio") && (
+                                            <Ionicons name="call-outline" size={14} color={colors.textSecondary} accessibilityLabel="Offers audio calls" />
+                                        )}
+                                        {(c.call_modes ?? []).includes("video") && (
+                                            <Ionicons name="videocam-outline" size={15} color={colors.textSecondary} accessibilityLabel="Offers video calls" />
+                                        )}
                                         <Text style={[s.rateText, Number(c.rate_per_min) === 0 && { color: colors.success }]}>
                                             {Number(c.rate_per_min) === 0 ? "Free" : `${CURRENCY_SYMBOLS[c.currency_code] ?? c.currency_code}${c.rate_per_min ?? "—"}/min`}
                                         </Text>
@@ -1502,6 +1529,9 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
     const [pendingTranslation, setPendingTranslation] = useState(false);
     const [pendingSessionType, setPendingSessionType] = useState<"instant" | "scheduled">("instant");
     const [pendingNote, setPendingNote] = useState<string | undefined>(undefined);
+    // #281: audio/video booking — prices come from the server (only while calls are on).
+    const [callPrices, setCallPrices] = useState<CallPrices>({});
+    const [pendingMode, setPendingMode] = useState<SessionMode>("chat");
     const s = styles(colors);
     const sym = CURRENCY_SYMBOLS[c.currency_code] ?? c.currency_code;
     const consultantLang = c.preferred_lang ?? "en";
@@ -1520,6 +1550,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 if (mounted && d.ok && d.consultant) {
                     setIsOnline(!!d.consultant.is_online);
                     setIsBusy(!!d.consultant.is_busy);
+                    setCallPrices((d.consultant.call_prices ?? {}) as CallPrices);
                 }
             })
             .catch(() => {});
@@ -1548,7 +1579,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
         return () => { mounted = false; };
     }, [c.id, c.rate_per_min, accessToken]);
 
-    async function startSession(sessionType: "instant" | "scheduled" = "instant", note?: string, translationRequested = false) {
+    async function startSession(sessionType: "instant" | "scheduled" = "instant", note?: string, translationRequested = false, mode: SessionMode = "chat") {
         if (!accessToken) { Alert.alert("Sign in required", "Please sign in to start a session."); return; }
         if (startingSessionRef.current || loading || scheduleLoading) return;
         startingSessionRef.current = true;
@@ -1562,6 +1593,8 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 user_lang: userLang,
                 translation_requested: translationRequested,
             };
+            // #281: calls are booked by mode (no translation in calls).
+            if (mode !== "chat") { body.mode = mode; body.translation_requested = false; }
             if (note) body.scheduled_note = note;
             const scheduleDateStr = scheduleDateObj
                 ? `${scheduleDateObj.getFullYear()}-${String(scheduleDateObj.getMonth()+1).padStart(2,"0")}-${String(scheduleDateObj.getDate()).padStart(2,"0")}`
@@ -1590,6 +1623,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                     setPendingTranslation(translationRequested);
                     setPendingSessionType(sessionType);
                     setPendingNote(note);
+                    setPendingMode(mode);
                     setScheduleVisible(false); // no-op if not open (instant path); closes it for the scheduled path
                     setRechargeBeforeStartVisible(true);
                 } else if (d.redirect && d.existing_session_id) {
@@ -1786,6 +1820,25 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                     }
                 </TouchableOpacity>
 
+                {/* #281: video / audio call — one combined price per minute; never recorded */}
+                {(["video", "audio"] as const).filter((m) => callPrices[m]).map((m) => (
+                    <TouchableOpacity
+                        key={m}
+                        accessibilityRole="button"
+                        accessibilityLabel={m === "video" ? "Start a video call" : "Start an audio call"}
+                        style={[s.primaryBtn, { backgroundColor: m === "video" ? "#6d28d9" : "#b45309" }, (loading || !isOnline || isBusy || rechargeBeforeStartVisible) && { opacity: 0.6 }]}
+                        onPress={() => startSession("instant", undefined, false, m)}
+                        disabled={loading || !isOnline || isBusy || rechargeBeforeStartVisible}
+                    >
+                        <Text style={s.primaryBtnText}>
+                            {m === "video" ? "📹 Start a video call" : "🎧 Start an audio call"} · {sym}{callPrices[m]!.per_min.toFixed(2)}/min
+                        </Text>
+                    </TouchableOpacity>
+                ))}
+                {(callPrices.video || callPrices.audio) && (
+                    <Text style={[s.disclaimer, { textAlign: "center", marginTop: -8 }]}>Calls are never recorded.</Text>
+                )}
+
                 {/* Request Meeting (scheduled session) */}
                 <TouchableOpacity
                     style={[s.primaryBtn, { backgroundColor: "transparent", borderWidth: 1.5, borderColor: colors.primary }, (loading || scheduleLoading) && { opacity: 0.5 }]}
@@ -1804,11 +1857,12 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 consultantId={c.id}
                 consultantName={c.display_name}
                 currencyCode={c.currency_code ?? "INR"}
-                ratePerMin={c.rate_per_min}
+                ratePerMin={pendingMode !== "chat" && callPrices[pendingMode] ? callPrices[pendingMode]!.per_min : c.rate_per_min}
+                mode={pendingMode}
                 onClose={() => { setRechargeBeforeStartVisible(false); }}
                 onSuccess={() => {
                     setRechargeBeforeStartVisible(false);
-                    startSession(pendingSessionType, pendingNote, pendingTranslation);
+                    startSession(pendingSessionType, pendingNote, pendingTranslation, pendingMode);
                 }}
                 colors={colors}
             />
@@ -2031,7 +2085,9 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
 // ── Session Recharge Modal ──────────────────────────────────────────────────────
 // Adds more per-consultant session minutes mid-session via Razorpay.
 // This is the correct mid-session "add time" flow — NOT the general INR wallet topup.
-function SessionRechargeModal({ visible, accessToken, consultantId, consultantName, currencyCode, ratePerMin, onClose, onSuccess, colors }: {
+function SessionRechargeModal({ visible, accessToken, consultantId, consultantName, currencyCode, ratePerMin, onClose, onSuccess, colors, mode = "chat" }: {
+    /** #281: what the minutes are for — the price per minute passed in is that mode's combined price. */
+    mode?: SessionMode;
     visible: boolean;
     accessToken: string | null;
     consultantId: string;
@@ -2057,14 +2113,14 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
         if (rechargePayingRef.current) return;
         if (!accessToken) return;
         const estimatedINR = selectedMin * Number(ratePerMin ?? 0);
-        if (estimatedINR > RAZORPAY_MAX_INR) { setError("Amount exceeds ₹5,00,000 Razorpay limit. Please select fewer minutes."); return; }
+        if (estimatedINR > RAZORPAY_MAX_INR) { setError("Amount exceeds the ₹5,00,000 payment limit. Please select fewer minutes."); return; }
         rechargePayingRef.current = true;
         setLoading(true); setError("");
         try {
             const res = await pfetch(buildApiUrl("/api/connect/wallet/recharge/create"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-                body: JSON.stringify({ consultant_id: consultantId, minutes: selectedMin }),
+                body: JSON.stringify({ consultant_id: consultantId, minutes: selectedMin, ...(mode !== "chat" ? { mode } : {}) }),
             });
             const d = await res.json();
             if (!d.ok) { setError(d.error ?? "Failed to create order"); return; }
@@ -2100,7 +2156,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
                 amount:   String(d.amount_paise),
                 currency: currencyCode,
                 name:     "Imotara Connect",
-                description: `Add ${selectedMin} min with ${consultantName}`,
+                description: `Add ${selectedMin} min${mode !== "chat" ? ` ${mode} call` : ""} with ${consultantName}`,
                 theme: { color: "#6366f1" },
             });
 
@@ -2143,7 +2199,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
                         </TouchableOpacity>
                     </View>
 
-                    <Text style={[s.cardBio, { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 8 }]}>Choose duration</Text>
+                    <Text style={[s.cardBio, { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 8 }]}>{mode === "video" ? "Video call minutes" : mode === "audio" ? "Audio call minutes" : "Choose duration"}</Text>
                     <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
                         {PRESETS.map((min) => {
                             const cost = (min * ratePerMin).toFixed(2);
@@ -2183,10 +2239,10 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
                         disabled={loading}>
                         {loading
                             ? <ActivityIndicator color="#fff" />
-                            : <Text style={s.primaryBtnText}>{isFree ? `Get ${selectedMin} min free` : `Pay ${sym}${(selectedMin * ratePerMin).toFixed(2)} via Razorpay`}</Text>}
+                            : <Text style={s.primaryBtnText}>{isFree ? `Get ${selectedMin} min free` : `Pay ${sym}${(selectedMin * ratePerMin).toFixed(2)}`}</Text>}
                     </TouchableOpacity>
                     <Text style={[s.cardBio, { fontSize: 10, textAlign: "center", marginTop: 8, opacity: 0.5 }]}>
-                        {isFree ? "Extends your time with this companion" : "Secured by Razorpay · Extends your time with this companion"}
+                        {isFree ? "Extends your time with this companion" : "Secure payment · Extends your time with this companion"}
                     </Text>
                 </View>
             </View>
@@ -2226,6 +2282,14 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     const [nowTick, setNowTick] = useState(() => new Date());
     const [panelOpen, setPanelOpen] = useState(true);
     const [tickPaused, setTickPaused] = useState(false);
+    // #281/#282: call mode + notes fields — the list's session may lack them, so
+    // the on-mount fetch and the live updates fill them in.
+    const [extra, setExtra] = useState<Partial<Session>>({});
+    const mergeExtra = useCallback((p: Partial<Session>) => setExtra((prev) => ({ ...prev, ...p })), []);
+    const [callOpen, setCallOpen] = useState(false);
+    const closeCall = useCallback(() => setCallOpen(false), []);
+    // The recharge sheet cannot show above the full-screen call — bring the chat back for it.
+    useEffect(() => { if (showRecharge) setCallOpen(false); }, [showRecharge]);
     // Translation state
     const [chatLang, setChatLang] = useState("");
     const [translations, setTranslations] = useState<Map<string, string>>(new Map());
@@ -2249,6 +2313,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     useEffect(() => { translationEnabledRef.current = translationEnabled; }, [translationEnabled]);
     const flatRef = useRef<FlatList>(null);
     const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const tickRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const clockRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const lastTickAtRef = useRef<number>(Date.now());
@@ -2281,6 +2346,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 if (d.session.started_at) setStartedAt(d.session.started_at);
                 if (d.session.minutes_used != null) setMinutesUsed(Number(d.session.minutes_used));
                 if (d.session.amount_charged != null) setAmountCharged(Number(d.session.amount_charged));
+                mergeExtra(pickCallAndNotes(d.session));
             })
             .catch(() => {});
         return () => { active = false; };
@@ -2418,6 +2484,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     );
                     setTimeout(() => setTranslateNotice(null), 4000);
                 }
+                mergeExtra(pickCallAndNotes(updated as Record<string, unknown>));
                 if (updated.translation_enabled !== undefined) setTranslationEnabled(updated.translation_enabled);
                 if (updated.rate_per_min != null) setRatePerMin(Number(updated.rate_per_min));
                 if (updated.status) {
@@ -2526,10 +2593,16 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     // Tick helpers — stop/start the 60s billing interval
     function stopTick() {
         if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
+        if (tickRetryRef.current) { clearTimeout(tickRetryRef.current); tickRetryRef.current = null; }
     }
     function startTick() {
         stopTick();
-        tickRef.current = setInterval(async () => {
+        tickRef.current = setInterval(() => { void tickOnce(); }, 60_000);
+    }
+    // One billing tick. A tick lost to the network is tried again after 10 s
+    // (the web does the same) instead of waiting a whole minute.
+    async function tickOnce() {
+        {
             if (!accessToken || tickInFlightRef.current) return;
             tickInFlightRef.current = true;
             try {
@@ -2537,7 +2610,15 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     method: "POST",
                     headers: { Authorization: `Bearer ${accessToken}` },
                 }).catch(() => null);
-                if (!res) { return; }
+                if (!res) {
+                    if (tickRef.current && !tickRetryRef.current) {
+                        tickRetryRef.current = setTimeout(() => {
+                            tickRetryRef.current = null;
+                            if (tickMountedRef.current && tickRef.current) void tickOnce();
+                        }, 10_000);
+                    }
+                    return;
+                }
                 if (res.status === 401) { stopTick(); setTickPaused(true); return; }
                 const d = await res.json().catch(() => null);
                 if (d?.error === "Authentication required") { stopTick(); setTickPaused(true); return; }
@@ -2545,6 +2626,9 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 // status:"completed" in a 402 body both the review modal and the recharge
                 // modal would open simultaneously (inconsistent UI).
                 if (d?.needs_recharge === true || res.status === 402) { stopTick(); setShowRecharge(true); return; }
+                // The last minute already reached the server (e.g. a lost reply) — nothing
+                // is wrong; the next tick bills as usual.
+                if (res.status === 429 || d?.error === "tick_too_soon") return;
                 if (!res.ok && res.status !== 402) {
                     // Alert once only — stopTick so the interval doesn't spam the user.
                     // The orphan cron will auto-complete the session within 15 minutes.
@@ -2570,7 +2654,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             } finally {
                 tickInFlightRef.current = false;
             }
-        }, 60_000);
+        }
     }
 
     // 60s billing tick — user only. The server rejects non-owner tick calls (403);
@@ -2618,6 +2702,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     if (cancelled) return;
                     if (d?.error === "Authentication required") { stopTick(); setTickPaused(true); return; }
                     if (d?.needs_recharge === true || res.status === 402) { stopTick(); setShowRecharge(true); return; }
+                    if (res.status === 429 || d?.error === "tick_too_soon") { if (!cancelled) { stopTick(); startTick(); } return; }
                     // Guard non-401/402 server errors — same treatment as regular interval.
                     if (!res.ok) {
                         console.warn("[AppState tick] server error", res.status, d?.error);
@@ -2677,19 +2762,25 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
         return () => sub.remove();
     }, [status, onBack]);
 
+    const sx = { ...session, ...extra } as Session;
+    const minuteStep = minuteStepOf({ ...sx, rate_per_min: ratePerMin }, translationEnabled);
+
     // Per-second visual countdown synced from API tick
     useEffect(() => {
         if (remaining === null) { setDisplaySeconds(null); return; }
         // Clamp to 0 — server may return negative remaining_minutes (e.g. -0.5) when
         // balance is exactly zero; a negative value would render "-1:-30" in the timer.
-        const secs = Math.max(0, Math.round(remaining * 60));
+        // #281: `remaining` is in bought chat-minute units — a call minute uses
+        // (companion rate + call charge) ÷ chat price of them, a translated chat
+        // minute 1.1 (the web countdown does the same).
+        const secs = Math.max(0, Math.round((remaining / (minuteStep > 0 ? minuteStep : 1)) * 60));
         setDisplaySeconds(secs);
         if (countdownRef.current) clearInterval(countdownRef.current);
         countdownRef.current = setInterval(() => {
             setDisplaySeconds((prev) => (prev === null || prev <= 0 ? 0 : prev - 1));
         }, 1000);
         return () => { if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; } };
-    }, [remaining]);
+    }, [remaining, minuteStep]);
 
     // Wallet balance fetch removed — session billing is per-consultant recharge minutes,
     // not the general imotara_wallets INR balance. Balance shown via `remaining * rate`.
@@ -2858,7 +2949,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     const consultantTz = session.consultant_timezone || "Asia/Kolkata";
     const myTz = isConsultantView ? consultantTz : userTz;
     const theirTz = isConsultantView ? userTz : consultantTz;
-    const theirLabel = isConsultantView ? "User" : (session.connect_consultants?.display_name ?? "Companion");
+    const theirLabel = isConsultantView ? "The person" : (session.connect_consultants?.display_name ?? "Companion");
 
     return (
         <KeyboardAvoidingView
@@ -2887,8 +2978,11 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
                 </TouchableOpacity>
                 <View style={{ flex: 1 }}>
-                    <Text style={s.headerTitle}>{session.connect_consultants?.display_name ?? "Companion"}</Text>
-                    <Text style={[s.cardBio, { fontSize: 11 }]}>{isActive ? "Active" : isPending ? "Waiting…" : status}</Text>
+                    <Text style={s.headerTitle}>{isConsultantView ? "The person you're supporting" : (session.connect_consultants?.display_name ?? "Companion")}</Text>
+                    <Text style={[s.cardBio, { fontSize: 11 }]}>
+                        {isActive ? "Active" : isPending ? "Waiting…" : status}
+                        {isCallMode(sx.mode) ? ` · ${MODE_LABEL[sx.mode]}` : ""}
+                    </Text>
                 </View>
                 {isActive && (
                     <TouchableOpacity
@@ -2942,8 +3036,10 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                         {[
                             { label: "Elapsed",   value: formatDuration(elapsedSecs),                          bg: "rgba(245,158,11,0.12)", border: "rgba(245,158,11,0.3)",  text: "#f59e0b" },
                             { label: "Remaining", value: displaySeconds !== null ? formatDuration(displaySeconds) : "—", bg: isLow ? "rgba(248,113,113,0.12)" : "rgba(52,211,153,0.12)", border: isLow ? "rgba(248,113,113,0.3)" : "rgba(52,211,153,0.3)", text: isLow ? "#f87171" : "#34d399" },
+                            ...(isConsultantView ? [] : [
                             { label: "Used",      value: `${sym}${consumed.toFixed(2)}`,                       bg: "rgba(248,113,113,0.12)", border: "rgba(248,113,113,0.3)", text: "#f87171" },
                             { label: "Balance",   value: remaining !== null ? `${sym}${(Math.max(0, remaining) * rate).toFixed(2)}` : "—", bg: "rgba(139,92,246,0.12)", border: "rgba(139,92,246,0.3)", text: "#a78bfa" },
+                            ]),
                         ].map((m) => (
                             <View key={m.label} style={{ flex: 1, backgroundColor: m.bg, borderWidth: 1, borderColor: m.border, borderRadius: 10, padding: 6, alignItems: "center" }}>
                                 <Text style={{ fontSize: 8, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5, color: m.text, opacity: 0.7, marginBottom: 2 }}>{m.label}</Text>
@@ -2995,6 +3091,36 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     Waiting for companion to accept…
                 </Text>
             )}
+            {/* #281: the audio/video call opens in a full-screen call screen; the chat stays here */}
+            {isActive && isCallMode(sx.mode) && (
+                <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={sx.mode === "video" ? "Join the video call" : "Join the audio call"}
+                    onPress={() => setCallOpen(true)}
+                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginHorizontal: 12, marginTop: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.primary }}>
+                    <Ionicons name={sx.mode === "video" ? "videocam" : "call"} size={16} color="#fff" />
+                    <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700" }}>
+                        {sx.mode === "video" ? "Join video call" : "Join audio call"}
+                    </Text>
+                </TouchableOpacity>
+            )}
+            {isActive && isCallMode(sx.mode) && (
+                <Text style={{ textAlign: "center", color: colors.textSecondary, fontSize: 10, paddingTop: 4 }}>
+                    Calls are never recorded. You can keep writing here during the call.
+                </Text>
+            )}
+            {/* #282: session notes — each person says yes for themselves */}
+            {(isPending || isActive) && (
+                <NotesConsentBar
+                    sessionId={session.id}
+                    isUser={!isConsultantView}
+                    mode={sx.mode ?? "chat"}
+                    notes={sx as NotesFields}
+                    onChange={mergeExtra as (n: Partial<NotesFields>) => void}
+                    accessToken={accessToken}
+                    colors={colors}
+                />
+            )}
             {tickPaused && isActive && (
                 <View style={{ backgroundColor: "#92400e22", borderBottomWidth: 1, borderColor: "#f59e0b44", paddingVertical: 6, paddingHorizontal: 16 }}>
                     <Text style={{ color: colors.warning, fontSize: 11, textAlign: "center" }}>
@@ -3019,7 +3145,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             )}
             {isCompleted && (
                 <View style={{ padding: 10, alignItems: "center", backgroundColor: "rgba(148,163,184,0.08)" }}>
-                    <Text style={s.cardBio}>Session completed · {minutesUsed} min</Text>
+                    <Text style={s.cardBio}>Session completed · {minutesUsed} min{isCallMode(sx.mode) ? ` · ${MODE_LABEL[sx.mode]}` : ""}</Text>
                     {!showReview && !reviewSubmitted && !isConsultantView && (
                         <TouchableOpacity onPress={() => setShowReview(true)}>
                             <Text style={{ color: colors.primary, fontSize: 12, marginTop: 4 }}>Leave a review</Text>
@@ -3034,6 +3160,18 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 data={messages}
                 keyExtractor={(m) => m.id}
                 contentContainerStyle={{ padding: 12, gap: 8 }}
+                ListHeaderComponent={isCompleted ? (
+                    <NotesAfterSession
+                        sessionId={session.id}
+                        isUser={!isConsultantView}
+                        otherLabel={isConsultantView ? "the person" : (session.connect_consultants?.display_name ?? "Companion")}
+                        status={sx.notes_status}
+                        onEmergency={() => setShowEmergency(true)}
+                        onDeleted={() => mergeExtra({ notes_status: "deleted" })}
+                        accessToken={accessToken}
+                        colors={colors}
+                    />
+                ) : undefined}
                 renderItem={({ item: m }) => {
                     const isMe = m.sender_id === userId;
 
@@ -3274,6 +3412,22 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
 
             {/* Emergency modal */}
             <EmergencyModal visible={showEmergency} onClose={() => setShowEmergency(false)} colors={colors} />
+
+            {/* #281: the call screen (full screen, above the chat) */}
+            {isCallMode(sx.mode) && (
+                <CallScreenModal
+                    visible={callOpen && isActive}
+                    sessionId={session.id}
+                    mode={sx.mode}
+                    role={isConsultantView ? "companion" : "user"}
+                    otherLabel={isConsultantView ? "the person" : (session.connect_consultants?.display_name ?? "your companion")}
+                    accessToken={accessToken}
+                    colors={colors}
+                    insets={insets}
+                    lowTimeSecs={!isConsultantView && displaySeconds !== null && displaySeconds <= 120 ? displaySeconds : null}
+                    onClose={closeCall}
+                />
+            )}
 
             {/* Review modal */}
             <Modal visible={showReview} transparent animationType="fade" onRequestClose={() => setShowReview(false)}>
@@ -4257,7 +4411,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                                     <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 12 }}>{initial}</Text>
                                                 </View>
                                                 <Text style={[s.cardBio, { fontSize: 12, flex: 1 }]}>
-                                                    {displayName} · {new Date(h.created_at).toLocaleDateString()} · {h.type} · {Math.round(h.minutes_used ?? 0)} min
+                                                    {displayName} · {new Date(h.created_at).toLocaleDateString()} · {MODE_LABEL[((h as { mode?: string }).mode ?? "chat") as keyof typeof MODE_LABEL] ?? "Chat"} · {h.type} · {Math.round(h.minutes_used ?? 0)} min
                                                     {(() => {
                                                         // #261: what was actually credited — the platform fee is
                                                         // per companion and never shown to them.
@@ -4601,6 +4755,22 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     // Step 2
     const [bio, setBio] = useState("");
     const [ratePerMin, setRatePerMin] = useState("10");
+    // #281: audio / video prices (only when calls are switched on server-side)
+    const [rateAudio, setRateAudio] = useState("");
+    const [rateVideo, setRateVideo] = useState("");
+    const [callsOn, setCallsOn] = useState(false);
+    useEffect(() => {
+        let active = true;
+        cfetch(buildApiUrl("/api/connect/consultants"))
+            .then((r) => r.json())
+            .then((d) => { if (active) setCallsOn(d?.calls_enabled === true); })
+            .catch(() => {});
+        return () => { active = false; };
+    }, []);
+    // Calls switched off ⇒ drop any audio/video choice.
+    useEffect(() => {
+        if (!callsOn) setSessionTypes((prev) => prev.filter((k) => k !== "audio" && k !== "video"));
+    }, [callsOn]);
     const [currencyCode, setCurrencyCode] = useState("INR");
     const [availSlots, setAvailSlots] = useState<AvailWindow[]>([
         { days: [], months: [], start: "09:00", end: "21:00", timezone: "Asia/Kolkata", year: "Ongoing" },
@@ -4777,6 +4947,8 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                     languages,
                     session_types:        sessionTypes,
                     rate_per_min:         parseFloat(ratePerMin),
+                    ...(sessionTypes.includes("audio") ? { rate_per_min_audio: Number(rateAudio) } : {}),
+                    ...(sessionTypes.includes("video") ? { rate_per_min_video: Number(rateVideo) } : {}),
                     currency_code:        currencyCode,
                     availability_windows: availWindows.length > 0 ? availWindows : null,
                     availability_note:    availNote,
@@ -4806,7 +4978,11 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
         expertiseTags.length > 0 && languages.length > 0 && sessionTypes.length > 0 &&
         contactEmail.trim().length > 0 && emailValid && phoneValid;
     const rateValid = !isNaN(rateNum) && rateNum >= 0 && rateNum <= 10000 && (rateNum === 0 || Number.isInteger(rateNum));
-    const step2Valid = bio.trim().length >= 30 && bio.trim().length <= 500 && rateValid;
+    // #281: a call price is a whole number of 1 or more, and calls need a paid chat price.
+    const callRateOk = (v: string) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 10000;
+    const callRatesValid = (["audio", "video"] as const).every((m) =>
+        !sessionTypes.includes(m) || (callRateOk(m === "audio" ? rateAudio : rateVideo) && rateNum > 0));
+    const step2Valid = bio.trim().length >= 30 && bio.trim().length <= 500 && rateValid && callRatesValid;
     const requiredDocs = (["selfie", "photo_id", "address_proof", "age_proof"] as DocKey[]);
     const docsValid = requiredDocs.every(k => k === "selfie" ? (selfieFromProfile || docs.selfie !== null) : docs[k] !== null);
     let step3Valid = false;
@@ -5064,7 +5240,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 Session Types * <Text style={{ fontWeight: "400", color: colors.textSecondary }}>(choose all you can offer)</Text>
                             </Text>
                             {SESSION_TYPE_OPTIONS.map((opt) => {
-                                const locked = (opt as any).phase > 1;
+                                const locked = (opt as any).phase > 1 && !(callsOn && (opt.key === "audio" || opt.key === "video"));
                                 const active = !locked && sessionTypes.includes(opt.key);
                                 return (
                                     <TouchableOpacity
@@ -5132,6 +5308,30 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 <Text style={{ fontSize: 11, color: colors.success, marginTop: -2, marginBottom: 6 }}>
                                     Your sessions will be free — users won&apos;t be asked to pay anything.
                                 </Text>
+                            )}
+                            {(sessionTypes.includes("audio") || sessionTypes.includes("video")) && (
+                                <View style={{ marginBottom: 8 }}>
+                                    {(["audio", "video"] as const).filter((m) => sessionTypes.includes(m)).map((m) => {
+                                        const v = m === "audio" ? rateAudio : rateVideo;
+                                        return (
+                                            <View key={m} style={{ marginBottom: 6 }}>
+                                                <Text style={[s.cardBio, { marginBottom: 4, fontWeight: "600" }]}>{m === "audio" ? "Audio call" : "Video call"} price per minute *</Text>
+                                                <TextInput style={s.messageInput}
+                                                    value={v} onChangeText={m === "audio" ? setRateAudio : setRateVideo}
+                                                    keyboardType="number-pad" placeholder="e.g. 10" placeholderTextColor={colors.textSecondary} />
+                                                {v.trim().length > 0 && !callRateOk(v) && (
+                                                    <Text style={{ fontSize: 11, color: "#ef4444", marginTop: 2 }}>Enter a whole number from 1 to 10,000</Text>
+                                                )}
+                                            </View>
+                                        );
+                                    })}
+                                    {!(rateNum > 0) && (
+                                        <Text style={{ fontSize: 11, color: "#ef4444", marginBottom: 4 }}>Audio and video calls need a chat price of 1 or more.</Text>
+                                    )}
+                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+                                        Your price is what you earn on, as for chat. Users also pay a small call charge for the calling service, shown to them before they buy. Calls are never recorded.
+                                    </Text>
+                                </View>
                             )}
                             <Text style={[s.cardBio, { marginBottom: 6, fontSize: 11 }]}>Currency</Text>
                             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
@@ -5416,6 +5616,8 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             <RRow label="Session Types"  value={sessionTypes.map(k => SESSION_TYPE_OPTIONS.find(o=>o.key===k)?.label ?? k).join(", ")} colors={colors} />
                             <RRow label="Bio"            value={bio.length > 120 ? bio.slice(0,120)+"…" : bio}              colors={colors} />
                             <RRow label="Rate"           value={`${ratePerMin} ${currencyCode}/min (users pay)`} colors={colors} />
+                            {sessionTypes.includes("audio") && <RRow label="Audio call" value={`${rateAudio} ${currencyCode}/min`} colors={colors} />}
+                            {sessionTypes.includes("video") && <RRow label="Video call" value={`${rateVideo} ${currencyCode}/min`} colors={colors} />}
                             <RRow label="Availability"   value={availSlots.filter(sl=>sl.days.length>0).map(sl=>`${sl.days.map(d=>d.slice(0,3)).join(",")} ${sl.start}–${sl.end} (${sl.timezone})`).join(" | ")} colors={colors} />
                             <RRow label="Payout Method"  value={payoutMethod}                                               colors={colors} />
                         </View>

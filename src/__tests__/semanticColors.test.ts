@@ -119,6 +119,7 @@ describe("every semantic accent is readable in its own theme", () => {
     const FIXED_DARK_BACKDROP = new Set([
       "src/components/tv/TvPhoneSignIn.tsx", // #290 TV-only QR sign-in, rgba(10,8,20,0.94) behind it
       "src/components/tv/TvVoiceFirst.tsx", // #290 TV-only voice-first screen, always on the dark night picture
+      "src/screens/connect/calls/CallScreenModal.tsx", // #281 full-screen call, always on a black backdrop (video)
     ]);
 
     for (const file of walk(path.join(process.cwd(), "src"))) {
