@@ -1,4 +1,6 @@
 // src/screens/ChatScreen.tsx
+import { continuityNoteText } from "../lib/chat/continuityNote";
+import { useCloudBackup } from "../lib/cloudBackup";
 import { onPersonalDataChanged } from "../lib/personalData";
 import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
 import { firstVisitDay, localDay, noteMessageSent, tallyFunnel } from "../lib/analytics/visitTally";
@@ -1446,7 +1448,7 @@ function MessageBubble({
 
       {!isUser && showContinuityNote && (
         <Text style={{ fontSize: 11, color: colors.textPrimary, marginTop: 6, opacity: 0.7 }}>
-          This conversation is now part of your Emotion History.
+          {continuityNoteText(lang)}
         </Text>
       )}
     </>
@@ -3317,6 +3319,8 @@ export default function ChatScreen() {
   const pastFirstDayRef = useRef(false);
   const [capsuleGone, setCapsuleGone] = useState<ReadonlySet<string>>(() => new Set());
   const [bellOpen, setBellOpen] = useState(false);
+  // #214b ③ (owner 21 Dec 2026, same as the website): ⓘ beside the name → all 6 'why different' points.
+  const [whyOpen, setWhyOpen] = useState(false);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -3800,7 +3804,8 @@ export default function ChatScreen() {
     const id = setInterval(() => setSyncDotNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, [hasUnsynced]);
-  const syncDot = useMemo(() => syncDotState(history, lastSyncStatus, Math.max(syncDotNow, Date.now())), [history, lastSyncStatus, syncDotNow]);
+  const [cloudBackupOnForDot] = useCloudBackup();
+  const syncDot = useMemo(() => syncDotState(history, lastSyncStatus, Math.max(syncDotNow, Date.now()), cloudBackupOnForDot), [history, lastSyncStatus, syncDotNow, cloudBackupOnForDot]);
 
   const showRecentlySyncedPulse = useMemo(() => {
     if (recentlySyncedAt == null) return false;
@@ -6372,6 +6377,20 @@ export default function ChatScreen() {
 {/* AI mode badge moved to ⋯ overflow menu — technical label not needed in default header */}
           </TouchableOpacity>
 
+          {/* #214b ③: ⓘ → "Why Imotara is different" card (approved wording, chat language). Not on TV —
+              the TV keeps the same points in its 🔔 tips (owner 20 Dec). */}
+          {!Platform.isTV && (
+            <TouchableOpacity
+              onPress={() => { haptic.tap(); setWhyOpen(true); }}
+              accessibilityRole="button"
+              accessibilityLabel={getDifferentStrings(chatSurface).tipTitle}
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+              style={{ flexShrink: 0, width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", marginLeft: 4, marginRight: 8 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: "700", color: colors.textSecondary, lineHeight: 13 }}>i</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Current plan — a compact TEXT badge, deliberately NOT a fourth
               button: the buttons row below is capped at 3 to stop the header
               overflowing on narrow phones, and a bordered pill would push it
@@ -7971,13 +7990,49 @@ export default function ChatScreen() {
         />
       ) : null}
       {/* 🔔 the sheet (owner 18 Dec 2026, E) — the tucked-away capsules, each with its own buttons */}
+      {/* #214b ③ card */}
+      <Modal visible={whyOpen} transparent animationType="fade" onRequestClose={() => setWhyOpen(false)}>
+        {(() => {
+          const t = getDifferentStrings(chatSurface);
+          const rtl = isRtlLang(chatSurface);
+          const align = { writingDirection: rtl ? "rtl" as const : "ltr" as const, textAlign: rtl ? "right" as const : "left" as const };
+          return (
+            <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setWhyOpen(false)} accessibilityRole="button" accessibilityLabel={t.close}>
+              <Pressable
+                onPress={() => {}}
+                testID="why-different-card"
+                style={{ marginTop: insets.top + 56, marginHorizontal: 10, ...(winWidth >= 768 ? { width: 440, maxWidth: winWidth - 20, alignSelf: rtl ? "flex-end" as const : "flex-start" as const } : {}), maxHeight: "75%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? "#16131f" : "#ffffff", padding: 14 }}
+              >
+                <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", marginBottom: 6 }}>
+                  <Text style={[{ flex: 1, fontSize: 14, fontWeight: "700", color: colors.textPrimary }, align]}>{t.tipTitle}</Text>
+                  <TouchableOpacity onPress={() => setWhyOpen(false)} accessibilityRole="button" accessibilityLabel={t.close} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                    <Text style={{ fontSize: 16, color: colors.textSecondary }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+                <ScrollView>
+                  <Text style={[{ fontSize: 12, color: colors.textSecondary, marginBottom: 10, lineHeight: 18 }, align]}>{t.welcome}</Text>
+                  {t.tips.map((tip, i) => (
+                    <View key={i} style={{ flexDirection: rtl ? "row-reverse" : "row", gap: 8, marginBottom: 6 }}>
+                      <Text style={{ fontSize: 12, color: colors.indigo }}>•</Text>
+                      <Text style={[{ flex: 1, fontSize: 12, color: colors.textPrimary, lineHeight: 18 }, align]}>{tip}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </Pressable>
+            </Pressable>
+          );
+        })()}
+      </Modal>
+
       <Modal visible={bellOpen && bellItems.length > 0} transparent animationType="fade" onRequestClose={() => setBellOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close} {...tvNotFocusable}>
           <Pressable
             {...tvNotFocusable}
             onPress={() => {}}
             testID="capsule-bell-sheet"
-            style={{ marginTop: insets.top + 56, marginHorizontal: 10, maxHeight: "70%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? "#16131f" : "#ffffff", paddingTop: 10, paddingBottom: 6 }} // solid — never see-through
+            // #267 H: on iPad / wide screens the sheet stretched across the whole screen — keep it a phone-sized
+            // panel under the 🔔 (right; left in right-to-left languages). Phones unchanged.
+            style={{ marginTop: insets.top + 56, marginHorizontal: 10, ...(winWidth >= 768 ? { width: 440, maxWidth: winWidth - 20, alignSelf: isRtlLang(chatSurface) ? "flex-start" as const : "flex-end" as const } : {}), maxHeight: "70%", borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? "#16131f" : "#ffffff", paddingTop: 10, paddingBottom: 6 }} // solid — never see-through
           >
             <View style={{ flexDirection: isRtlLang(chatSurface) ? "row-reverse" : "row", alignItems: "center", paddingHorizontal: 14, marginBottom: 8 }}>
               <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: colors.textPrimary, writingDirection: isRtlLang(chatSurface) ? "rtl" : "ltr", textAlign: isRtlLang(chatSurface) ? "right" : "left" }}>{capsuleUi.bellLabel}</Text>

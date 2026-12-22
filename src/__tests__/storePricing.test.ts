@@ -13,7 +13,7 @@
  * headline assertion is the one that would have caught it:
  * `a subscription WITH a free trial still shows the recurring price`.
  */
-import { readStorePricing, humanPeriod, introNote } from "../payments/storePricing";
+import { readStorePricing, humanPeriod, introNote, iosSubscriptionGroup } from "../payments/storePricing";
 
 /** A Play subscription. `phases` is ordered: introductory first, recurring last. */
 const play = (phases: Array<{ formattedPrice: string; priceAmountMicros: number; billingPeriod: string }>) => ({
@@ -82,13 +82,36 @@ describe("iOS / StoreKit, and one-time products", () => {
         expect(p.intro).toBeUndefined();
     });
 
-    it("an introductory offer is read when expo-iap surfaces one", () => {
-        const p = readStorePricing(
-            { displayPrice: "$59.99", introductoryPrice: { displayPrice: "$29.99", price: 29.99, periodIso: "P1Y" } },
-            1299,
-        );
-        expect(p.regular).toBe("$59.99");
+    // #267 D: expo-iap 3's real iOS shape — subscriptionInfoIOS.introductoryOffer.
+    const IOS_FREE_WEEK = {
+        displayPrice: "₹149.00",
+        subscriptionInfoIOS: {
+            subscriptionGroupId: "21512345",
+            introductoryOffer: { displayPrice: "₹0.00", id: "", paymentMode: "free-trial", period: { unit: "day", value: 7 }, periodCount: 1, price: 0, type: "introductory" },
+        },
+    };
+
+    it("iOS: the free week shows when StoreKit says this person is eligible", () => {
+        const p = readStorePricing(IOS_FREE_WEEK, 149, true);
+        expect(p.regular).toBe("₹149.00");
+        expect(p.introIsFree).toBe(true);
+        expect(introNote(p)).toBe("Free for the first 7 days, then ₹149.00");
+    });
+
+    it("iOS: no free-week line when not eligible, or eligibility not known yet", () => {
+        expect(introNote(readStorePricing(IOS_FREE_WEEK, 149, false))).toBeUndefined();
+        expect(introNote(readStorePricing(IOS_FREE_WEEK, 149))).toBeUndefined();
+        expect(readStorePricing(IOS_FREE_WEEK, 149).regular).toBe("₹149.00");
+    });
+
+    it("iOS: a paid intro (pay up front, 1 year) reads as a price, never as free", () => {
+        const p = readStorePricing({ displayPrice: "$59.99", subscriptionInfoIOS: { subscriptionGroupId: "g", introductoryOffer: { displayPrice: "$29.99", paymentMode: "pay-up-front", period: { unit: "year", value: 1 }, periodCount: 1, price: 29.99, type: "introductory" } } }, 1299, true);
         expect(introNote(p)).toBe("$29.99 for the first year, then $59.99");
+    });
+
+    it("iOS: the subscription group is read for the eligibility check", () => {
+        expect(iosSubscriptionGroup(IOS_FREE_WEEK)).toBe("21512345");
+        expect(iosSubscriptionGroup({ displayPrice: "$1" })).toBeUndefined();
     });
 
     it("an unrecognised intro shape is ignored rather than guessed at", () => {

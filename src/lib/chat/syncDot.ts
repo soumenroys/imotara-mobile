@@ -16,7 +16,10 @@ export function syncDotState(
   history: ReadonlyArray<{ isSynced?: boolean; timestamp?: number }>,
   lastSyncStatus: string | null | undefined,
   now: number,
+  /** #267 B: with cloud backup OFF nothing is meant to reach the cloud — never "behind". */
+  backupOn: boolean = true,
 ): SyncDot {
+  if (!backupOn) return "ok";
   const behind = history.some((h) => !h.isSynced && typeof h.timestamp === "number" && now - h.timestamp > SYNC_BEHIND_AFTER_MS);
   if (behind) return "behind";
   if ((lastSyncStatus || "").toLowerCase().includes("failed")) return "failed";

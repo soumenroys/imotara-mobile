@@ -7,6 +7,8 @@ export function normalizeReplyPunctuation(text: string): string {
   return text
     .replace(/‘|’/g, "'")
     .replace(/“|”/g, '"')
-    .replace(/—/g, " - ")
+    // #267 G (19 Dec, Hindi): "शब्द — शब्द" became "शब्द  -  शब्द" (double spaces) and "शब्द—शब्द" / "शब्द— शब्द"
+    // came out uneven. Spaces/tabs around the dash collapse to exactly one each side; line breaks are kept.
+    .replace(/[ \t]*—[ \t]*/g, " - ")
     .replace(/–/g, "-");
 }

@@ -5802,6 +5802,7 @@ function SettingsScreenContent() {
                 <UpgradeSheet
                     visible={true}
                     onClose={() => setShowUpgradeSheet(false)}
+                    onBackToChat={() => navigation.navigate("Chat")}
                     currentTier={licenseTier ?? null}
                     onPurchaseComplete={async () => {
                         await refreshLicense();

@@ -32,7 +32,7 @@ import {
     Linking,
 } from "react-native";
 import type { Purchase, Product, ProductSubscription } from "expo-iap";
-import { readStorePricing, introNote, storePaidPrice, androidOfferToken } from "../../payments/storePricing";
+import { readStorePricing, introNote, storePaidPrice, androidOfferToken, iosSubscriptionGroup } from "../../payments/storePricing";
 import { storeSkuFor } from "../../payments/upgradePlans";
 import {
     classifyAndroidVerifyResponse,
@@ -45,6 +45,8 @@ let _iapMod: typeof import("expo-iap") | null = null;
 try { _iapMod = require("expo-iap"); } catch { /* not available in dev builds */ }
 const useIAP: typeof import("expo-iap")["useIAP"] = _iapMod?.useIAP ?? (() => ({ connected: false, products: [], subscriptions: [], availablePurchases: [], currentPurchase: undefined, currentPurchaseError: undefined, finishTransaction: async () => {}, getProducts: async () => {}, getSubscriptions: async () => {}, requestPurchase: async () => {}, requestSubscription: async () => {} } as any));
 const getAvailablePurchases: typeof import("expo-iap")["getAvailablePurchases"] = _iapMod?.getAvailablePurchases ?? (async () => []);
+// #267 D: StoreKit's "may this person still get the free week?" — iOS only; missing ⇒ never shown.
+const isEligibleForIntroOfferIOS: ((groupId: string) => Promise<boolean>) | undefined = (_iapMod as any)?.isEligibleForIntroOfferIOS;
 import { useColors } from "../../theme/ThemeContext";
 import { useAuth } from "../../auth/AuthContext";
 import { supabase } from "../../lib/supabase/client";
@@ -70,6 +72,9 @@ type Props = {
     onClose: () => void;
     onPurchaseComplete: () => Promise<void>;
     currentTier?: string | null;
+    /** #267 A: where "Back to chat" after a purchase goes. Opened from Settings or a panel ⇒ the
+     *  caller takes the person to the chat; without it the sheet only closes (already on the chat). */
+    onBackToChat?: () => void;
 };
 
 // ── Shared fetch helper ───────────────────────────────────────────────────────
@@ -186,7 +191,7 @@ async function pollLicenseStatus(
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, currentTier }: Props) {
+export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, currentTier, onBackToChat }: Props) {
     const colors = useColors();
     const { signInWithGoogle, signInWithApple, appleSignInAvailable } = useAuth();
     const [period, setPeriod] = useState<PlanPeriod>("monthly");
@@ -511,13 +516,33 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
     // Keep ref current so onPurchaseSuccess can read the price (same pattern as handleRestoreRef).
     storeProductRef.current = storeProduct;
 
+    // #267 D: ask StoreKit once per subscription group whether this person may still get the
+    // introductory offer (the free week). Until it answers — or if it fails — no free-week line.
+    const [introEligibleByGroup, setIntroEligibleByGroup] = useState<Record<string, boolean>>({});
+    useEffect(() => {
+        if (Platform.OS !== "ios" || !isEligibleForIntroOfferIOS) return;
+        const groups = [...new Set(subscriptions.map((p) => iosSubscriptionGroup(p)).filter((g): g is string => !!g))]
+            .filter((g) => !(g in introEligibleByGroup));
+        if (groups.length === 0) return;
+        let alive = true;
+        for (const g of groups) {
+            isEligibleForIntroOfferIOS(g)
+                .then((ok) => { if (alive) setIntroEligibleByGroup((m) => ({ ...m, [g]: ok === true })); })
+                .catch(() => { if (alive) setIntroEligibleByGroup((m) => ({ ...m, [g]: false })); });
+        }
+        return () => { alive = false; };
+    }, [subscriptions, introEligibleByGroup]);
+
     /**
      * 💰 Prices come from the STORE on both platforms — see
      * `src/payments/storePricing.ts` for why, and for the pricing-phase trap
      * that made "Free" render as the plan's price.
      */
-    const pricingFor = (sku: string, fallbackInr: number) =>
-        readStorePricing(storeProduct(sku), fallbackInr);
+    const pricingFor = (sku: string, fallbackInr: number) => {
+        const product = storeProduct(sku);
+        const group = iosSubscriptionGroup(product);
+        return readStorePricing(product, fallbackInr, group ? introEligibleByGroup[group] : undefined);
+    };
 
     /**
      * 🔴 ONLY OFFER WHAT THE STORE WILL ACTUALLY SELL.
@@ -944,7 +969,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                                 : `Welcome to ${purchaseSuccess.tierName}. Enjoy unlimited replies and everything that comes with it.`}
                         </Text>
                         <TouchableOpacity
-                            onPress={() => { setPurchaseSuccess(null); onClose(); }}
+                            onPress={() => { setPurchaseSuccess(null); onClose(); onBackToChat?.(); }}
                             style={{ paddingHorizontal: 28, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.primary }}
                         >
                             <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>Back to chat</Text>

@@ -318,6 +318,7 @@ export function PlanSupportQuickPanel({
           <UpgradeSheet
             visible
             onClose={() => setShowUpgrade(false)}
+            onBackToChat={onClose}
             currentTier={licenseTier ?? null}
             onPurchaseComplete={async () => {
               setShowUpgrade(false);

@@ -1348,6 +1348,13 @@ function HistoryScreenContent() {
                                 )}
                                 {(unsyncedCount > 0 || hasUnsyncedChanges) && (
                                     <View style={{ marginBottom: 8 }}>
+                                        {/* #267 B: with cloud backup OFF nothing is ever saved to the cloud, so a
+                                            countdown ("Will save in ~8s") and an "unsynced" count were untrue. */}
+                                        {!cloudBackupOn ? (
+                                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+                                                Cloud backup is off — your chats stay on this phone. Turn on “Back up my chats to Imotara's cloud” in Settings to keep a copy.
+                                            </Text>
+                                        ) : (<>
                                         <Text style={{ fontSize: 11, color: hasSyncError ? "#fecaca" : colors.textSecondary, fontWeight: hasSyncError ? "600" : "400" }}>
                                             Unsynced messages on this device: {unsyncedCount}
                                         </Text>
@@ -1358,12 +1365,13 @@ function HistoryScreenContent() {
                                                     ? `Will save in ~${autoSyncDelaySeconds}s when online.`
                                                     : "Tap to back up now."}
                                         </Text>
-                                        <AppButton title={retryLabel} onPress={handleRetrySync}
+                                        </>)}
+                                        {cloudBackupOn && <AppButton title={retryLabel} onPress={handleRetrySync}
                                             disabled={isSyncing || !canCloudSync || (!hasUnsyncedChanges && !hasSyncError)}
                                             variant="primary" size="sm"
                                             style={{ alignSelf: "flex-start", marginTop: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, opacity: isSyncing || !canCloudSync ? 0.7 : 1 }}
                                             textStyle={{ fontSize: 11, fontWeight: "600", color: colors.textPrimary }}
-                                        />
+                                        />}
                                         <TouchableOpacity onPress={() => setShowAssistantReplies(!showAssistantReplies)}
                                             style={{ marginTop: 10, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", backgroundColor: showAssistantReplies ? "rgba(56,189,248,0.14)" : "rgba(148,163,184,0.10)" }}>
                                             <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showAssistantReplies ? "Hide assistant replies" : "Show assistant replies"}</Text>

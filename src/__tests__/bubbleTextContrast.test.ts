@@ -88,7 +88,7 @@ describe("the screen actually uses it", () => {
     it("the continuity note does too", () => {
         const note = chat.slice(chat.indexOf("showContinuityNote && ("));
         expect(note.slice(0, 260)).toMatch(/color: colors\.textPrimary, marginTop: 6, opacity: 0\.7/);
-        expect(note.slice(0, 260)).toContain("Emotion History");
+        expect(note.slice(0, 260)).toContain("continuityNoteText(lang)"); // #267 C: 22 languages, not English-only
     });
 
     it("0.65 is not quietly substituted — it measures 4.50 in dark", () => {

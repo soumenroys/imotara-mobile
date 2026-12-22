@@ -60,7 +60,7 @@ export function androidOfferToken(product: any): string | undefined {
 }
 
 /** Read one product's pricing out of whatever shape the platform handed us. */
-export function readStorePricing(product: any, fallbackInr: number): StorePricing {
+export function readStorePricing(product: any, fallbackInr: number, introEligible?: boolean): StorePricing {
     const miss: StorePricing = { regular: `₹${fallbackInr}`, fromStore: false };
     if (!product) return miss;
 
@@ -88,15 +88,39 @@ export function readStorePricing(product: any, fallbackInr: number): StorePricin
 
     // ── iOS / StoreKit, and one-time products on both platforms ─────────────
     if (!product.displayPrice) return miss;
-    const io = product?.introductoryPrice ?? product?.subscriptionInfo?.introductoryOffer;
-    const intro = typeof io === "string" ? io : io?.displayPrice;
+    // #267 D (19 Dec 2026 tests: the iPhone plans screen never mentioned the free week): expo-iap 3
+    // puts StoreKit's introductory offer at `subscriptionInfoIOS.introductoryOffer` — the two names
+    // read before (`introductoryPrice`, `subscriptionInfo`) do not exist, so the line never showed.
+    // Apple sends the offer to EVERYONE; whether THIS person may still get it is `introEligible`
+    // (StoreKit's eligibility check, done by the caller). Not known yet or not eligible ⇒ no line.
+    const io = iosIntroOffer(product);
+    const showIntro = io !== undefined && introEligible === true;
     return {
         regular: product.displayPrice,
-        intro: typeof intro === "string" ? intro : undefined,
-        introIsFree: io && typeof io !== "string" ? Number(io.price ?? -1) === 0 : undefined,
-        introPeriod: io && typeof io !== "string" ? io.periodIso ?? io.period : undefined,
+        intro: showIntro ? io.displayPrice : undefined,
+        introIsFree: showIntro ? io.isFree : undefined,
+        introPeriod: showIntro ? io.periodIso : undefined,
         fromStore: true,
     };
+}
+
+/** StoreKit's introductory offer as expo-iap 3 reports it; undefined when there is none. */
+export function iosIntroOffer(product: any): { displayPrice: string; isFree: boolean; periodIso?: string } | undefined {
+    const o = product?.subscriptionInfoIOS?.introductoryOffer;
+    if (!o || typeof o.displayPrice !== "string") return undefined;
+    const unit = ({ day: "D", week: "W", month: "M", year: "Y" } as Record<string, string>)[String(o.period?.unit ?? "")];
+    const n = Number(o.period?.value ?? 0) * Math.max(1, Number(o.periodCount ?? 1));
+    return {
+        displayPrice: o.displayPrice,
+        isFree: o.paymentMode === "free-trial" || Number(o.price ?? -1) === 0,
+        periodIso: unit && Number.isFinite(n) && n > 0 ? `P${n}${unit}` : undefined,
+    };
+}
+
+/** The App Store subscription group of a product (for the eligibility check). */
+export function iosSubscriptionGroup(product: any): string | undefined {
+    const g = product?.subscriptionInfoIOS?.subscriptionGroupId;
+    return typeof g === "string" && g.length > 0 ? g : undefined;
 }
 
 /** "P1Y" → "the first year". Returns undefined for anything unrecognised. */
