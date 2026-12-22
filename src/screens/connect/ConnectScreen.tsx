@@ -2,6 +2,7 @@
 // Imotara Connect — human consultancy marketplace for mobile.
 // All sub-views are managed with local state to avoid a nested stack navigator.
 
+import { ensureConnectPushPermission } from "./connectPushPermission";
 import { openEmailSignIn } from "../../auth/emailSignInBus";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -898,7 +899,7 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                                     ) : null;
                                 })()}
                                 <Text style={[s.ratingText, { marginTop: 2 }]}>
-                                    ★ {c.rating_avg > 0 ? c.rating_avg.toFixed(1) : "New"} · {c.sessions_completed} sessions
+                                    ★ {c.rating_avg > 0 ? c.rating_avg.toFixed(1) : "New"} · {c.sessions_completed} {c.sessions_completed === 1 ? "session" : "sessions"}
                                 </Text>
                                 {c.bio && (
                                     <Text style={[s.cardBio, { marginTop: 4 }]} numberOfLines={2}>{c.bio}</Text>
@@ -1698,7 +1699,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                         )}
                     </View>
                     <Text style={[s.ratingText, { fontSize: 13, marginTop: 4 }]}>
-                        ★ {c.rating_avg > 0 ? c.rating_avg.toFixed(1) : "New"} · {c.sessions_completed} sessions
+                        ★ {c.rating_avg > 0 ? c.rating_avg.toFixed(1) : "New"} · {c.sessions_completed} {c.sessions_completed === 1 ? "session" : "sessions"}
                     </Text>
                 </View>
 
@@ -2767,7 +2768,8 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
 
     // Per-second visual countdown synced from API tick
     useEffect(() => {
-        if (remaining === null) { setDisplaySeconds(null); return; }
+        // #305: a call whose price has not arrived yet ⇒ "—", never a chat-rate figure.
+        if (remaining === null || minuteStep === 0) { setDisplaySeconds(null); return; }
         // Clamp to 0 — server may return negative remaining_minutes (e.g. -0.5) when
         // balance is exactly zero; a negative value would render "-1:-30" in the timer.
         // #281: `remaining` is in bought chat-minute units — a call minute uses
@@ -3537,8 +3539,8 @@ async function registerUserPushToken(accessToken: string) {
     if (Platform.OS === "web") return;
     try {
         const Notifications = require("expo-notifications");
-        const { status } = await Notifications.requestPermissionsAsync();
-        if (status !== "granted") return;
+        // #305 (7): one shared ask — never a second prompt after a No.
+        if (!(await ensureConnectPushPermission(Notifications))) return;
         const Constants = require("expo-constants");
         const projectId = Constants.default?.expoConfig?.extra?.eas?.projectId
             ?? Constants.expoConfig?.extra?.eas?.projectId;
@@ -3558,8 +3560,8 @@ async function registerConnectPushToken(token: string | null) {
     if (!token || Platform.OS === "web") return;
     try {
         const Notifications = require("expo-notifications");
-        const { status } = await Notifications.requestPermissionsAsync();
-        if (status !== "granted") return;
+        // #305 (7): one shared ask — never a second prompt after a No.
+        if (!(await ensureConnectPushPermission(Notifications))) return;
         const Constants = require("expo-constants");
         const projectId = Constants.default?.expoConfig?.extra?.eas?.projectId
             ?? Constants.expoConfig?.extra?.eas?.projectId;
@@ -4235,6 +4237,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                 const userEmail = req.user_preview?.email ?? null;
                                 const userInitial = userEmail ? userEmail.charAt(0).toUpperCase() : "?";
                                 const userDisplayName = userEmail ? userEmail.split("@")[0] : "Anonymous user";
+                                const reqMode = (req as { mode?: string | null }).mode ?? "chat";
                                 return (
                                     <View key={req.id} style={[s.card, { marginBottom: 10 }]}>
                                         {/* User preview */}
@@ -4247,6 +4250,10 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                                 <Text style={[s.cardBio, { fontSize: 11 }]}>
                                                     {req.type === "instant" ? "Instant" : "Scheduled"}{" · "}
                                                     {new Date(req.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                </Text>
+                                                {/* #305: say what is being asked for before Accept */}
+                                                <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600", marginTop: 2 }}>
+                                                    {reqMode === "video" ? "🎥 Video call" : reqMode === "audio" ? "📞 Audio call" : "💬 Chat"}
                                                 </Text>
                                             </View>
                                         </View>
@@ -4262,7 +4269,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                                 disabled={actionLoading === req.id || active.length > 0}>
                                                 {actionLoading === req.id
                                                     ? <ActivityIndicator color="#fff" size="small" />
-                                                    : <Text style={s.primaryBtnText}>{active.length > 0 ? "Finish Active First" : "Accept & Chat"}</Text>
+                                                    : <Text style={s.primaryBtnText}>{active.length > 0 ? "Finish Active First" : reqMode === "video" ? "Accept video call" : reqMode === "audio" ? "Accept audio call" : "Accept & Chat"}</Text>
                                                 }
                                             </TouchableOpacity>
                                             <TouchableOpacity
@@ -4692,6 +4699,11 @@ function TField({ label, value, onChange, placeholder, multiline, keyboard, colo
                 value={value} onChangeText={onChange}
                 placeholder={placeholder} placeholderTextColor={colors.textSecondary}
                 multiline={multiline} keyboardType={keyboard ?? "default"}
+                // #305: emails and links are never capitalised or "corrected"
+                // ("Soumenroys@…" in the 22 Dec test).
+                {...(keyboard === "email-address" || keyboard === "url"
+                    ? { autoCapitalize: "none" as const, autoCorrect: false, spellCheck: false }
+                    : {})}
             />
         </View>
     );

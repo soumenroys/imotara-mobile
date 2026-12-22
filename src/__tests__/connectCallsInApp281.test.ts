@@ -50,6 +50,8 @@ describe("call minutes (same maths as the web)", () => {
     });
     it("a broken price never makes the countdown divide by zero", () => {
         expect(minuteStep({ mode: "audio", mode_rate_per_min: 10, call_charge_per_min: 0.5, rate_per_min: 0 }, false)).toBe(1);
+        // #305: call price not arrived yet ⇒ 0 ("not known") — the countdown shows "—"
+        expect(minuteStep({ mode: "video", rate_per_min: 10 }, false)).toBe(0);
     });
     it("takes only call + notes fields from a session row", () => {
         expect(pickCallAndNotes({ mode: "audio", notes_status: "ready", amount_charged: 9, user_id: "u" }))

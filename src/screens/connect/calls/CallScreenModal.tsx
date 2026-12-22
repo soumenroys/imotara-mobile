@@ -148,12 +148,26 @@ export default function CallScreenModal({
         webRef.current?.postMessage(JSON.stringify({ type: "token", token: accessToken }));
     }, [visible, accessToken]);
 
+    // #305: our own Leave button asks the page to hang up properly first, so the
+    // other side sees at once that this person left; the page answers "left".
+    // If it does not answer quickly, close anyway.
+    const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
+    const leaveProperly = useCallback(() => {
+        webRef.current?.postMessage(JSON.stringify({ type: "leave" }));
+        if (leaveTimer.current) clearTimeout(leaveTimer.current);
+        leaveTimer.current = setTimeout(() => { leaveTimer.current = null; onClose(); }, 1500);
+    }, [onClose]);
+
     const onMessage = useCallback((ev: WebViewMessageEvent) => {
         const e = parsePageEvent(ev.nativeEvent.data);
         if (!e) return;
         if (e.type === "phase") {
             setPhase(e.phase);
-            if (e.phase === "left") onClose();
+            if (e.phase === "left") {
+                if (leaveTimer.current) { clearTimeout(leaveTimer.current); leaveTimer.current = null; }
+                onClose();
+            }
         } else if (e.type === "media-refused") {
             onClose();
             offerBrowser(mode === "video"
@@ -174,10 +188,10 @@ export default function CallScreenModal({
             "The session keeps running — End session on the chat screen stops it.",
             [
                 { text: "Stay", style: "cancel" },
-                { text: "Leave call", style: "destructive", onPress: onClose },
+                { text: "Leave call", style: "destructive", onPress: leaveProperly },
             ],
         );
-    }, [phase, onClose]);
+    }, [phase, onClose, leaveProperly]);
 
     const token = firstToken.current;
 

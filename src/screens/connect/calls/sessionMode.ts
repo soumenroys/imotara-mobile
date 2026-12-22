@@ -20,6 +20,7 @@ export function pricePerMin(mode: SessionMode, modeRate: number, callCharge: num
 /**
  * Bought chat-minutes one real minute uses (the balance is kept in those).
  * Call: minute price ÷ chat price paid. Translated chat: 1.1. Otherwise 1.
+ * 0 = a call whose price is not known yet.
  */
 export function minuteStep(s: {
     mode?: string | null;
@@ -28,6 +29,9 @@ export function minuteStep(s: {
     rate_per_min?: number | null;
 }, translationOn: boolean): number {
     if (isCallMode(s.mode)) {
+        // #305: the call price has not arrived yet (first second of the screen) —
+        // 0 = "not known yet"; the countdown shows "—" instead of a chat-rate figure.
+        if (s.mode_rate_per_min == null) return 0;
         const price = pricePerMin(s.mode, Number(s.mode_rate_per_min ?? 0), Number(s.call_charge_per_min ?? 0));
         const chat = Number(s.rate_per_min ?? 0);
         if (price <= 0 || !Number.isFinite(chat) || chat <= 0) return 1;
