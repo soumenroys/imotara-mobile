@@ -6,7 +6,9 @@
 //
 // One shared ask for every Connect push-token path:
 //   • already granted            → true, no prompt
-//   • OS says it can't ask again → false, no prompt
+//   (we do NOT trust canAskAgain=false before asking: Android reports it for a
+//    never-asked permission too, which hid the only prompt — 22 Dec sim test.
+//    When the OS truly can't ask, requestPermissionsAsync returns at once.)
 //   • we already asked and the person said No (remembered on the device)
 //                                → false, no prompt — they can turn it on in
 //                                  device settings; we never nag
@@ -29,7 +31,6 @@ export function ensureConnectPushPermission(Notifications: NotificationsLike): P
         try {
             const existing = await Notifications.getPermissionsAsync();
             if (existing.status === "granted") return true;
-            if (existing.canAskAgain === false) return false;
             if ((await AsyncStorage.getItem(CONNECT_PUSH_DECLINED_KEY)) === "1") return false;
             const res = await Notifications.requestPermissionsAsync();
             if (res.status === "granted") return true;

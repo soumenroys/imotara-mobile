@@ -38,13 +38,13 @@ test("after a No, re-opening the dashboard never asks again", async () => {
     expect(n.requestPermissionsAsync).toHaveBeenCalledTimes(1);
 });
 
-test("already granted ⇒ no prompt; OS can't ask ⇒ no prompt", async () => {
+test("already granted ⇒ no prompt; canAskAgain=false is not trusted before the first ask", async () => {
     const g = fakeNotifications({ status: "granted" }, "granted");
     expect(await ensureConnectPushPermission(g)).toBe(true);
     expect(g.requestPermissionsAsync).not.toHaveBeenCalled();
-    const blocked = fakeNotifications({ status: "denied", canAskAgain: false }, "denied");
-    expect(await ensureConnectPushPermission(blocked)).toBe(false);
-    expect(blocked.requestPermissionsAsync).not.toHaveBeenCalled();
+    const fresh = fakeNotifications({ status: "denied", canAskAgain: false }, "granted");
+    expect(await ensureConnectPushPermission(fresh)).toBe(true);
+    expect(fresh.requestPermissionsAsync).toHaveBeenCalledTimes(1);
 });
 
 test("ConnectScreen never calls requestPermissionsAsync directly for push", () => {
