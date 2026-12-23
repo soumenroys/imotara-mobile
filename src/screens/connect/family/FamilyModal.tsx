@@ -79,6 +79,19 @@ export function isCallPage(url: string): boolean {
     return /\/embed\/family\/call\//.test(url);
 }
 
+/** Most TVs have no web browser (owner 24 Dec: Family shows on TV too) ⇒ no "Open in browser" there. */
+export function browserFallbackOffered(isTV: boolean = Platform.isTV === true): boolean {
+    return !isTV;
+}
+
+/** What to tell the person when the phone/TV refused the microphone (or camera). */
+export function refusedMessage(mode: "audio" | "video", isTV: boolean): string {
+    const need = mode === "video" ? "The call needs a microphone and camera" : "The call needs a microphone";
+    return isTV
+        ? `${need}, and this TV did not allow ${mode === "video" ? "them" : "it"} (many TVs have none). You can still chat here, or use the Imotara app on your phone for this call.`
+        : `${need}, and the phone did not allow ${mode === "video" ? "them" : "it"}.\n\nYou can allow it in your phone's Settings for Imotara, or open the call in your phone's browser instead.`;
+}
+
 async function androidAllowed(mode: "audio" | "video"): Promise<boolean> {
     if (Platform.OS !== "android") return true;
     const wanted: Permission[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
@@ -171,14 +184,19 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
             void androidAllowed(e.mode).then((ok) => {
                 send({ type: "media", ok });
                 if (!ok) {
-                    Alert.alert(e.mode === "video" ? "Video call" : "Audio call",
-                        `${e.mode === "video" ? "The call needs your microphone and camera" : "The call needs your microphone"}, and the phone did not allow ${e.mode === "video" ? "them" : "it"}.\n\nYou can allow it in your phone's Settings for Imotara, or open the call in your phone's browser instead.`,
-                        [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+                    const tv = !browserFallbackOffered();
+                    Alert.alert(e.mode === "video" ? "Video call" : "Audio call", refusedMessage(e.mode, tv),
+                        tv ? [{ text: "OK" }]
+                           : [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
                 }
             });
         } else if (e.type === "media-refused") {
-            Alert.alert("Call", "The call could not use your microphone or camera here. You can open it in your phone's browser instead.",
-                [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+            if (!browserFallbackOffered()) {
+                Alert.alert("Call", "The call could not use a microphone or camera on this TV. You can still chat here, or use the Imotara app on your phone for this call.", [{ text: "OK" }]);
+            } else {
+                Alert.alert("Call", "The call could not use your microphone or camera here. You can open it in your phone's browser instead.",
+                    [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+            }
         }
     }, [pay, onClose, onRegister, send, openInBrowser]);
 

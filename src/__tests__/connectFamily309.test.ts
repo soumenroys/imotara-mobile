@@ -11,6 +11,7 @@ import * as fs from "fs";
 import * as path from "path";
 import {
     familyPageUrl, familyPaysHere, isAllowedFamilyUrl, isCallPage, parseFamilyEvent,
+    browserFallbackOffered, refusedMessage,
 } from "../screens/connect/family/FamilyModal";
 
 const read = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
@@ -109,5 +110,19 @@ describe("Connect screen wiring", () => {
         expect(read("screens/connect/ConnectScreen.tsx")).toMatch(/if \(familyOnly\) step3Valid = docsValid;/);
         expect(read("screens/connect/ConnectScreen.tsx")).toMatch(/consent4 && \(familyOnly \|\| consent5\)/);
         expect(read("screens/connect/ConnectScreen.tsx")).toMatch(/const familyOnly = familyOnlyForced \|\| familyOnlyChoice;/);
+    });
+});
+
+describe("TV (owner 24 Dec: Family shows on TV too)", () => {
+    it("never offers a phone browser on TV (most TVs have none)", () => {
+        expect(browserFallbackOffered(true)).toBe(false);
+        expect(browserFallbackOffered(false)).toBe(true);
+    });
+    it("tells a TV user to chat or use the phone app — no Settings / browser advice", () => {
+        const tv = refusedMessage("video", true);
+        expect(tv).toMatch(/many TVs have none/);
+        expect(tv).toMatch(/use the Imotara app on your phone/);
+        expect(tv).not.toMatch(/browser|Settings/);
+        expect(refusedMessage("audio", false)).toMatch(/phone's browser/);
     });
 });
