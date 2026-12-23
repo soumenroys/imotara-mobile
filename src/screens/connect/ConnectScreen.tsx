@@ -39,6 +39,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import Slider from "@react-native-community/slider";
 import { tvNotFocusable } from "../../lib/tv/tvFocus";
 import CallScreenModal from "./calls/CallScreenModal";
+import FamilyModal from "./family/FamilyModal";
 import { pickCallAndNotes, minuteStep as minuteStepOf, isCallMode, MODE_LABEL } from "./calls/sessionMode";
 import { NotesConsentBar, NotesAfterSession, type NotesFields } from "./calls/SessionNotes";
 
@@ -329,12 +330,90 @@ export default function ConnectScreen() {
         return () => { mounted = false; };
     }, [accessToken]);
 
+    // #309 Family (embedded web page, like the calls). null = closed.
+    const [family, setFamily] = useState<{ callId: string | null } | null>(null);
+    const openFamily = useCallback((callId: string | null = null) => {
+        if (!accessToken) {
+            Alert.alert("Family", "Please sign in first (on the Browse tab) to use Family.");
+            return;
+        }
+        setFamily({ callId });
+        // The person can be rung when the app is closed only with a push address.
+        void registerUserPushToken(accessToken);
+    }, [accessToken]);
+
+    // A tap on a family ring (RootNavigator) opens that conversation.
+    useEffect(() => {
+        const id = route.params?.familyCallId;
+        if (typeof id !== "string" || !id) return;
+        navigation.setParams({ familyCallId: undefined, familyAt: undefined });
+        openFamily(id);
+    }, [route.params?.familyCallId, route.params?.familyAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // #309 ⑧ age sync: the server enforces Connect's age rules from what the person
+    // chose in Settings (web did this; the app never did). Only an explicit choice is
+    // sent — no choice in the app must not undo one made on the website. An adult's
+    // age is never stored on the server (it keeps only under 13 / 13–17).
+    const userAgeRange = toneContext?.user?.ageRange;
+    const ageSynced = useRef<string>("");
+    useEffect(() => {
+        if (!accessToken || !user?.id || typeof userAgeRange !== "string" || !userAgeRange) return;
+        const key = `${user.id}:${userAgeRange}`;
+        if (ageSynced.current === key) return;
+        ageSynced.current = key;
+        const restricted = userAgeRange === "under_13" || userAgeRange === "13_17";
+        void cfetch(buildApiUrl("/api/connect/user/age-gate"), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({ restricted, ageRange: restricted ? userAgeRange : null }),
+        }).then((r: any) => { if (!r?.ok) ageSynced.current = ""; }).catch(() => { ageSynced.current = ""; });
+    }, [accessToken, user?.id, userAgeRange]);
+
     const s = styles(colors);
 
+    const familyModal = (
+        <FamilyModal
+            visible={family !== null}
+            callId={family?.callId ?? null}
+            accessToken={accessToken}
+            colors={colors}
+            insets={insets}
+            onClose={() => setFamily(null)}
+            onRegister={() => setView({ name: "register" })} />
+    );
+
+    // #309 ⑧ 13–17: companions are 18+, but family is allowed (with a parent's or
+    // guardian's OK, asked on the Family screen). Registration is family-only.
+    if (userAgeRange === "13_17") {
+        if (view.name === "register") {
+            return <RegisterView colors={colors} insets={insets}
+                accessToken={accessToken}
+                userEmail={user?.email ?? null}
+                familyOnlyForced
+                onBack={() => setView({ name: "browse" })}
+                onSuccess={() => setView({ name: "browse" })} />;
+        }
+        return (
+            <View style={[s.container, { paddingTop: insets.top + 32, alignItems: "center", justifyContent: "center", padding: 32 }]}>
+                <Text style={{ fontSize: 40, marginBottom: 16 }}>👪</Text>
+                <Text style={[s.cardName, { fontSize: 20, textAlign: "center", marginBottom: 12 }]}>
+                    Family
+                </Text>
+                <Text style={[s.cardBio, { textAlign: "center", lineHeight: 22, marginBottom: 20 }]}>
+                    Connect companions are for people 18 and older.{"\n\n"}
+                    Under 18, you can use Connect only to talk with your own family — a parent or grandparent — with your parent's or guardian's OK.
+                </Text>
+                <TouchableOpacity accessibilityRole="button" style={[s.primaryBtn, { alignSelf: "stretch" }]} onPress={() => openFamily()}>
+                    <Text style={s.primaryBtnText}>Open Family</Text>
+                </TouchableOpacity>
+                {familyModal}
+            </View>
+        );
+    }
+
     // Age gate — mirrors web /connect/age-restricted redirect.
-    // Connect is a paid adult counselling marketplace; under-18 access is blocked.
-    const userAgeRange = toneContext?.user?.ageRange;
-    if (userAgeRange === "under_13" || userAgeRange === "13_17") {
+    // Under 13: no Connect at all (#309 ⑧, the server refuses too).
+    if (userAgeRange === "under_13") {
         return (
             <View style={[s.container, { paddingTop: insets.top + 32, alignItems: "center", justifyContent: "center", padding: 32 }]}>
                 <Text style={{ fontSize: 40, marginBottom: 16 }}>🔒</Text>
@@ -342,7 +421,7 @@ export default function ConnectScreen() {
                     Age Restriction
                 </Text>
                 <Text style={[s.cardBio, { textAlign: "center", lineHeight: 22 }]}>
-                    Imotara Connect is available for users 18 and older.{"\n\n"}
+                    Imotara Connect is available for users 13 and older (under 18 only with their own family).{"\n\n"}
                     Please explore the rest of the Imotara app for gentle, everyday support.
                 </Text>
             </View>
@@ -365,23 +444,23 @@ export default function ConnectScreen() {
 
     // Route to sub-views
     if (view.name === "profile") {
-        return <ProfileView consultant={view.consultant} colors={colors} insets={insets}
+        return <>{<ProfileView consultant={view.consultant} colors={colors} insets={insets}
             accessToken={accessToken} userId={user?.id ?? null}
             onBack={() => setView({ name: "browse" })}
-            onStartSession={(s) => setView({ name: "chat", session: s, origin: "browse" })} />;
+            onStartSession={(s) => setView({ name: "chat", session: s, origin: "browse" })} />}{familyModal}</>;
     }
     if (view.name === "chat") {
         const chatOrigin = view.origin;
-        return <ChatView session={view.session} colors={colors} insets={insets}
+        return <>{<ChatView session={view.session} colors={colors} insets={insets}
             accessToken={accessToken} userId={user?.id ?? null}
-            onBack={() => setView(chatOrigin === "dashboard" ? { name: "dashboard" } : chatOrigin === "browse" ? { name: "browse" } : { name: "sessions" })} />;
+            onBack={() => setView(chatOrigin === "dashboard" ? { name: "dashboard" } : chatOrigin === "browse" ? { name: "browse" } : { name: "sessions" })} />}{familyModal}</>;
     }
     if (view.name === "dashboard") {
-        return <DashboardView colors={colors} insets={insets}
+        return <>{<DashboardView colors={colors} insets={insets}
             accessToken={accessToken}
             onBack={() => setView({ name: "browse" })}
             onJoinSession={(s) => setView({ name: "chat", session: s, origin: "dashboard" })}
-            onRegister={() => setView({ name: "register" })} />;
+            onRegister={() => setView({ name: "register" })} />}{familyModal}</>;
     }
     if (view.name === "register") {
         return <RegisterView colors={colors} insets={insets}
@@ -414,6 +493,11 @@ export default function ConnectScreen() {
                         </Text>
                     </TouchableOpacity>
                 ))}
+                {/* #309: Family opens full-screen (the same screen as the website's Family tab). */}
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Family: talk with your parents, grandparents or children"
+                    style={s.tabItem} onPress={() => openFamily()}>
+                    <Text style={s.tabLabel}>Family</Text>
+                </TouchableOpacity>
             </View>
 
             {tab === "browse" && <BrowseTab colors={colors} accessToken={accessToken}
@@ -429,6 +513,7 @@ export default function ConnectScreen() {
                 tabs and views below reach it through the bus, and fall back to
                 an Alert if it is ever not mounted (UX-17). */}
             <Toast ref={toastRef} />
+            {familyModal}
         </View>
     );
 }
@@ -4736,15 +4821,22 @@ function RegCheckbox({ value, onPress, label, colors }: { value: boolean; onPres
     );
 }
 
-function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSuccess }: {
+function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSuccess, familyOnlyForced = false }: {
     colors: any; insets: any; accessToken: string | null;
     userEmail: string | null;
     onBack: () => void; onSuccess: () => void;
+    /** #309: 13–17 may only register for their own family (the server checks too). */
+    familyOnlyForced?: boolean;
 }) {
     const { signInWithGoogle, signInWithApple, appleSignInAvailable } = useAuth();
     const TOTAL_STEPS = 5;
     const [step, setStep] = useState(1);
     const s = styles(colors);
+
+    // #309 "Only my family can see me" (same as the website): never listed, no price,
+    // no payout — the same checks and admin approval. Family is added on the Family screen.
+    const [familyOnlyChoice, setFamilyOnly] = useState(false);
+    const familyOnly = familyOnlyForced || familyOnlyChoice;
 
     // Step 1
     const [preferredLang, setPreferredLang] = useState("en");
@@ -4969,6 +5061,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                     coc_agreed:           true,
                     digital_signature:    digitalSig.trim(),
                     preferred_lang:       preferredLang,
+                    ...(familyOnly ? { family_only: true } : {}),
                 }),
             });
             const d = await res.json();
@@ -4987,14 +5080,14 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     const phoneValid = /^\d{5,15}$/.test(contactPhone.trim());
     const rateNum = parseFloat(ratePerMin);
     const step1Valid = displayNameValid && gender.length > 0 &&
-        expertiseTags.length > 0 && languages.length > 0 && sessionTypes.length > 0 &&
+        (familyOnly || (expertiseTags.length > 0 && sessionTypes.length > 0)) && languages.length > 0 &&
         contactEmail.trim().length > 0 && emailValid && phoneValid;
     const rateValid = !isNaN(rateNum) && rateNum >= 0 && rateNum <= 10000 && (rateNum === 0 || Number.isInteger(rateNum));
     // #281: a call price is a whole number of 1 or more, and calls need a paid chat price.
     const callRateOk = (v: string) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 10000;
     const callRatesValid = (["audio", "video"] as const).every((m) =>
         !sessionTypes.includes(m) || (callRateOk(m === "audio" ? rateAudio : rateVideo) && rateNum > 0));
-    const step2Valid = bio.trim().length >= 30 && bio.trim().length <= 500 && rateValid && callRatesValid;
+    const step2Valid = bio.trim().length >= 30 && bio.trim().length <= 500 && (familyOnly || (rateValid && callRatesValid));
     const requiredDocs = (["selfie", "photo_id", "address_proof", "age_proof"] as DocKey[]);
     const docsValid = requiredDocs.every(k => k === "selfie" ? (selfieFromProfile || docs.selfie !== null) : docs[k] !== null);
     let step3Valid = false;
@@ -5002,7 +5095,8 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     else if (payoutMethod === "paypal")   step3Valid = paypalEmail.trim().length > 0 && docsValid;
     else if (payoutMethod === "bank_in")  step3Valid = bankAcc.trim().length > 0 && bankIfsc.trim().length > 0 && bankHolder.trim().length > 0 && bankName.trim().length > 0 && docsValid;
     else if (payoutMethod === "bank_int") step3Valid = bankSwift.trim().length > 0 && bankIban.trim().length > 0 && bankHolder.trim().length > 0 && bankName.trim().length > 0 && docsValid;
-    const step4Valid = consent1 && consent2 && consent3 && consent4 && consent5;
+    if (familyOnly) step3Valid = docsValid; // no payout for family-only
+    const step4Valid = consent1 && consent2 && consent3 && consent4 && (familyOnly || consent5);
     const step5Valid = agreeInfoTrue && digitalSig.trim().length > 0;
 
     if (registered) {
@@ -5095,6 +5189,24 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                 {step === 1 && (
                     <View>
                         <Text style={[s.cardName, { marginBottom: 16 }]}>Step 1 — Profile & Contact</Text>
+
+                        {/* #309 Family */}
+                        <View style={[s.card, { marginBottom: 16 }]}>
+                            <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 6 }]}>Joining to talk with your own family?</Text>
+                            <Text style={[s.cardBio, { fontSize: 12, lineHeight: 18, marginBottom: 10 }]}>
+                                For example a son, daughter or grandchild who lives far from a parent or grandparent. After you are approved, add your family member on the Family screen in Connect.
+                            </Text>
+                            <RegCheckbox value={familyOnly} colors={colors}
+                                onPress={() => { if (!familyOnlyForced) setFamilyOnly(!familyOnlyChoice); }}
+                                label="Only my family can see me" />
+                            <Text style={{ fontSize: 11, lineHeight: 16, color: colors.textSecondary }}>
+                                {familyOnlyForced
+                                    ? "Under 18, Connect is only for your own family, with your parent's or guardian's OK."
+                                    : familyOnly
+                                    ? "You will not be listed in Connect. There is no price and no payout: talking with your family is charged at Imotara family prices from a balance you share with them."
+                                    : "Leave this off to also be a companion for other people, with the role, prices and schedule you choose. You can still add your family."}
+                            </Text>
+                        </View>
 
                         <TField label="Display Name *" value={displayName} onChange={setDisplayName}
                             placeholder="Your name as shown to users" colors={colors} />
@@ -5231,10 +5343,12 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             </View>
                         </View>
 
+                        {!familyOnly && (
                         <ChipSelector label="Specialties *" options={EXPERTISE_OPTIONS}
                             selected={expertiseTags}
                             onToggle={(v) => setExpertiseTags(prev => prev.includes(v) ? prev.filter(x=>x!==v) : [...prev,v])}
                             colors={colors} />
+                        )}
                         <LangChipSelector label="Languages Spoken *" selected={languages}
                             onToggle={(code) => setLanguages(prev => prev.includes(code) ? prev.filter(x=>x!==code) : [...prev,code])}
                             colors={colors} />
@@ -5247,6 +5361,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             <LangDropdown value={preferredLang} onChange={setPreferredLang} colors={colors} />
                         </View>
 
+                        {!familyOnly && (
                         <View style={{ marginBottom: 16 }}>
                             <Text style={[s.cardBio, { marginBottom: 8, fontWeight: "600" }]}>
                                 Session Types * <Text style={{ fontWeight: "400", color: colors.textSecondary }}>(choose all you can offer)</Text>
@@ -5280,6 +5395,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 );
                             })}
                         </View>
+                        )}
 
                         <TouchableOpacity style={[s.primaryBtn, !step1Valid && { opacity: 0.5 }]}
                             disabled={!step1Valid} onPress={() => { setError(""); setStep(2); }}>
@@ -5301,6 +5417,12 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             </Text>
                         )}
 
+                        {familyOnly && (
+                            <Text style={[s.cardBio, { fontSize: 12, lineHeight: 18, marginBottom: 16 }]}>
+                                No price or public schedule for family-only. You set a separate schedule for each family member on the Family screen (or leave it as any time).
+                            </Text>
+                        )}
+                        {!familyOnly && (<>
                         <View style={{ marginBottom: 4 }}>
                             <Text style={[s.cardBio, { marginBottom: 4, fontWeight: "600" }]}>Rate per minute *</Text>
                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>
@@ -5457,6 +5579,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 <Text style={s.durationBtnText}>+ Add Window</Text>
                             </TouchableOpacity>
                         )}
+                        </>)}
 
                         <TouchableOpacity style={[s.primaryBtn, !step2Valid && { opacity: 0.5 }]}
                             disabled={!step2Valid} onPress={() => { setError(""); setStep(3); }}>
@@ -5519,7 +5642,8 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             );
                         })}
 
-                        {/* Payout Method */}
+                        {/* Payout Method (none for family-only) */}
+                        {!familyOnly && (<>
                         <Text style={[s.cardBio, { marginBottom: 12, fontWeight: "700", marginTop: 8 }]}>Payout Method *</Text>
                         {([ ["upi","🇮🇳 UPI (India)"], ["paypal","🌐 PayPal"], ["bank_in","🏦 Bank Transfer (India)"], ["bank_int","🌍 International Bank Wire"] ] as [string,string][]).map(([v, lbl]) => (
                             <TouchableOpacity key={v}
@@ -5556,6 +5680,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             <TField label="IBAN *" value={bankIban} onChange={setBankIban}
                                 placeholder="e.g. GB29NWBK60161331926819" colors={colors} />
                         </>)}
+                        </>)}
 
                         <TouchableOpacity style={[s.primaryBtn, !step3Valid && { opacity: 0.5 }]}
                             disabled={!step3Valid} onPress={() => { setError(""); setStep(4); }}>
@@ -5585,15 +5710,19 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
 
                         <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 12 }]}>I confirm *</Text>
                         <RegCheckbox value={consent1} onPress={()=>setConsent1(!consent1)} colors={colors}
-                            label="I confirm that I am 18 years of age or older. I understand that minors are not permitted to register as companions." />
+                            label={familyOnly
+                                ? "I confirm that I am 18 years of age or older — or that I am 13 to 17 years old and my parent or guardian has agreed that I use Imotara Connect with my family."
+                                : "I confirm that I am 18 years of age or older. I understand that minors are not permitted to register as companions."} />
                         <RegCheckbox value={consent2} onPress={()=>setConsent2(!consent2)} colors={colors}
                             label="I have read, understood, and agree to abide by the Imotara Wellness Companion Code of Conduct in its entirety." />
                         <RegCheckbox value={consent3} onPress={()=>setConsent3(!consent3)} colors={colors}
                             label="I have read and accept the Platform Disclaimer and Limitation of Liability, and agree that Imotara bears no responsibility for outcomes of sessions I conduct." />
                         <RegCheckbox value={consent4} onPress={()=>setConsent4(!consent4)} colors={colors}
                             label="I understand and acknowledge that Imotara Connect is a peer support platform only — not a medical, clinical, or therapeutic service — and I will clearly communicate this to users during sessions." />
+                        {!familyOnly && (
                         <RegCheckbox value={consent5} onPress={()=>setConsent5(!consent5)} colors={colors}
                             label="I accept full responsibility for declaring and paying all applicable taxes on earnings received through Imotara in my jurisdiction, and indemnify Imotara against any tax-related claims." />
+                        )}
 
                         <TouchableOpacity style={[s.primaryBtn, !step4Valid && { opacity: 0.5 }]}
                             disabled={!step4Valid} onPress={() => { setError(""); setStep(5); }}>
@@ -5623,15 +5752,18 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             <RRow label="Contact Phone"  value={contactPhone ? `${countryCode} ${contactPhone}` : ""}       colors={colors} />
                             <RRow label="Website"        value={websiteUrl}                                                  colors={colors} />
                             <RRow label="Social Links"   value={socialLinks.filter(Boolean).join(", ")}                     colors={colors} />
-                            <RRow label="Specialties"    value={expertiseTags.join(", ")}                                   colors={colors} />
+                            {familyOnly && <RRow label="Who can see me" value="Only my family" colors={colors} />}
+                            {!familyOnly && <RRow label="Specialties"    value={expertiseTags.join(", ")}                                   colors={colors} />}
                             <RRow label="Languages"      value={languages.map(code => LANGUAGE_OPTIONS.find(l=>l.code===code)?.label ?? code).join(", ")} colors={colors} />
-                            <RRow label="Session Types"  value={sessionTypes.map(k => SESSION_TYPE_OPTIONS.find(o=>o.key===k)?.label ?? k).join(", ")} colors={colors} />
+                            {!familyOnly && <RRow label="Session Types"  value={sessionTypes.map(k => SESSION_TYPE_OPTIONS.find(o=>o.key===k)?.label ?? k).join(", ")} colors={colors} />}
                             <RRow label="Bio"            value={bio.length > 120 ? bio.slice(0,120)+"…" : bio}              colors={colors} />
+                            {!familyOnly && (<>
                             <RRow label="Rate"           value={`${ratePerMin} ${currencyCode}/min (users pay)`} colors={colors} />
                             {sessionTypes.includes("audio") && <RRow label="Audio call" value={`${rateAudio} ${currencyCode}/min`} colors={colors} />}
                             {sessionTypes.includes("video") && <RRow label="Video call" value={`${rateVideo} ${currencyCode}/min`} colors={colors} />}
                             <RRow label="Availability"   value={availSlots.filter(sl=>sl.days.length>0).map(sl=>`${sl.days.map(d=>d.slice(0,3)).join(",")} ${sl.start}–${sl.end} (${sl.timezone})`).join(" | ")} colors={colors} />
                             <RRow label="Payout Method"  value={payoutMethod}                                               colors={colors} />
+                            </>)}
                         </View>
 
                         <View style={[s.card, { marginBottom: 16 }]}>

@@ -15,6 +15,7 @@ const read = (rel: string) => fs.readFileSync(path.join(__dirname, "..", rel), "
 
 const CONNECT = "screens/connect/ConnectScreen.tsx";
 const UPGRADE = "components/imotara/UpgradeSheet.tsx";
+const FAMILY = "screens/connect/family/FamilyModal.tsx";
 
 /** Every file under src/ that opens the native Razorpay checkout. */
 function razorpayCallSites(): string[] {
@@ -54,7 +55,24 @@ describe("native Razorpay checkout has exactly the call sites we vetted", () => 
         // Nothing called it, so deleting it changed no behaviour; it was removed
         // because unreachable code that violates a store policy is still a loaded
         // gun. Connect session minutes are now the ONLY native Razorpay call site.
-        expect(razorpayCallSites()).toEqual([CONNECT]);
+        //
+        // 2026-12-24 (#309, OWNER decision): Connect → Family's shared balance JOINED,
+        // ANDROID ONLY — realtime one-to-one family calls, the same rail as Connect
+        // minutes on Android. On iPhone there is no "Add money" at all: a balance spent
+        // over many calls may count as stored credit (Apple IAP), so the iPhone app
+        // opens the page with ?pay=0 and refuses a pay request (pinned below).
+        expect(razorpayCallSites()).toEqual([CONNECT, FAMILY].sort());
+    });
+
+    it("family money is Android-only — never on iPhone", () => {
+        const fam = read(FAMILY);
+        expect(fam).toMatch(/export function familyPaysHere\(os: string = Platform\.OS\): boolean \{\s*return os === "android";/);
+        // the pay handler refuses before opening checkout when this phone may not pay
+        const handler = fam.slice(fam.indexOf("const pay = useCallback"));
+        expect(handler.indexOf("familyPaysHere()")).toBeGreaterThan(-1);
+        expect(handler.indexOf("familyPaysHere()")).toBeLessThan(handler.indexOf("RazorpayCheckout.open("));
+        // the page is told not to offer "Add money" on iPhone
+        expect(fam).toMatch(/familyPaysHere\(os\) \? "" : "\?pay=0"/);
     });
 
     it("the upgrade sheet never opens Razorpay checkout", () => {

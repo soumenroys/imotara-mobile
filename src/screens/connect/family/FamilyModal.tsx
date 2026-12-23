@@ -1,0 +1,259 @@
+// src/screens/connect/family/FamilyModal.tsx
+// #309 (owner 24 Dec 2026: build the app part for 1.8.1): Connect → Family INSIDE
+// the app. Like the calls (#281, option B) it opens the web page made for the app
+// (/embed/family) full-screen, signed in with the app's own token (no cookies, no
+// site menus): the family code, add by code/email, Accept/Decline, the linked
+// family, the shared balance, prices, the family schedule, and chat/audio/video.
+// • Money (ANDROID ONLY — owner 24 Dec): the page asks us to pay ({type:"pay"});
+//   we open the phone's own payment sheet and hand the result back
+//   ({type:"pay-result"}); the server checks the payment's signature before
+//   anything is added. iPhone: no "Add money" (?pay=0) — a balance spent over many
+//   calls may count as stored credit under Apple's rules; the balance is shared, so
+//   it is added from Android or the website, and the iPhone user's calls use it.
+// • Audio/video: the page asks first ({type:"need-media", mode}); Android asks the
+//   person for the microphone (and camera); iPhone asks inside the page.
+// • If the phone refuses them inside the app, we offer the phone's own browser
+//   (token after "#", never sent to any server; the page wipes it at once).
+// • Calls are never recorded.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Modal, PermissionsAndroid, type Permission, Platform, Text, TouchableOpacity, View } from "react-native";
+import { WebView, type WebViewMessageEvent } from "react-native-webview";
+import type { ShouldStartLoadRequest, WebViewNavigation } from "react-native-webview/lib/WebViewTypes";
+import * as WebBrowser from "expo-web-browser";
+import { Ionicons } from "@expo/vector-icons";
+import { buildApiUrl } from "../../../config/api";
+import { originOf, tokenScript } from "../calls/CallScreenModal";
+
+// Same typing workaround as CallScreenModal (react-native-webview 14 vs RN 0.88 types).
+const Web = WebView as unknown as React.ComponentType<Record<string, unknown> & { ref?: React.Ref<WebHandle> }>;
+type WebHandle = { postMessage(m: string): void };
+
+export type FamilyPageEvent =
+    | { type: "ready"; callId?: string }
+    | { type: "register" }
+    | { type: "pay"; order: { key: string; orderId: string; amountPaise: number }; description: string }
+    | { type: "need-media"; mode: "audio" | "video" }
+    | { type: "family-status"; status: string }
+    | { type: "phase"; phase: string }
+    | { type: "media-refused" };
+
+/** Money is added in the app on Android only (owner 24 Dec). */
+export function familyPaysHere(os: string = Platform.OS): boolean {
+    return os === "android";
+}
+
+/** The page to open: the Family list, or one conversation (from a ring). */
+export function familyPageUrl(callId?: string | null, os: string = Platform.OS): string {
+    const q = familyPaysHere(os) ? "" : "?pay=0";
+    return buildApiUrl(callId ? `/embed/family/call/${encodeURIComponent(callId)}${q}` : `/embed/family${q}`);
+}
+
+/** Only our own /embed/ pages may load inside (anything else is refused). */
+export function isAllowedFamilyUrl(url: string, origin: string): boolean {
+    if (url === "about:blank") return true;
+    if (originOf(url) !== origin) return false;
+    const path = url.slice(origin.length);
+    return path.startsWith("/embed/");
+}
+
+/** Parse a message from the page; anything else → null. */
+export function parseFamilyEvent(raw: string): FamilyPageEvent | null {
+    try {
+        const m = JSON.parse(raw);
+        if (!m || typeof m.type !== "string") return null;
+        if (m.type === "pay") {
+            const o = m.order;
+            if (!o || typeof o.key !== "string" || typeof o.orderId !== "string" || !Number.isFinite(o.amountPaise) || o.amountPaise <= 0) return null;
+            return { type: "pay", order: { key: o.key, orderId: o.orderId, amountPaise: Math.round(o.amountPaise) }, description: String(m.description ?? "").slice(0, 120) };
+        }
+        if (m.type === "need-media") return m.mode === "video" || m.mode === "audio" ? { type: "need-media", mode: m.mode } : null;
+        if (["ready", "register", "family-status", "phase", "media-refused"].includes(m.type)) return m as FamilyPageEvent;
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+/** A conversation page (not the list)? */
+export function isCallPage(url: string): boolean {
+    return /\/embed\/family\/call\//.test(url);
+}
+
+async function androidAllowed(mode: "audio" | "video"): Promise<boolean> {
+    if (Platform.OS !== "android") return true;
+    const wanted: Permission[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
+    if (mode === "video") wanted.push(PermissionsAndroid.PERMISSIONS.CAMERA);
+    try {
+        const res = await PermissionsAndroid.requestMultiple(wanted);
+        const micOk = res[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED;
+        const camOk = mode !== "video" || res[PermissionsAndroid.PERMISSIONS.CAMERA] === PermissionsAndroid.RESULTS.GRANTED;
+        return micOk && camOk;
+    } catch {
+        return false;
+    }
+}
+
+export default function FamilyModal({ visible, callId = null, accessToken, colors, insets, onClose, onRegister }: {
+    visible: boolean;
+    /** Open this conversation straight away (a tap on a family ring). */
+    callId?: string | null;
+    accessToken: string | null;
+    colors: any;
+    insets: { top: number; bottom: number };
+    onClose: () => void;
+    /** "Register in Connect" on the page ⇒ the app's own registration. */
+    onRegister: () => void;
+}) {
+    const webRef = useRef<WebHandle | null>(null);
+    const startUrl = useMemo(() => familyPageUrl(callId), [callId]);
+    const origin = useMemo(() => originOf(startUrl), [startUrl]);
+    const [pageUrl, setPageUrl] = useState(startUrl);
+    const [status, setStatus] = useState<string>("");
+    const paying = useRef(false);
+    // The token at the moment the page opens; later ones are sent as messages.
+    const firstToken = useRef<string | null>(null);
+    if (visible && firstToken.current === null && accessToken) firstToken.current = accessToken;
+    if (!visible) firstToken.current = null;
+
+    useEffect(() => { if (visible) { setPageUrl(startUrl); setStatus(""); } }, [visible, startUrl]);
+
+    const send = useCallback((m: Record<string, unknown>) => {
+        webRef.current?.postMessage(JSON.stringify(m));
+    }, []);
+
+    // A renewed sign-in token goes to the open page.
+    useEffect(() => {
+        if (!visible || !accessToken || accessToken === firstToken.current) return;
+        send({ type: "token", token: accessToken });
+    }, [visible, accessToken, send]);
+
+    const openInBrowser = useCallback(async () => {
+        if (!accessToken) return;
+        try {
+            await WebBrowser.openBrowserAsync(`${pageUrl}#t=${encodeURIComponent(accessToken)}`);
+        } catch { /* they can try again */ }
+    }, [pageUrl, accessToken]);
+
+    const pay = useCallback(async (order: { key: string; orderId: string; amountPaise: number }, description: string) => {
+        if (paying.current) return;
+        if (!familyPaysHere()) { send({ type: "pay-result", ok: false, error: "Payment cancelled." }); return; }
+        paying.current = true;
+        try {
+            const RazorpayCheckout = require("react-native-razorpay").default;
+            const r = await RazorpayCheckout.open({
+                key: order.key,
+                order_id: order.orderId,
+                amount: String(order.amountPaise),
+                currency: "INR",
+                name: "Imotara Connect",
+                description: description || "Family balance",
+                theme: { color: "#6366f1" },
+            });
+            send({
+                type: "pay-result", ok: true,
+                paid: { razorpay_payment_id: r?.razorpay_payment_id, razorpay_order_id: r?.razorpay_order_id, razorpay_signature: r?.razorpay_signature },
+            });
+        } catch (err: any) {
+            const cancelled = err?.code === 0 || String(err?.description ?? "").toLowerCase().includes("cancel");
+            send({ type: "pay-result", ok: false, error: cancelled ? "Payment cancelled." : "Payment failed. Please try again." });
+        } finally {
+            paying.current = false;
+        }
+    }, [send]);
+
+    const onMessage = useCallback((ev: WebViewMessageEvent) => {
+        const e = parseFamilyEvent(ev.nativeEvent.data);
+        if (!e) return;
+        if (e.type === "pay") void pay(e.order, e.description);
+        else if (e.type === "register") { onClose(); onRegister(); }
+        else if (e.type === "family-status") setStatus(e.status);
+        else if (e.type === "need-media") {
+            void androidAllowed(e.mode).then((ok) => {
+                send({ type: "media", ok });
+                if (!ok) {
+                    Alert.alert(e.mode === "video" ? "Video call" : "Audio call",
+                        `${e.mode === "video" ? "The call needs your microphone and camera" : "The call needs your microphone"}, and the phone did not allow ${e.mode === "video" ? "them" : "it"}.\n\nYou can allow it in your phone's Settings for Imotara, or open the call in your phone's browser instead.`,
+                        [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+                }
+            });
+        } else if (e.type === "media-refused") {
+            Alert.alert("Call", "The call could not use your microphone or camera here. You can open it in your phone's browser instead.",
+                [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+        }
+    }, [pay, onClose, onRegister, send, openInBrowser]);
+
+    // Back: on a conversation that is still on, ask first — ending it stops the
+    // charge for both; on the list, close.
+    const goBack = useCallback(() => {
+        if (isCallPage(pageUrl) && (status === "active" || status === "ringing")) {
+            Alert.alert(
+                status === "ringing" ? "Stop calling?" : "End this conversation?",
+                "It ends for both of you, and the charge stops.",
+                [
+                    { text: "Stay", style: "cancel" },
+                    { text: status === "ringing" ? "Stop" : "End", style: "destructive", onPress: () => send({ type: "end" }) },
+                ],
+            );
+            return;
+        }
+        if (isCallPage(pageUrl) && !callId) { send({ type: "back" }); return; }
+        onClose();
+    }, [pageUrl, status, callId, send, onClose]);
+
+    const token = firstToken.current;
+    const onCall = isCallPage(pageUrl);
+
+    return (
+        <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={goBack}>
+            <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
+                <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={onCall ? "Back to Family" : "Back to Connect"}
+                        onPress={goBack}
+                        style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4, paddingRight: 8 }}>
+                        <Ionicons name="arrow-back" size={20} color="#e4e4e7" />
+                        <Text style={{ color: "#e4e4e7", fontSize: 13 }}>{onCall && !callId ? "Family" : "Connect"}</Text>
+                    </TouchableOpacity>
+                    <Text style={{ flex: 1, textAlign: "center", color: "#a1a1aa", fontSize: 12 }}>
+                        {onCall ? "Family · never recorded" : "Family"}
+                    </Text>
+                    <View style={{ width: 72 }} />
+                </View>
+                {visible && token ? (
+                    <Web
+                        ref={webRef}
+                        source={{ uri: startUrl }}
+                        originWhitelist={[origin]}
+                        onShouldStartLoadWithRequest={(req: ShouldStartLoadRequest) => isAllowedFamilyUrl(req.url, origin)}
+                        onNavigationStateChange={(n: WebViewNavigation) => { if (n?.url) setPageUrl(n.url); }}
+                        injectedJavaScriptBeforeContentLoaded={tokenScript(token)}
+                        injectedJavaScriptBeforeContentLoadedForMainFrameOnly
+                        onMessage={onMessage}
+                        javaScriptEnabled
+                        domStorageEnabled
+                        allowsInlineMediaPlayback
+                        mediaPlaybackRequiresUserAction={false}
+                        mediaCapturePermissionGrantType="grant"
+                        allowsBackForwardNavigationGestures={false}
+                        setSupportMultipleWindows={false}
+                        incognito
+                        style={{ flex: 1, backgroundColor: "#0b0b10" }}
+                        startInLoadingState
+                        renderLoading={() => (
+                            <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "#0b0b10" } as any}>
+                                <ActivityIndicator color={colors?.primary ?? "#a78bfa"} />
+                            </View>
+                        )}
+                        onError={() => { onClose(); Alert.alert("Family", "Family could not load. Please check your connection and try again."); }}
+                    />
+                ) : (
+                    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                        <ActivityIndicator color={colors?.primary ?? "#a78bfa"} />
+                    </View>
+                )}
+                <View style={{ height: insets.bottom }} />
+            </View>
+        </Modal>
+    );
+}

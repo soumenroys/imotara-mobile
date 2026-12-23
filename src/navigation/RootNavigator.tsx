@@ -1,6 +1,6 @@
 // src/navigation/RootNavigator.tsx
 import React, { useRef, useState, useEffect } from "react";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -36,6 +36,14 @@ import UpdateAvailableBanner, { STORE_PLATFORM, openStorePage } from "../compone
 
 /** #16: the check-in reminder tap already counted (the OS can hand the same "last response" back on later launches). */
 const CHECKIN_TAP_KEY = "imotara.funnel.lastCheckinTap.v1";
+// #309: a tap on a family ring opens that conversation in Connect → Family.
+const FAMILY_TAP_KEY = "imotara.connect.lastFamilyTap.v1";
+const navRef = createNavigationContainerRef<any>();
+let pendingFamilyCall: string | null = null;
+function openFamilyCall(callId: string) {
+    if (navRef.isReady()) navRef.navigate("Connect", { familyCallId: callId, familyAt: Date.now() });
+    else pendingFamilyCall = callId;
+}
 let NavigationBar: typeof import("expo-navigation-bar") | null = null;
 try { NavigationBar = require("expo-navigation-bar"); } catch { /* not available in dev builds */ }
 
@@ -195,8 +203,19 @@ export default function RootNavigator() {
                 void tallyFunnel("checkin_opened");
             } catch { /* never in the way */ }
         };
-        Notifications.getLastNotificationResponseAsync().then((r) => countCheckInTap(r)).catch(() => {});
-        const sub = Notifications.addNotificationResponseReceivedListener((r) => { void countCheckInTap(r); });
+        // #309 family ring: open that conversation — each tap once (the cold-start "last response" repeats).
+        const openFamilyTap = async (r: Notifications.NotificationResponse | null | undefined) => {
+            try {
+                const data = r?.notification?.request?.content?.data as { type?: string; call_id?: string } | undefined;
+                if (data?.type !== "family_call" || typeof data.call_id !== "string" || !/^[0-9a-f-]{36}$/i.test(data.call_id)) return;
+                const id = `${r!.notification.request.identifier}@${r!.notification.date}`;
+                if ((await AsyncStorage.getItem(FAMILY_TAP_KEY)) === id) return;
+                await AsyncStorage.setItem(FAMILY_TAP_KEY, id);
+                openFamilyCall(data.call_id);
+            } catch { /* never in the way */ }
+        };
+        Notifications.getLastNotificationResponseAsync().then((r) => { void countCheckInTap(r); void openFamilyTap(r); }).catch(() => {});
+        const sub = Notifications.addNotificationResponseReceivedListener((r) => { void countCheckInTap(r); void openFamilyTap(r); });
         return () => sub.remove();
     }, []);
 
@@ -313,7 +332,8 @@ export default function RootNavigator() {
 
     return (
         <View style={{ flex: 1, backgroundColor: colors.surfaceSoft }}>
-            <NavigationContainer linking={linking}>
+            <NavigationContainer linking={linking} ref={navRef}
+                onReady={() => { if (pendingFamilyCall) { const id = pendingFamilyCall; pendingFamilyCall = null; openFamilyCall(id); } }}>
                 <Tab.Navigator
                     backBehavior="history"
                     screenOptions={({ route }) => ({
