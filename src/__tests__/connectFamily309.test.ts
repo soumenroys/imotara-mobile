@@ -144,3 +144,11 @@ describe("Family on TV: the remote can answer every question (24 Dec TV emulator
         expect(src).toMatch(/"End", main: true, destructive: true/);
     });
 });
+
+describe("#326 owner 24 Dec: no microphone/camera ⇒ warn, the chosen price stays", () => {
+    it("phone and TV messages say the call keeps its price", () => {
+        expect(refusedMessage("audio", false)).toMatch(/It stays an audio call at its price per minute\./);
+        expect(refusedMessage("video", true)).toMatch(/It stays a video call at its price per minute\./);
+        expect(refusedMessage("video", true)).not.toMatch(/browser/);
+    });
+});

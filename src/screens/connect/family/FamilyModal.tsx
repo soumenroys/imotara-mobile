@@ -88,9 +88,11 @@ export function browserFallbackOffered(isTV: boolean = Platform.isTV === true): 
 /** What to tell the person when the phone/TV refused the microphone (or camera). */
 export function refusedMessage(mode: "audio" | "video", isTV: boolean): string {
     const need = mode === "video" ? "The call needs a microphone and camera" : "The call needs a microphone";
+    // Owner 24 Dec (#326): the call keeps the price chosen when it started — say so.
+    const price = `It stays ${mode === "video" ? "a video" : "an audio"} call at its price per minute.`;
     return isTV
-        ? `${need}, and this TV did not allow ${mode === "video" ? "them" : "it"} (many TVs have none). You can still chat here, or use the Imotara app on your phone for this call.`
-        : `${need}, and the phone did not allow ${mode === "video" ? "them" : "it"}.\n\nYou can allow it in your phone's Settings for Imotara, or open the call in your phone's browser instead.`;
+        ? `${need}, and this TV did not allow ${mode === "video" ? "them" : "it"} (many TVs have none). ${price} You can keep talking by text here, or use the Imotara app on your phone.`
+        : `${need}, and the phone did not allow ${mode === "video" ? "them" : "it"}. ${price}\n\nYou can keep talking by text, allow it in your phone's Settings for Imotara, or open the call in your phone's browser instead.`;
 }
 
 async function androidAllowed(mode: "audio" | "video"): Promise<boolean> {
@@ -204,9 +206,9 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
             });
         } else if (e.type === "media-refused") {
             if (!browserFallbackOffered()) {
-                ask("Call", "The call could not use a microphone or camera on this TV. You can still chat here, or use the Imotara app on your phone for this call.", [{ text: "OK", main: true }]);
+                ask("Call", "The call could not use a microphone or camera on this TV. It stays at the price chosen. You can keep talking by text here, or use the Imotara app on your phone.", [{ text: "OK", main: true }]);
             } else {
-                ask("Call", "The call could not use your microphone or camera here. You can open it in your phone's browser instead.",
+                ask("Call", "The call could not use your microphone or camera here. It stays at the price chosen. You can keep talking by text, or open it in your phone's browser instead.",
                     [{ text: "Not now", cancel: true }, { text: "Open in browser", main: true, onPress: () => { void openInBrowser(); } }]);
             }
         }
