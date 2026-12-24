@@ -2305,7 +2305,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
         if (rechargePayingRef.current) return;
         if (!accessToken) return;
         const estimatedINR = selectedMin * Number(ratePerMin ?? 0);
-        if (estimatedINR > RAZORPAY_MAX_INR) { setError("Amount exceeds the ₹5,00,000 payment limit. Please select fewer minutes."); return; }
+        if (estimatedINR > RAZORPAY_MAX_INR) { setError("Amount exceeds the ₹5,00,000 limit for one payment. Please select fewer minutes."); return; }
         rechargePayingRef.current = true;
         setLoading(true); setError("");
         try {

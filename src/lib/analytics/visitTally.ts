@@ -67,6 +67,9 @@ export const FUNNEL_STEPS = {
     share_click: 42,
     share_menu_click: 43,
     share_arrival: 44,
+    // 45/46 are website-only (#184 email reminder).
+    // 21 Dec 2026 (owner: fix the block list): the content guard refused a message — once per device per day. Never the words.
+    content_guard_refused: 47,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 const FUNNEL_KEY = "imotara.funnelTally.v1";
@@ -144,9 +147,30 @@ async function save(s: State): Promise<void> {
     try { await AsyncStorage.setItem(KEY, JSON.stringify(s)); } catch { /* nothing kept, nothing sent twice */ }
 }
 
+/**
+ * #297 (owner 21 Dec 2026): the owner named the internal ACCOUNTS (team + family). Each carries
+ * app_metadata.imotara_internal = true, set only by our server. While one of them is signed in on
+ * this phone, the phone is OURS: it is remembered here and the visit tally sends nothing from it —
+ * the same rule as the website (imotaraapp src/lib/analytics/internalVisitor.ts).
+ * Signing out later does not unmark it: the phone is still ours. ⛔ No email list in the app.
+ */
+const INTERNAL_KEY = "imotara.internalDevice.v1";
+let internalDevice = false;
+void AsyncStorage.getItem(INTERNAL_KEY).then((v) => { if (v === "1") internalDevice = true; }).catch(() => {});
+export function isInternalAccount(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): boolean {
+    return user?.app_metadata?.imotara_internal === true;
+}
+export function noteSignedInUser(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): void {
+    if (!isInternalAccount(user)) return;
+    internalDevice = true;
+    void AsyncStorage.setItem(INTERNAL_KEY, "1").catch(() => {});
+}
+export function isInternalDevice(): boolean { return internalDevice; }
+
 /** Overridable for tests. */
 export let sendEvents = (events: TallyEvent[]): void => {
     if (events.length === 0) return;
+    if (internalDevice) return; // #297: our own phone — not a visitor
     try {
         void fetch(`${IMOTARA_API_BASE_URL}${ENDPOINT}`, {
             method: "POST",

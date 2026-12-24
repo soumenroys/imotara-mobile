@@ -90,7 +90,7 @@ export const FEATURE_TIPS: FeatureTip[] = [
   { id: "tts_auto",          emoji: "🔁", title: "Auto-read replies",        tip: "Enable Auto-read in Settings to hear every new reply automatically — no tap needed.", category: "voice" },
   { id: "tts_speed",         emoji: "⚡", title: "Voice speed & pitch",      tip: "Adjust TTS speed and pitch in Settings → Experience so the voice feels just right.", category: "voice" },
   { id: "tts_stop",          emoji: "⏹️", title: "Stop speaking",            tip: "Tap the stop button while a reply is being read to pause it immediately.", category: "voice" },
-  { id: "tts_azure",         emoji: "🎙️", title: "Neural voice quality",     tip: "Imotara uses Azure Neural TTS — one of the most natural-sounding voice systems available.", category: "voice" },
+  { id: "tts_azure",         emoji: "🎙️", title: "Neural voice quality",     tip: "Imotara's HD voices are some of the most natural-sounding voices available.", category: "voice" },
   { id: "voice_lang",        emoji: "🌍", title: "22 language voices",       tip: "Imotara speaks back in the same language you write in — Hindi, Bengali, Arabic, and 18 more.", category: "voice" },
   { id: "voice_quality",     emoji: "🎚️", title: "Mic recording quality",    tip: "Set mic quality in Settings if voice input isn't picking up your words clearly.", category: "voice" },
   { id: "hands_free",        emoji: "🤲", title: "Hands-free mode",          tip: "Enable Hands-free in Settings to auto-listen and auto-speak — no screen touching needed.", category: "voice" },
