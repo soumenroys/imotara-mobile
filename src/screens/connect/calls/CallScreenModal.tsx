@@ -9,12 +9,13 @@
 //   after "#" (never sent to any server; the page wipes it at once).
 // • Calls are never recorded.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Modal, PermissionsAndroid, type Permission, Platform, Text, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { Modal, PermissionsAndroid, type Permission, Platform, Text, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import * as WebBrowser from "expo-web-browser";
 import { Ionicons } from "@expo/vector-icons";
 import { buildApiUrl } from "../../../config/api";
+import { appAlert } from "../../../lib/tv/appAlert";
 
 export type CallMode = "audio" | "video";
 
@@ -108,7 +109,7 @@ export default function CallScreenModal({
     }, [url, accessToken]);
 
     const offerBrowser = useCallback((why: string) => {
-        Alert.alert(
+        appAlert(
             mode === "video" ? "Video call" : "Audio call",
             `${why}\n\nYou can allow it in your phone's Settings for Imotara, or open the call in your phone's browser instead. The chat stays open here.`,
             [
@@ -177,13 +178,13 @@ export default function CallScreenModal({
             onClose();
         } else if (e.type === "not-callable") {
             onClose();
-            Alert.alert("Call", "This call could not be opened. Please try again from the session screen.");
+            appAlert("Call", "This call could not be opened. Please try again from the session screen.");
         }
     }, [mode, onClose, offerBrowser]);
 
     const confirmLeave = useCallback(() => {
         if (phase !== "in-call" && phase !== "connecting") { onClose(); return; }
-        Alert.alert(
+        appAlert(
             "Leave the call?",
             "The session keeps running — End session on the chat screen stops it.",
             [
@@ -243,7 +244,7 @@ export default function CallScreenModal({
                                 <ActivityIndicator color={colors?.primary ?? "#a78bfa"} />
                             </View>
                         )}
-                        onError={() => { onClose(); Alert.alert("Call", "The call screen could not load. Please check your connection and try again."); }}
+                        onError={() => { onClose(); appAlert("Call", "The call screen could not load. Please check your connection and try again."); }}
                     />
                 ) : (
                     <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>

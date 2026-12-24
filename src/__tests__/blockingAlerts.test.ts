@@ -17,20 +17,20 @@ describe("alerts that must stay blocking", () => {
     const trends = read("screens/TrendsScreen.tsx");
 
     it("keeps the remote-delete failure paths as modal alerts", () => {
-        // The success path shows Alert.alert("Done", "Remote data has been deleted.").
+        // The success path shows appAlert("Done", "Remote data has been deleted.").
         // If the failure path were a toast the user could miss, they would walk
         // away believing their synced data is gone when it is not.
         expect(settings).toContain(
-            'Alert.alert("Error", "Could not delete remote data. Please try again.");',
+            'appAlert("Error", "Could not delete remote data. Please try again.");',
         );
         expect(settings).toContain(
-            'Alert.alert("Error", "Could not reach the server. Please try again.");',
+            'appAlert("Error", "Could not reach the server. Please try again.");',
         );
     });
 
     it("keeps irreversible confirmations as modal alerts", () => {
-        expect(trends).toContain('Alert.alert("Delete entry?", "This cannot be undone.", [');
-        expect(trends).toContain('Alert.alert("Delete this letter?", "This cannot be undone.", [');
+        expect(trends).toContain('appAlert("Delete entry?", "This cannot be undone.", [');
+        expect(trends).toContain('appAlert("Delete this letter?", "This cannot be undone.", [');
     });
 });
 
@@ -44,7 +44,7 @@ describe("informational failures are toasts, not alerts", () => {
         ["TrendsScreen", "Nothing to export"],
     ])("%s no longer raises an alert titled %s", (screen, title) => {
         const src = screen === "SettingsScreen" ? settings : trends;
-        expect(src).not.toContain(`Alert.alert("${title}"`);
+        expect(src).not.toContain(`appAlert("${title}"`);
     });
 
     it("every screen that calls notify() also mounts a Toast to receive it", () => {

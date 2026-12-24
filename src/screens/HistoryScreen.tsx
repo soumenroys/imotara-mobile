@@ -1,6 +1,6 @@
 // src/screens/HistoryScreen.tsx
 import React from "react";
-import { View, Text, FlatList, TouchableOpacity, Alert, TextInput, Modal, ScrollView, RefreshControl, Animated, PanResponder, Share, ActivityIndicator } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, TextInput, Modal, ScrollView, RefreshControl, Animated, PanResponder, Share, ActivityIndicator } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { buildApiUrl } from "../config/api";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
@@ -34,6 +34,7 @@ import {
     isConfusedText,
     isStressText,
 } from "../lib/emotion/keywordMaps";
+import { appAlert } from "../lib/tv/appAlert";
 
 const USER_BUBBLE_BG = "rgba(56, 189, 248, 0.35)";
 const SESSION_GAP_MS = 45 * 60 * 1000;
@@ -734,7 +735,7 @@ function HistoryScreenContent() {
     }, [effectiveLastSyncAt, lastSyncStatus, hasSyncError, canCloudSync]);
 
     const showBackupOffAlert = React.useCallback(() => {
-        Alert.alert(
+        appAlert(
             "Cloud backup is off",
             accessToken
                 ? "Your history stays on this phone. To back it up, switch on Cloud backup in Settings."
@@ -760,7 +761,7 @@ function HistoryScreenContent() {
             const remote = await fetchRemoteHistory();
 
             if (!Array.isArray(remote)) {
-                Alert.alert("Remote fetch", "Unexpected response format.");
+                appAlert("Remote fetch", "Unexpected response format.");
                 return;
             }
 
@@ -768,7 +769,7 @@ function HistoryScreenContent() {
             const result = mergeRemoteHistory(remote);
 
             if (result.normalized === 0) {
-                Alert.alert(
+                appAlert(
                     "Remote history",
                     remote.length === 0
                         ? "Backend returned 0 item(s) so far."
@@ -778,19 +779,19 @@ function HistoryScreenContent() {
             }
 
             if (result.added === 0) {
-                Alert.alert(
+                appAlert(
                     "Remote history",
                     `No new items. Local history already contains all ${result.normalized} remote item(s).`
                 );
             } else {
-                Alert.alert(
+                appAlert(
                     "Remote history",
                     `Merged ${result.added} new item(s) into local history.`
                 );
             }
         } catch (error) {
             console.warn("handleLoadRemote error:", error);
-            Alert.alert(
+            appAlert(
                 "Remote history error",
                 "Could not load remote history right now. Please try again later."
             );
@@ -822,14 +823,14 @@ function HistoryScreenContent() {
             if (result.ok) {
                 const pushedCount =
                     typeof result.pushed === "number" ? result.pushed : 0;
-                Alert.alert(
+                appAlert(
                     "Backup complete",
                     pushedCount > 0
                         ? `Pushed ${pushedCount} item(s) to your account.`
                         : "Everything is already saved."
                 );
             } else {
-                Alert.alert(
+                appAlert(
                     "Connection issue",
                     result.errorMessage ||
                     "Couldn't connect right now. Please try again."
@@ -837,7 +838,7 @@ function HistoryScreenContent() {
             }
         } catch (error) {
             console.warn("handleRetryConnection issue:", error);
-            Alert.alert(
+            appAlert(
                 "Connection issue",
                 "Couldn't connect right now. Please try again."
             );
@@ -1255,7 +1256,7 @@ function HistoryScreenContent() {
                                                                 </TouchableOpacity>
                                                                 {thread.id !== "default" && (
                                                                     <TouchableOpacity onPress={() => {
-                                                                        Alert.alert("Delete conversation", "This will delete all messages in this conversation. Cannot be undone.", [
+                                                                        appAlert("Delete conversation", "This will delete all messages in this conversation. Cannot be undone.", [
                                                                             { text: "Cancel", style: "cancel" },
                                                                             { text: "Delete", style: "destructive", onPress: () => deleteThread(thread.id) },
                                                                         ]);
@@ -1502,7 +1503,7 @@ function HistoryScreenContent() {
                                                             <Text style={{ fontSize: 14, color: colors.textSecondary, marginRight: 6, transform: [{ rotate: isExpanded ? "180deg" : "0deg" }] }}>▾</Text>
                                                         </TouchableOpacity>
                                                         <TouchableOpacity accessibilityRole="button" accessibilityLabel="More options for this insight"
-                                                            onPress={() => Alert.alert(label, "What would you like to do?", [
+                                                            onPress={() => appAlert(label, "What would you like to do?", [
                                                                 { text: "Dismiss forever", style: "destructive", onPress: async () => {
                                                                     const next = { ...mindsetPrefs, [key]: false };
                                                                     setMindsetPrefs(next);
@@ -1748,7 +1749,7 @@ function HistoryScreenContent() {
                         <SwipeableRow
                             key={item.id}
                             onDelete={() =>
-                                Alert.alert("Delete message?", "This removes it from your device only.", [
+                                appAlert("Delete message?", "This removes it from your device only.", [
                                     { text: "Cancel", style: "cancel" },
                                     { text: "Delete", style: "destructive", onPress: () => deleteFromHistory(item.id) },
                                 ])
@@ -1771,7 +1772,7 @@ function HistoryScreenContent() {
                             <View style={{ alignSelf: isUser ? "flex-end" : "flex-start", maxWidth: "80%", padding: isUser ? 0 : 4, borderRadius: isUser ? 0 : 20, backgroundColor: moodHaloColor }}>
                                 <TouchableOpacity
                                     activeOpacity={0.9}
-                                    onLongPress={() => Alert.alert("Message timestamp", new Date(item.timestamp).toLocaleString())}
+                                    onLongPress={() => appAlert("Message timestamp", new Date(item.timestamp).toLocaleString())}
                                     delayLongPress={250}
                                     style={{ alignSelf: "flex-start", maxWidth: "100%", backgroundColor: bubbleBackground, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}
                                 >

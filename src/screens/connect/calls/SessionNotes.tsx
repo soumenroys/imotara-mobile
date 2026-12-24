@@ -7,10 +7,11 @@
 //   (open / share-save), and the person (not the companion) can delete them.
 // Everything here is seen only by the two people in the session.
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Share, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, Share, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { buildApiUrl } from "../../../config/api";
 import { fetchWithTimeout } from "../../../lib/fetchWithTimeout";
+import { appAlert } from "../../../lib/tv/appAlert";
 
 export interface NotesFields {
     notes_available?: boolean;
@@ -205,7 +206,7 @@ export function NotesAfterSession({
     }
 
     function askDelete() {
-        Alert.alert(
+        appAlert(
             "Delete session notes?",
             "Delete the summary and the spoken text for good? This cannot be undone.",
             [
@@ -225,9 +226,9 @@ export function NotesAfterSession({
             });
             const d = await res.json().catch(() => ({}));
             if (res.ok && d.ok) { setData(null); onDeleted(); }
-            else Alert.alert("Session notes", "Could not delete them. Please try again.");
+            else appAlert("Session notes", "Could not delete them. Please try again.");
         } catch {
-            Alert.alert("Session notes", "Could not delete them. Please check your connection and try again.");
+            appAlert("Session notes", "Could not delete them. Please check your connection and try again.");
         } finally {
             setBusy(false);
         }

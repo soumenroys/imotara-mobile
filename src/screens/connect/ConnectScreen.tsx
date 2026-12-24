@@ -22,6 +22,7 @@ import { useSettings } from "../../state/SettingsContext";
 import { buildApiUrl } from "../../config/api";
 import { fetchWithTimeout } from "../../lib/fetchWithTimeout";
 import { supabase } from "../../lib/supabase/client";
+import { appAlert } from "../../lib/tv/appAlert";
 
 // Standard Connect API calls — 12-second timeout.
 const cfetch = (url: string, init: RequestInit = {}) => fetchWithTimeout(url, init, 12_000);
@@ -335,7 +336,7 @@ export default function ConnectScreen() {
     const [family, setFamily] = useState<{ callId: string | null } | null>(null);
     const openFamily = useCallback((callId: string | null = null) => {
         if (!accessToken) {
-            Alert.alert("Family", "Please sign in first (on the Browse tab) to use Family.");
+            appAlert("Family", "Please sign in first (on the Browse tab) to use Family.");
             return;
         }
         setFamily({ callId });
@@ -1191,7 +1192,7 @@ function SessionsTab({ colors, accessToken, onSelectSession }: {
                         <TouchableOpacity
                             style={{ marginTop: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: "rgba(248,113,113,0.4)", alignItems: "center" }}
                             onPress={() => {
-                                Alert.alert("Cancel Session", "Cancel this pending session request?", [
+                                appAlert("Cancel Session", "Cancel this pending session request?", [
                                     { text: "No" },
                                     { text: "Yes, Cancel", style: "destructive", onPress: () => cancelSession(item.id) },
                                 ]);
@@ -1667,7 +1668,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
     }, [c.id, c.rate_per_min, accessToken]);
 
     async function startSession(sessionType: "instant" | "scheduled" = "instant", note?: string, translationRequested = false, mode: SessionMode = "chat") {
-        if (!accessToken) { Alert.alert("Sign in required", "Please sign in to start a session."); return; }
+        if (!accessToken) { appAlert("Sign in required", "Please sign in to start a session."); return; }
         if (startingSessionRef.current || loading || scheduleLoading) return;
         startingSessionRef.current = true;
         if (sessionType === "instant") setLoading(true);
@@ -1887,7 +1888,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                         // the real per-consultant recharge balance server-side and opens
                         // the recharge modal (rechargeBeforeStartVisible) on a 402.
                         if (!langsMatch) {
-                            Alert.alert(
+                            appAlert(
                                 "Enable Translation?",
                                 `Your language and your companion's language differ. Enable auto-translation for this session?\n\n+10% per-minute rate · 1–3s delay · Machine translation`,
                                 [
@@ -2134,11 +2135,11 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                                 style={[s.primaryBtn, { marginBottom: 8 }, scheduleLoading && { opacity: 0.6 }]}
                                 onPress={() => {
                                     if (!scheduleDateObj) {
-                                        Alert.alert("Date required", "Please pick a date for the session.");
+                                        appAlert("Date required", "Please pick a date for the session.");
                                         return;
                                     }
                                     if (!scheduleTimeObj) {
-                                        Alert.alert("Time required", "Please select a time for the session.");
+                                        appAlert("Time required", "Please select a time for the session.");
                                         return;
                                     }
                                     {
@@ -2146,12 +2147,12 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                                         const tStr = `${String(scheduleTimeObj.getHours()).padStart(2,"0")}:${String(scheduleTimeObj.getMinutes()).padStart(2,"0")}`;
                                         const combined = new Date(`${dStr}T${tStr}`);
                                         if (combined.getTime() <= Date.now()) {
-                                            Alert.alert("Invalid time", "Please choose a future date and time.");
+                                            appAlert("Invalid time", "Please choose a future date and time.");
                                             return;
                                         }
                                     }
                                     if (!scheduleNote.trim()) {
-                                        Alert.alert("Message required", "Please add a message describing what you would like to discuss.");
+                                        appAlert("Message required", "Please add a message describing what you would like to discuss.");
                                         return;
                                     }
                                     startSession("scheduled", scheduleNote, translationEnabled && !langsMatch);
@@ -2215,7 +2216,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
             // Free companion (rate_per_min = 0) — recharge/create already
             // completed the recharge directly, no payment to collect.
             if (d.free) {
-                Alert.alert("Time Added", `${selectedMin} minutes added to your session!`);
+                appAlert("Time Added", `${selectedMin} minutes added to your session!`);
                 onSuccess(Number(d.minutes_credited ?? selectedMin));
                 return;
             }
@@ -2258,7 +2259,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
             });
             const v = await vRes.json();
             if (!v.ok) { setError(v.error ?? "Verification failed"); return; }
-            Alert.alert("Time Added", `${selectedMin} minutes added to your session!`);
+            appAlert("Time Added", `${selectedMin} minutes added to your session!`);
             onSuccess(Number(v.minutes_credited ?? selectedMin));
         } catch (err: any) {
             if (err?.code !== 0 && !String(err?.description ?? "").toLowerCase().includes("cancel")) {
@@ -2583,13 +2584,13 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     // aren't left in the chat view with just a raw status change in the
                     // header subtitle and no call-to-action.
                     if (updated.status === "declined") {
-                        Alert.alert(
+                        appAlert(
                             "Request Declined",
                             "The companion is unavailable right now. Try another or check back later.",
                             [{ text: "OK", onPress: onBack }]
                         );
                     } else if (updated.status === "cancelled") {
-                        Alert.alert(
+                        appAlert(
                             "Session Cancelled",
                             "This session has been cancelled.",
                             [{ text: "OK", onPress: onBack }]
@@ -2723,7 +2724,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     // Alert once only — stopTick so the interval doesn't spam the user.
                     // The orphan cron will auto-complete the session within 15 minutes.
                     stopTick();
-                    Alert.alert("Billing Paused", "There was a problem processing your session billing. The session will auto-close shortly if connectivity doesn't restore.", [{ text: "OK" }]);
+                    appAlert("Billing Paused", "There was a problem processing your session billing. The session will auto-close shortly if connectivity doesn't restore.", [{ text: "OK" }]);
                     return;
                 }
                 // Stamp only after a confirmed successful billing tick (not on 401/402).
@@ -2798,7 +2799,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                         console.warn("[AppState tick] server error", res.status, d?.error);
                         stopTick();
                         if (tickMountedRef.current) {
-                            Alert.alert("Billing Paused", "There was a problem processing your session billing. The session will auto-close shortly if connectivity doesn't restore.", [{ text: "OK" }]);
+                            appAlert("Billing Paused", "There was a problem processing your session billing. The session will auto-close shortly if connectivity doesn't restore.", [{ text: "OK" }]);
                         }
                         return;
                     }
@@ -2837,7 +2838,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
         if (Platform.OS !== "android") return;
         const sub = BackHandler.addEventListener("hardwareBackPress", () => {
             if (status === "active") {
-                Alert.alert(
+                appAlert(
                     "Leave active session?",
                     "Billing will continue until the session is ended. Are you sure you want to leave?",
                     [
@@ -2893,7 +2894,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
         if (!text || sending) return;
         if (status !== "active") return; // guard: don't send to completed/cancelled sessions
         if (translationEnabled && !accessToken) {
-            Alert.alert("Signed out", "Please sign in again to continue.");
+            appAlert("Signed out", "Please sign in again to continue.");
             return;
         }
         setSending(true); setInput("");
@@ -2980,7 +2981,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
         // #261: only the client (who pays for it in minutes) can turn it on.
         if (targetEnabled && isConsultant) return;
 
-        Alert.alert(
+        appAlert(
             targetEnabled ? "Turn On Auto-Translation" : "Turn Off Auto-Translation",
             (targetEnabled
                 ? "Translation uses 10% more of your minutes (1 minute uses 1.1). The price per minute doesn't change."
@@ -3053,7 +3054,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
                     onPress={() => {
                         if (status === "active") {
-                            Alert.alert(
+                            appAlert(
                                 "Leave active session?",
                                 "Billing will continue until the session is ended.",
                                 [
@@ -3791,7 +3792,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
 
     async function blockUser(userId: string) {
         if (!accessToken) return;
-        Alert.alert("Block user", "They will no longer be able to request sessions with you.", [
+        appAlert("Block user", "They will no longer be able to request sessions with you.", [
             { text: "Cancel" },
             {
                 text: "Block", style: "destructive",
@@ -3904,7 +3905,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                         const newPendingCount = sessions.filter((x: any) => x.status === "pending").length;
                         if (newPendingCount > prevPendingCount.current) {
                             setNewRequestAlert(true);
-                            Alert.alert("New Request", "You have a new session request!");
+                            appAlert("New Request", "You have a new session request!");
                         }
                         prevPendingCount.current = newPendingCount;
                         setIncoming(sessions);
@@ -3957,7 +3958,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                     // current (legacy/synchronous) scheduler.
                     if (added) {
                         setNewRequestAlert(true);
-                        Alert.alert("New Request! 🔔", "A user wants to connect with you.");
+                        appAlert("New Request! 🔔", "A user wants to connect with you.");
                     }
                 }
             })
@@ -4048,10 +4049,10 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                             if (d2.ok && d2.session) {
                                 onJoinSession({ ...d2.session });
                             } else {
-                                Alert.alert("Session accepted", "Session is ready — check Active Sessions to join.");
+                                appAlert("Session accepted", "Session is ready — check Active Sessions to join.");
                             }
                         } catch {
-                            Alert.alert("Session accepted", "Session is ready — check Active Sessions to join.");
+                            appAlert("Session accepted", "Session is ready — check Active Sessions to join.");
                         }
                     }
                 } else {
@@ -4073,7 +4074,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
     async function toggleOnline() {
         if (!accessToken || !profile) return;
         if (profile.is_online && (active.length > 0 || profile.is_busy)) {
-            Alert.alert("Active Session", "You cannot go offline while a session is in progress. Please end the session first.");
+            appAlert("Active Session", "You cannot go offline while a session is in progress. Please end the session first.");
             return;
         }
         setToggling(true);
@@ -4956,11 +4957,11 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     }
 
     async function pickAndUploadPhoto() {
-        if (!accessToken) { Alert.alert("Sign in required", "Please sign in before uploading."); return; }
-        if (!ImagePicker) { Alert.alert("Not available", "Photo upload is not available in this build."); return; }
+        if (!accessToken) { appAlert("Sign in required", "Please sign in before uploading."); return; }
+        if (!ImagePicker) { appAlert("Not available", "Photo upload is not available in this build."); return; }
         try {
             const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-            if (!perm.granted) { Alert.alert("Permission required", "Allow photo library access to upload a profile photo."); return; }
+            if (!perm.granted) { appAlert("Permission required", "Allow photo library access to upload a profile photo."); return; }
             const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", allowsEditing: true, aspect: [1, 1], quality: 0.7 });
             if (result.canceled || !result.assets[0]) return;
             const asset = result.assets[0];
@@ -4986,8 +4987,8 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     }
 
     async function pickAndUploadDoc(key: DocKey) {
-        if (!accessToken) { Alert.alert("Sign in required", "Please sign in before uploading."); return; }
-        if (!DocumentPicker) { Alert.alert("Not available", "Document upload is not available in this build."); return; }
+        if (!accessToken) { appAlert("Sign in required", "Please sign in before uploading."); return; }
+        if (!DocumentPicker) { appAlert("Not available", "Document upload is not available in this build."); return; }
         try {
             const result = await DocumentPicker.getDocumentAsync({ type: ["image/*", "application/pdf"], copyToCacheDirectory: true });
             if (result.canceled || !result.assets?.[0]) return;
@@ -5139,12 +5140,12 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                     <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: "center", marginBottom: 6 }}>
                         Use Google, Apple, or any email address — personal or work.
                     </Text>
-                    <TouchableOpacity accessibilityRole="button" onPress={() => { signInWithGoogle().catch(() => Alert.alert("Sign in failed", "Please try again.")); }}
+                    <TouchableOpacity accessibilityRole="button" onPress={() => { signInWithGoogle().catch(() => appAlert("Sign in failed", "Please try again.")); }}
                         style={{ width: "100%", borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingVertical: 12, alignItems: "center" }}>
                         <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary }}>Continue with Google</Text>
                     </TouchableOpacity>
                     {Platform.OS === "ios" && appleSignInAvailable ? (
-                        <TouchableOpacity accessibilityRole="button" onPress={() => { signInWithApple().catch(() => Alert.alert("Sign in failed", "Please try again.")); }}
+                        <TouchableOpacity accessibilityRole="button" onPress={() => { signInWithApple().catch(() => appAlert("Sign in failed", "Please try again.")); }}
                             style={{ width: "100%", borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingVertical: 12, alignItems: "center" }}>
                             <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary }}>Continue with Apple</Text>
                         </TouchableOpacity>

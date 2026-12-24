@@ -13,8 +13,8 @@
 // swallowed. That matters here: these fire in a paid booking and wallet flow,
 // where "nothing happened and nothing was said" is the bad outcome.
 
-import { Alert } from "react-native";
 import type { ToastKind } from "./toastColors";
+import { appAlert } from "../../lib/tv/appAlert";
 
 type Show = (message: string, kind?: ToastKind) => void;
 
@@ -53,7 +53,7 @@ export function showToast(message: string, kind: ToastKind = "error"): void {
     current(message, kind);
     return;
   }
-  Alert.alert(kind === "error" ? "Something went wrong" : "Imotara", message);
+  appAlert(kind === "error" ? "Something went wrong" : "Imotara", message);
 }
 
 /** Tests only. */

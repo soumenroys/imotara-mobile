@@ -1,8 +1,8 @@
 // src/components/imotara/PlanSupportQuickPanel.tsx
 import React, { useRef, useEffect, useState } from "react";
 import {
-  Animated, Easing, Modal, View, Text, TouchableOpacity,
-  ScrollView, Switch, PanResponder, Dimensions, Alert, Linking, Platform,
+    Animated, Easing, Modal, View, Text, TouchableOpacity,
+  ScrollView, Switch, PanResponder, Dimensions, Linking, Platform
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,6 +13,7 @@ import { DONATION_PRESETS, fetchDonationPresets } from "../../payments/donations
 import { normaliseTier, prettyTier, type LicenseTier } from "../../licensing/featureGates";
 import { orgBillingTypeMeta } from "../../lib/imotara/orgBilling";
 import { tvNotFocusable } from "../../lib/tv/tvFocus";
+import { appAlert } from "../../lib/tv/appAlert";
 
 type DonationItem = { id: string; label: string; amount: number };
 const DONATE_PRESETS = DONATION_PRESETS as readonly DonationItem[];
@@ -129,7 +130,7 @@ export function PlanSupportQuickPanel({
       const base = getApiBaseUrl();
       await Linking.openURL(`${base}/donate`);
     } catch {
-      Alert.alert("Error", "Could not open donation page. Please try again.");
+      appAlert("Error", "Could not open donation page. Please try again.");
     } finally {
       setDonating(false);
     }

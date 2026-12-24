@@ -26,8 +26,9 @@
 // 2026-10-03; see memory `donations_ppp_banding_plan`.
 
 import React, { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import type { Purchase, Product } from "expo-iap";
+import { appAlert } from "../../lib/tv/appAlert";
 let _iapModule: typeof import("expo-iap") | null = null;
 try { _iapModule = require("expo-iap"); } catch { /* not available in dev builds */ }
 const useIAP: typeof import("expo-iap")["useIAP"] = _iapModule?.useIAP ?? (() => ({ connected: false, products: [], subscriptions: [], availablePurchases: [], currentPurchase: undefined, currentPurchaseError: undefined, finishTransaction: async () => {}, getProducts: async () => {}, getSubscriptions: async () => {}, requestPurchase: async () => {}, requestSubscription: async () => {} } as any));
@@ -61,7 +62,7 @@ export default function IOSTipJar() {
 
             try {
                 await finishTransaction({ purchase, isConsumable: true });
-                Alert.alert(
+                appAlert(
                     "Thank you! 💙",
                     "Your support means a lot and helps keep Imotara free and private for everyone."
                 );
@@ -75,7 +76,7 @@ export default function IOSTipJar() {
             setPurchasing(null);
             // E_USER_CANCELLED = user tapped Cancel — no alert needed
             if ((error as any).code !== "E_USER_CANCELLED") {
-                Alert.alert("Purchase failed", error.message ?? "Please try again.");
+                appAlert("Purchase failed", error.message ?? "Please try again.");
             }
         },
     });

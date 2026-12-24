@@ -59,7 +59,7 @@ describe("🔴 the timer never fires on a purchase already in flight", () => {
             n += 1;
             const body = m[1];
             const gate = body.indexOf("purchaseOutcomeHandledRef.current");
-            const alert = body.indexOf("Alert.alert");
+            const alert = body.indexOf("appAlert");
             expect(gate).toBeGreaterThan(-1);
             expect(alert).toBeGreaterThan(-1);
             expect(gate).toBeLessThan(alert);

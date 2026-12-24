@@ -3,8 +3,8 @@
 
 import React, { useState, useCallback } from "react";
 import {
-  View, Text, TouchableOpacity, TextInput, ScrollView,
-  ActivityIndicator, Alert, StyleSheet,
+    View, Text, TouchableOpacity, TextInput, ScrollView,
+  ActivityIndicator, StyleSheet
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ColorPalette } from "../../theme/colors";
@@ -12,6 +12,7 @@ import type { CompanionLetter } from "../../lib/imotara/companionLetter";
 import { updateLetterInteraction } from "../../lib/imotara/companionLetter";
 import { speakMessage, stopSpeaking } from "../../lib/tts/mobileTTS";
 import { useAuth } from "../../auth/AuthContext";
+import { appAlert } from "../../lib/tv/appAlert";
 
 const EMOJI_REACTIONS = ["❤️", "🥰", "💕", "💜", "💛", "🌟", "✨", "🫂", "🙏", "🕊️"];
 
@@ -70,7 +71,7 @@ export default function CompanionLetterCard({
     } catch {
       setSpeaking(false);
       setPreparingSpeech(false);
-      Alert.alert("Audio unavailable", "Could not play the letter. Please try again.");
+      appAlert("Audio unavailable", "Could not play the letter. Please try again.");
     }
   }, [speaking, preparingSpeech, letter, companionGender, lang, accessToken]);
 
@@ -92,7 +93,7 @@ export default function CompanionLetterCard({
       setReplySaved(true);
       setReplyOpen(false);
     } catch {
-      Alert.alert("Could not save reply. Please try again.");
+      appAlert("Could not save reply. Please try again.");
     } finally {
       setSavingReply(false);
     }

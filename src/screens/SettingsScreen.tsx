@@ -13,6 +13,7 @@ import UpgradeSheet from "../components/imotara/UpgradeSheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import * as FileSystem from "expo-file-system/legacy";
+import { appAlert } from "../lib/tv/appAlert";
 // Dynamic require so DevLauncher builds (without expo-sharing linked) don't crash at import time
 let Sharing: typeof import("expo-sharing") | null = null;
 try { Sharing = require("expo-sharing"); } catch { /* not available in dev builds */ }
@@ -23,7 +24,6 @@ import { setHapticIntensity as applyHapticIntensity } from "../lib/haptics";
 import {
     View,
     Text,
-    Alert,
     Switch,
     ScrollView,
     TouchableOpacity,
@@ -35,7 +35,7 @@ import {
     Image,
     Share,
     Modal,
-    ActivityIndicator,
+    ActivityIndicator
 } from "react-native";
 
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
@@ -692,7 +692,7 @@ function SettingsScreenContent() {
                 if (result.ok) {
                     setReminderEnabled(true);
                 } else if (result.reason === "permission") {
-                    Alert.alert(
+                    appAlert(
                         "Permission needed",
                         "Please allow notifications in your device settings to enable daily reminders.",
                         [
@@ -701,7 +701,7 @@ function SettingsScreenContent() {
                         ]
                     );
                 } else if (result.reason === "unavailable") {
-                    Alert.alert(
+                    appAlert(
                         "Reminders aren't available",
                         "This version of the app can't schedule notifications on your device."
                     );
@@ -711,7 +711,7 @@ function SettingsScreenContent() {
                     // scheduling itself failed. Sending anyone to device
                     // settings for it wastes their time (it wasted an hour of
                     // the owner's). See ReminderFailureReason.
-                    Alert.alert(
+                    appAlert(
                         "Couldn't set the reminder",
                         "Something went wrong while scheduling it. Please try again — and if it keeps happening, updating the app should fix it."
                     );
@@ -831,7 +831,7 @@ function SettingsScreenContent() {
         setEditingMemoryText("");
     };
     const handleClearMemories = () => {
-        Alert.alert(
+        appAlert(
             "Clear companion memory?",
             `${effectiveCompanionName} will forget what it has learned about you. This cannot be undone.`,
             [
@@ -1107,7 +1107,7 @@ function SettingsScreenContent() {
     const ONBOARDING_DONE_KEY = "imotara.onboarding.done.v1";
     const [onboardingResetMsg, setOnboardingResetMsg] = React.useState<string | null>(null);
     const handleRestartOnboarding = () => {
-        Alert.alert(
+        appAlert(
             "Restart onboarding?",
             "Onboarding will appear next time you open the app. Your data, history, and settings are not affected.",
             [
@@ -1757,7 +1757,7 @@ function SettingsScreenContent() {
     };
 
     const handleClearRemoteData = () => {
-        Alert.alert(
+        appAlert(
             "Clear remote data?",
             "This will delete all your synced conversations from the server. Local data on this device is not affected.",
             [
@@ -1766,17 +1766,17 @@ function SettingsScreenContent() {
                     text: "Delete remote data",
                     style: "destructive",
                     onPress: async () => {
-                        if (!accessToken) { Alert.alert("Not signed in", "Sign in to delete remote data."); return; }
+                        if (!accessToken) { appAlert("Not signed in", "Sign in to delete remote data."); return; }
                         try {
                             const base = getApiBaseUrl();
                             const res = await fetchWithTimeout(`${base}/api/history`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }, 15_000);
                             if (res.ok) {
-                                Alert.alert("Done", "Remote data has been deleted.");
+                                appAlert("Done", "Remote data has been deleted.");
                             } else {
-                                Alert.alert("Error", "Could not delete remote data. Please try again.");
+                                appAlert("Error", "Could not delete remote data. Please try again.");
                             }
                         } catch {
-                            Alert.alert("Error", "Could not reach the server. Please try again.");
+                            appAlert("Error", "Could not reach the server. Please try again.");
                         }
                     },
                 },
@@ -1788,7 +1788,7 @@ function SettingsScreenContent() {
         try {
             const raw = await AsyncStorage.getItem("imotara.journal.v1");
             const entries: any[] = raw ? JSON.parse(raw) : [];
-            if (entries.length === 0) { Alert.alert("No journal entries", "Write your first journal entry before exporting."); return; }
+            if (entries.length === 0) { appAlert("No journal entries", "Write your first journal entry before exporting."); return; }
             const lines = entries.map((e: any) => {
                 const date = e.createdAt ? new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
                 return `[${date}] ${e.emotion ? `(${e.emotion}) ` : ""}${e.text ?? ""}`;
@@ -1810,7 +1810,7 @@ function SettingsScreenContent() {
 
     const handleClearHistory = () => {
 
-        Alert.alert(
+        appAlert(
             "Clear chat history?",
             "This will remove all local messages stored in this app on this device.",
             [
@@ -1834,7 +1834,7 @@ function SettingsScreenContent() {
             const remote = await fetchRemoteHistory();
 
             if (!Array.isArray(remote)) {
-                Alert.alert(
+                appAlert(
                     "Remote history",
                     "Unexpected response format from backend.",
                     [{ text: "OK" }]
@@ -1856,10 +1856,10 @@ function SettingsScreenContent() {
                 lines.push(`Merged ${added} new item(s) into local history.`);
             }
 
-            Alert.alert("Remote history", lines.join("\n"), [{ text: "OK" }]);
+            appAlert("Remote history", lines.join("\n"), [{ text: "OK" }]);
         } catch (error) {
             console.error("Failed to fetch remote history:", error);
-            Alert.alert(
+            appAlert(
                 "Remote history error",
                 "Could not connect to the Imotara backend right now. Please check your network or try again later.",
                 [{ text: "OK" }]
@@ -1872,7 +1872,7 @@ function SettingsScreenContent() {
     const handlePushLocalHistory = async () => {
         // ✅ Soft gate
         if (!canCloudSync) {
-            Alert.alert(
+            appAlert(
                 "Cloud backup is off",
                 accessToken
                     ? "Turn on “Back up my chats to Imotara's cloud” above first. It is free."
@@ -1889,7 +1889,7 @@ function SettingsScreenContent() {
             const result = await pushHistoryToRemote();
 
             if (!result.ok) {
-                Alert.alert(
+                appAlert(
                     "Account backup",
                     `Could not push history to the backend. Please check your connection or try again later.\n\n${result.errorMessage || "Network request failed"
                     }`,
@@ -1906,7 +1906,7 @@ function SettingsScreenContent() {
                 setLastSyncStatus(summary);
             }
 
-            Alert.alert(
+            appAlert(
                 "Account backup",
                 `Pushed ${result.pushed} item(s) to the backend.\n\nStatus: ${result.status ?? "unknown"
                 }`,
@@ -1914,7 +1914,7 @@ function SettingsScreenContent() {
             );
         } catch (error) {
             console.error("Failed to push remote history:", error);
-            Alert.alert(
+            appAlert(
                 "Account backup",
                 "Could not push history to the backend. Please check your connection or try again later.\n\nNetwork request failed",
                 [{ text: "OK" }]
@@ -1928,7 +1928,7 @@ function SettingsScreenContent() {
     const handleSyncNow = async () => {
         // ✅ Soft gate
         if (!canCloudSync) {
-            Alert.alert(
+            appAlert(
                 "Cloud backup is off",
                 accessToken
                     ? "Turn on “Back up my chats to Imotara's cloud” above first. It is free."
@@ -1943,7 +1943,7 @@ function SettingsScreenContent() {
             if (mountedRef.current) {
                 setLastSyncStatus("Backup in progress…");
             }
-            Alert.alert("Sync", "Backup is already in progress. Please wait a moment.", [
+            appAlert("Sync", "Backup is already in progress. Please wait a moment.", [
                 { text: "OK" },
             ]);
             return;
@@ -1991,7 +1991,7 @@ function SettingsScreenContent() {
                     setLastSyncStatus(summary);
                 }
 
-                Alert.alert("Connection issue", `${pushedText}\n\n${mergedText}`, [
+                appAlert("Connection issue", `${pushedText}\n\n${mergedText}`, [
                     { text: "OK" },
                 ]);
                 return;
@@ -2025,7 +2025,7 @@ function SettingsScreenContent() {
                 setLastSyncStatus(summary);
             }
 
-            Alert.alert("Backup summary", `${pushedText}\n\n${mergedText}`, [
+            appAlert("Backup summary", `${pushedText}\n\n${mergedText}`, [
                 { text: "OK" },
             ]);
         } catch (error) {
@@ -2036,7 +2036,7 @@ function SettingsScreenContent() {
                     "Connection issue: Full sync (push + fetch) failed. Please check your connection."
                 );
             }
-            Alert.alert(
+            appAlert(
                 "Connection issue",
                 "Full sync (push + fetch) failed. Please check your connection and try again.",
                 [{ text: "OK" }]
@@ -2091,7 +2091,7 @@ function SettingsScreenContent() {
 
     const handleDeleteAccount = () => {
         // Step 1: confirm intent
-        Alert.alert(
+        appAlert(
             "Delete Account",
             "This will permanently delete all your data — conversations, memories, and settings. This cannot be undone.\n\nAre you sure?",
             [
@@ -2102,7 +2102,7 @@ function SettingsScreenContent() {
                     onPress: () => {
                         // Step 2: show success confirmation SYNCHRONOUSLY before any async work.
                         // This guarantees the alert is visible regardless of what happens next.
-                        Alert.alert(
+                        appAlert(
                             "Data Deleted",
                             "All your conversations, memories, and settings have been permanently deleted.",
                             [{
@@ -2405,7 +2405,7 @@ function SettingsScreenContent() {
                         <TouchableOpacity
                             // #290 TV: no Google box on a TV ⇒ sign in on the phone (QR), any way incl. Google.
                             hasTVPreferredFocus={Platform.isTV && tvSignInFocus}
-                            onPress={Platform.isTV ? () => openTvPhoneSignIn() : async () => { try { await signInWithGoogle(); } catch { Alert.alert("Sign in failed", "Please try again."); } }}
+                            onPress={Platform.isTV ? () => openTvPhoneSignIn() : async () => { try { await signInWithGoogle(); } catch { appAlert("Sign in failed", "Please try again."); } }}
                             style={{ marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primaryTint, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}
                         >
                             {/* 🔑 Label starts with "Sign in" on purpose. It used to read "Sign in to
@@ -2426,7 +2426,7 @@ function SettingsScreenContent() {
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
                             {Platform.OS === "ios" && appleSignInAvailable ? (
                                 <TouchableOpacity
-                                    onPress={async () => { try { await signInWithApple(); } catch { Alert.alert("Sign in failed", "Please try again."); } }}
+                                    onPress={async () => { try { await signInWithApple(); } catch { appAlert("Sign in failed", "Please try again."); } }}
                                     accessibilityRole="button"
                                     style={{ borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8 }}
                                 >
@@ -2450,7 +2450,7 @@ function SettingsScreenContent() {
                                     const stored = await AsyncStorage.getItem("imotara_license_tier_v1");
                                     if (stored && setLicenseTier) setLicenseTier(normaliseTier(stored));
                                 } catch {}
-                                Alert.alert("Plan checked", String(licenseTier ?? "FREE").toUpperCase() !== "FREE" ? "Your plan has been restored!" : "No active plan found for this account.");
+                                appAlert("Plan checked", String(licenseTier ?? "FREE").toUpperCase() !== "FREE" ? "Your plan has been restored!" : "No active plan found for this account.");
                             }}
                             style={{ marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}
                         >
@@ -4315,7 +4315,7 @@ function SettingsScreenContent() {
                                     disabled={cloudLocked}
                                     onPress={() => {
                                         if (cloudLocked) {
-                                            Alert.alert(
+                                            appAlert(
                                                 "Online mode unavailable",
                                                 cloudGateReason || "Online mode available with Premium."
                                             );
@@ -4569,7 +4569,7 @@ function SettingsScreenContent() {
                             <TouchableOpacity
                                 key={days}
                                 onPress={() => {
-                                    Alert.alert(
+                                    appAlert(
                                         `Clear messages older than ${days} days?`,
                                         "Only synced messages will be removed from this device. Unsynced messages are kept.",
                                         [

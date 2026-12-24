@@ -28,8 +28,7 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     Platform,
-    Alert,
-    Linking,
+    Linking
 } from "react-native";
 import type { Purchase, Product, ProductSubscription } from "expo-iap";
 import { readStorePricing, introNote, storePaidPrice, androidOfferToken, iosSubscriptionGroup } from "../../payments/storePricing";
@@ -41,6 +40,7 @@ import {
     PENDING_PAYMENT_TITLE,
     recoverAndroidPurchases,
 } from "../../payments/androidPurchaseSafety";
+import { appAlert } from "../../lib/tv/appAlert";
 let _iapMod: typeof import("expo-iap") | null = null;
 try { _iapMod = require("expo-iap"); } catch { /* not available in dev builds */ }
 const useIAP: typeof import("expo-iap")["useIAP"] = _iapMod?.useIAP ?? (() => ({ connected: false, products: [], subscriptions: [], availablePurchases: [], currentPurchase: undefined, currentPurchaseError: undefined, finishTransaction: async () => {}, getProducts: async () => {}, getSubscriptions: async () => {}, requestPurchase: async () => {}, requestSubscription: async () => {} } as any));
@@ -359,7 +359,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                     if (Platform.OS !== "android") {
                         try { await finishTransaction({ purchase, isConsumable: isTokenPack }); } catch { /* ignore */ }
                     }
-                    Alert.alert(
+                    appAlert(
                         "Sign in required",
                         "Please sign in and re-open the app to activate your purchase. Your payment is safe — tap 'Restore purchases' after signing in.",
                     );
@@ -374,14 +374,14 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                     // paid yet. Nothing to verify, nothing to finish — say so calmly. When Google
                     // completes it, the launch sweep / Restore grants it (androidPurchaseSafety.ts).
                     if (isPendingPurchase(purchase)) {
-                        Alert.alert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));
+                        appAlert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));
                         return;
                     }
                     const purchaseToken = (purchase as any).purchaseToken ?? (purchase as any).transactionReceipt ?? "";
                     if (!purchaseToken) {
                         // ⛔ Not finished: expo-iap cannot acknowledge without a token anyway, and
                         // an unverified purchase must stay retryable (27 Nov 2026).
-                        Alert.alert("Purchase error", "No purchase token received. Please try again.");
+                        appAlert("Purchase error", "No purchase token received. Please try again.");
                         return;
                     }
                     const androidResult = await verifyAndroidPurchase(
@@ -391,7 +391,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                         storePaidPrice(storeProductRef.current(productId as string)),
                     );
                     if (androidResult.pending) {
-                        Alert.alert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));
+                        appAlert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));
                         return;
                     }
                     if (!androidResult.ok) {
@@ -401,7 +401,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                         // person paid and Plus never came. Left unfinished, the launch sweep and
                         // 'Restore previous plan' retry it; if it truly cannot be confirmed in
                         // 3 days, Play refunds it — the honest outcome.
-                        Alert.alert("Verification failed", androidResult.error ?? "Your payment is safe. Tap 'Restore previous plan' to try again.");
+                        appAlert("Verification failed", androidResult.error ?? "Your payment is safe. Tap 'Restore previous plan' to try again.");
                         return;
                     }
                     serverVerified = true;
@@ -431,7 +431,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                     if (DEBUG_UI_ENABLED) console.log("[IAP] verify response status:", verifyRes.status);
                     if (!verifyRes.ok) {
                         const errBody = await verifyRes.json().catch(() => ({})) as { error?: string };
-                        Alert.alert(
+                        appAlert(
                             "Verification failed",
                             `${errBody.error ?? "Unknown error"}. Re-open the app to retry, or tap 'Restore previous purchases'.`,
                         );
@@ -451,12 +451,12 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             } catch (err) {
                 if (DEBUG_UI_ENABLED) console.log("[IAP] onPurchaseSuccess catch:", String(err));
                 if (serverVerified) {
-                    Alert.alert(
+                    appAlert(
                         "Purchase complete",
                         "Your payment was received. Please restart the app to activate your new plan.",
                     );
                 } else {
-                    Alert.alert(
+                    appAlert(
                         "Verification failed",
                         "Could not reach the server. Re-open the app to retry, or tap 'Restore previous purchases'.",
                     );
@@ -486,14 +486,14 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                 msg.toLowerCase().includes("already owned") ||
                 msg.toLowerCase().includes("already purchased");
             if (isAlreadyOwned) {
-                Alert.alert(
+                appAlert(
                     "Already subscribed",
                     "This plan is already active on your Apple account. Tap 'Restore previous purchases' below to link it to your profile.",
                     [{ text: "OK" }],
                 );
                 return;
             }
-            Alert.alert("Purchase failed", msg || "Please try again.");
+            appAlert("Purchase failed", msg || "Please try again.");
         },
     });
 
@@ -669,7 +669,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                 }
             } catch {
                 resolve(null);
-                Alert.alert("Sign in failed", "Please try again.");
+                appAlert("Sign in failed", "Please try again.");
             }
         };
 
@@ -683,7 +683,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
         // #134 (12 Nov 2026): any email address. iOS cannot present the email sheet over this one,
         // so close it first; once signed in, they come back to Upgrade and buy as a real account.
         buttons.push({ text: "Sign in with email", onPress: () => signInWithEmailThenResume(onSuccess) });
-        Alert.alert(
+        appAlert(
             "Sign in to upgrade",
             "Sign in so your purchase is linked to your account and can be restored on any device.",
             buttons,
@@ -715,7 +715,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             // Same gate as Android: never alarm a purchase already in flight.
             if (purchaseOutcomeHandledRef.current) return;
             setPurchasing(null);
-            Alert.alert(
+            appAlert(
                 "Taking longer than expected",
                 "Your purchase may have been received. Tap 'Restore previous purchases' below to activate your plan.",
             );
@@ -737,13 +737,13 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                     errMsg.toLowerCase().includes("already owned") ||
                     errMsg.toLowerCase().includes("already purchased");
                 if (isAlreadyOwned) {
-                    Alert.alert(
+                    appAlert(
                         "Already subscribed",
                         "This plan is already active on your Apple account. Tap 'Restore previous purchases' below to link it to your profile.",
                         [{ text: "OK" }],
                     );
                 } else if (errMsg) {
-                    Alert.alert("Purchase failed", errMsg);
+                    appAlert("Purchase failed", errMsg);
                 }
             }
         }
@@ -763,7 +763,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             return;
         }
         if (!connected) {
-            Alert.alert("Store unavailable", "Google Play Billing is not connected. Please try again.");
+            appAlert("Store unavailable", "Google Play Billing is not connected. Please try again.");
             return;
         }
         setPurchasing(productId);
@@ -778,7 +778,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             // successful verification and tell the user it may have failed.
             if (purchaseOutcomeHandledRef.current) return;
             setPurchasing(null);
-            Alert.alert(
+            appAlert(
                 "Taking longer than expected",
                 "Your purchase may have been received. Tap 'Restore previous plan' below to activate it.",
             );
@@ -801,7 +801,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             if (purchaseTimeoutRef.current) { clearTimeout(purchaseTimeoutRef.current); purchaseTimeoutRef.current = null; }
             const msg = String(err?.message ?? err ?? "");
             if (!msg.toLowerCase().includes("cancel")) {
-                Alert.alert("Purchase failed", msg || "Please try again.");
+                appAlert("Purchase failed", msg || "Please try again.");
             }
             setPurchasing(null);
         }
@@ -833,7 +833,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                 return id && !id.startsWith("tokens_");
             });
             if (subs.length === 0) {
-                Alert.alert("Nothing to restore", "No active subscriptions found for this Apple ID.");
+                appAlert("Nothing to restore", "No active subscriptions found for this Apple ID.");
                 return;
             }
             let restored = 0;
@@ -846,7 +846,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                     session = refreshed;
                 }
                 if (!session || !isRealAccount(session)) {
-                    Alert.alert("Sign in required", "Please sign in to restore your purchases.");
+                    appAlert("Sign in required", "Please sign in to restore your purchases.");
                     return;
                 }
                 const iosTransactionId = (purchase as any).transactionId ?? purchase.id;
@@ -868,12 +868,12 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             if (restored > 0) {
                 try { await onPurchaseComplete(); } catch { /* best-effort */ }
                 onClose();
-                Alert.alert("Restored!", "Your subscription has been activated.");
+                appAlert("Restored!", "Your subscription has been activated.");
             } else {
-                Alert.alert("Restore failed", "Could not verify your subscription. Please try again.");
+                appAlert("Restore failed", "Could not verify your subscription. Please try again.");
             }
         } catch {
-            Alert.alert("Restore failed", "Could not reach the server. Please try again.");
+            appAlert("Restore failed", "Could not reach the server. Please try again.");
         } finally {
             isRestoringRef.current = false;
             setRestoring(false);
@@ -903,19 +903,19 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                 const data = await res.json();
                 const tier = String(data?.license?.tier ?? data?.tier ?? "free").toLowerCase();
                 if (tier === "plus" || tier === "pro") {
-                    Alert.alert("Plan restored", `Your ${prettyTier(fromWebTier(tier))} plan has been restored.`);
+                    appAlert("Plan restored", `Your ${prettyTier(fromWebTier(tier))} plan has been restored.`);
                     try { await onPurchaseComplete(); } catch { }
                 } else if (recovered.grantedCredits > 0) {
-                    Alert.alert("Credits added!", "Your credits have been added to your account.");
+                    appAlert("Credits added!", "Your credits have been added to your account.");
                     try { await onPurchaseComplete(); } catch { }
                 } else if (recovered.pending > 0) {
-                    Alert.alert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(false));
+                    appAlert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(false));
                 } else {
-                    Alert.alert("No active plan found", "No active Imotara Plus subscription was found for this account.");
+                    appAlert("No active plan found", "No active Imotara Plus subscription was found for this account.");
                 }
             }
         } catch {
-            Alert.alert("Restore failed", "Could not reach the server. Please check your connection and try again.");
+            appAlert("Restore failed", "Could not reach the server. Please check your connection and try again.");
         } finally {
             isRestoringRef.current = false;
             setRestoring(false);

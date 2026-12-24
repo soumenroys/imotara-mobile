@@ -16,11 +16,12 @@ import React, {
     useRef,
 } from "react";
 import { isDroppedConnection, onceMoreIfDropped } from "./retryDropped";
-import { Alert, Linking, Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import { setCloudBackupOn } from "../lib/cloudBackup";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session, User } from "@supabase/supabase-js";
 import * as WebBrowser from "expo-web-browser";
+import { appAlert } from "../lib/tv/appAlert";
 let AppleAuthentication: typeof import("expo-apple-authentication") | null = null;
 try { AppleAuthentication = require("expo-apple-authentication"); } catch { /* not available in dev builds */ }
 import { supabase } from "../lib/supabase/client";
@@ -225,7 +226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // back to an anonymous session with zero explanation left the
             // user unable to tell this apart from a fresh install.
             if (!s && wasAuthenticated && event === "SIGNED_OUT" && !explicitSignOutInFlight.current) {
-                Alert.alert(
+                appAlert(
                     "You've been signed out",
                     "Your session has ended unexpectedly. If you believe this is a mistake, please contact info@imotara.com.",
                 );
@@ -388,7 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             if (error || !data.url) {
                 console.warn("[Auth] Google OAuth init failed:", error?.message);
-                Alert.alert("Sign-in failed", "Could not start Google sign-in. Please try again.");
+                appAlert("Sign-in failed", "Could not start Google sign-in. Please try again.");
                 return { success: false };
             }
 
@@ -437,7 +438,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return { success: false };
         } catch (err) {
             console.warn("[Auth] Google sign-in error:", err);
-            Alert.alert("Sign-in failed", "An unexpected error occurred during Google sign-in. Please try again.");
+            appAlert("Sign-in failed", "An unexpected error occurred during Google sign-in. Please try again.");
             return { success: false };
         }
     }, []);
@@ -472,7 +473,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             if (error) {
                 console.warn("[Auth] Apple sign-in Supabase error:", error.message);
-                Alert.alert("Sign-in failed", "Apple sign-in could not be completed. Please try again.");
+                appAlert("Sign-in failed", "Apple sign-in could not be completed. Please try again.");
                 return { success: false };
             }
             return { success: true };
@@ -480,7 +481,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // ERR_CANCELED = user dismissed the sheet — not a real error
             if (err?.code !== "ERR_CANCELED") {
                 console.warn("[Auth] Apple sign-in error:", err);
-                Alert.alert("Sign-in failed", "An unexpected error occurred during Apple sign-in. Please try again.");
+                appAlert("Sign-in failed", "An unexpected error occurred during Apple sign-in. Please try again.");
             }
             return { success: false };
         }

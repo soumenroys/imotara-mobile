@@ -13,5 +13,5 @@ describe("upgrade sheet: guests are signed out for payments", () => {
     expect(s).not.toMatch(/setIsSignedIn\(!!session\?\.access_token\)/);
     expect(s).not.toMatch(/event === "SIGNED_IN" && session\?\.access_token/);
   });
-  it("restore asks a guest to sign in", () => expect(s).toMatch(/if \(!session \|\| !isRealAccount\(session\)\) \{\s*Alert\.alert\("Sign in required", "Please sign in to restore your purchases\."\);/));
+  it("restore asks a guest to sign in", () => expect(s).toMatch(/if \(!session \|\| !isRealAccount\(session\)\) \{\s*appAlert\("Sign in required", "Please sign in to restore your purchases\."\);/));
 });

@@ -7,7 +7,7 @@ import React, {
     useRef,
     type ReactNode,
 } from "react";
-import { Alert, AppState } from "react-native";
+import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { DEBUG_UI_ENABLED } from "../config/debug";
 
@@ -21,6 +21,7 @@ import { buildApiUrl } from "../config/api";
 import { mergeServerProfile } from "../lib/profileMerge";
 import { parseBillingIssue, type BillingIssue } from "../licensing/billingIssue";
 import { recoverAndroidPurchasesOncePerLaunch } from "../payments/androidPurchaseSafety";
+import { appAlert } from "../lib/tv/appAlert";
 
 /**
  * Minimum gap between AUTOMATIC licence re-reads on foreground.
@@ -532,7 +533,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                     sweep?.then(async (r) => {
                         if (r.grantedPlans + r.grantedCredits === 0) return;
                         await refreshLicense(session);
-                        Alert.alert(
+                        appAlert(
                             r.grantedPlans > 0 ? "You're all set!" : "Credits added!",
                             r.grantedPlans > 0
                                 ? "Your payment has gone through and Plus is now on. Thank you."

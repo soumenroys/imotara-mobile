@@ -76,7 +76,7 @@ describe("1 · pending payments (Android)", () => {
         expect(pend).toBeGreaterThan(-1);
         expect(verify).toBeGreaterThan(pend);
         const pendBlock = androidBranch.slice(pend, androidBranch.indexOf("}", pend));
-        expect(pendBlock).toContain("Alert.alert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));");
+        expect(pendBlock).toContain("appAlert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));");
         expect(pendBlock).toContain("return;");
         expect(pendBlock).not.toContain("finishTransaction");
     });
@@ -84,7 +84,7 @@ describe("1 · pending payments (Android)", () => {
     it("a 202 pending answer from verify shows the pending message, not 'Verification failed'", () => {
         expect(U).toMatch(/if \(outcome\.status === "pending"\) return \{ ok: false, pending: true \};/);
         const pendBlock = block(androidBranch, "if (androidResult.pending) {", "}");
-        expect(pendBlock).toContain("Alert.alert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));");
+        expect(pendBlock).toContain("appAlert(PENDING_PAYMENT_TITLE, pendingPaymentMessage(isTokenPack));");
         expect(pendBlock).not.toContain("Verification failed");
         expect(androidBranch.indexOf("if (androidResult.pending)")).toBeLessThan(androidBranch.indexOf("if (!androidResult.ok)"));
     });

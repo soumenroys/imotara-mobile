@@ -74,8 +74,8 @@ describe("the chat screen", () => {
         expect(chat).toMatch(/\["shareLine", shareLineMsg \? renderShareLine\(shareLineMsg, true\) : null, true\]/);
     });
     it("F · G — tips, trial, loop, hint and the ⋮ menu in the person's language", () => {
-        expect(chat).not.toMatch(/Last time you were exploring|days left in your free trial|Sounds like there's something you might want|text: "Dismiss forever"|Alert\.alert\(label, "What would you like to do\?"/);
-        expect(chat).toMatch(/Alert\.alert\(capsuleUi\.menuAsk, undefined, buttons\)/);
+        expect(chat).not.toMatch(/Last time you were exploring|days left in your free trial|Sounds like there's something you might want|text: "Dismiss forever"|appAlert\(label, "What would you like to do\?"/);
+        expect(chat).toMatch(/appAlert\(capsuleUi\.menuAsk, undefined, buttons\)/);
         expect(disc).toMatch(/cs\.appTips\[cardId\]/);
         expect(chat).toMatch(/lang=\{chatSurface\}/);
     });

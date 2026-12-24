@@ -5,7 +5,7 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { concreteLang } from "../api/aiClient";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
-import { View, Text, ScrollView, TouchableOpacity, Share, Alert, TextInput, RefreshControl, useWindowDimensions, Modal, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Share, TextInput, RefreshControl, useWindowDimensions, Modal, ActivityIndicator } from "react-native";
 import { haptic } from "../lib/haptics";
 import CompanionLetterCard from "../components/imotara/CompanionLetterCard";
 import FeatureDiscoveryCard from "../components/imotara/FeatureDiscoveryCard";
@@ -28,6 +28,7 @@ import {
   type YearReview,
 } from "../lib/imotara/yearInReview";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
+import { appAlert } from "../lib/tv/appAlert";
 
 // ── Quick Mood Check-in ─────────────────────────────────────────────────────────
 const FEEL_EMOTIONS: { key: EmotionBucket; emoji: string; label: string }[] = [
@@ -324,7 +325,7 @@ function JournalSection({ colors, topEmotion, notify }: {
   };
 
   const handleDelete = (id: string) => {
-    Alert.alert("Delete entry?", "This cannot be undone.", [
+    appAlert("Delete entry?", "This cannot be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete", style: "destructive",
@@ -588,7 +589,7 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
   }
 
   function handleDelete(id: string) {
-    Alert.alert("Delete this letter?", "This cannot be undone.", [
+    appAlert("Delete this letter?", "This cannot be undone.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => {
         const updated = letters.filter((l) => l.id !== id);

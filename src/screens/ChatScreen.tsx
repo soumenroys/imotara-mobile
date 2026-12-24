@@ -50,6 +50,7 @@ import { askForRating, getRatingState, shouldAskForRating } from "../feedback/ra
 import { warmWelcomeText } from "../lib/welcome/warmWelcome";
 import { tvUrduStyle, useTvUrduFontReady } from "../lib/tv/tvUrduFont";
 import { STARTER_EMOJI, startersFor } from "../lib/welcome/starters";
+import { appAlert } from "../lib/tv/appAlert";
 
 /**
  * Which language the welcome speaks before the person has typed anything.
@@ -2373,7 +2374,7 @@ export default function ChatScreen() {
         }
       };
       if (voiceConfirmRef.current) {
-        Alert.alert(
+        appAlert(
           "Use this transcription?",
           text,
           [
@@ -2673,7 +2674,7 @@ export default function ChatScreen() {
     lastCapsuleMenuAtRef.current = now;
     // Owner 18 Dec 2026 (G): in the person's language — the English capsule name is no longer the title.
     void label;
-    Alert.alert(capsuleUi.menuAsk, undefined, buttons);
+    appAlert(capsuleUi.menuAsk, undefined, buttons);
   }
 
   // 🔑 Owner, 29 Nov 2026: a LONG-PRESS anywhere on a capsule opens the same menu as its ⋮.
@@ -4222,7 +4223,7 @@ export default function ChatScreen() {
   };
 
   const handleClearLocalChat = () => {
-    Alert.alert(
+    appAlert(
       "Clear local chat?",
       "This will remove the chat history stored on this device. Your account backup (if any) will remain.",
       [
@@ -4275,22 +4276,22 @@ export default function ChatScreen() {
   const handleCopyMessage = async (text: string) => {
     try {
       await Clipboard.setStringAsync(text);
-      Alert.alert("Copied", "Message text copied to clipboard.");
+      appAlert("Copied", "Message text copied to clipboard.");
     } catch {
-      Alert.alert("Copy failed", "Could not copy message text.");
+      appAlert("Copy failed", "Could not copy message text.");
     } finally {
       setActionMessage(null);
     }
   };
 
   const handleShowTimestamp = (msg: ChatMessage) => {
-    Alert.alert("Message timestamp", new Date(msg.timestamp).toLocaleString());
+    appAlert("Message timestamp", new Date(msg.timestamp).toLocaleString());
     setActionMessage(null);
   };
 
   const handleExportChat = async () => {
     if (messages.length === 0) {
-      Alert.alert("Nothing to export", "Start a conversation first.");
+      appAlert("Nothing to export", "Start a conversation first.");
       return;
     }
     const lines = messages.map((m) => {
@@ -4302,7 +4303,7 @@ export default function ChatScreen() {
     try {
       await Share.share({ message: transcript, title: "Imotara Chat" });
     } catch {
-      Alert.alert("Export failed", "Could not open the share sheet.");
+      appAlert("Export failed", "Could not open the share sheet.");
     }
   };
 
@@ -4311,7 +4312,7 @@ export default function ChatScreen() {
     try {
       // ✅ Hardening: don't start a sync attempt when cloud is gated off
       if (!cloudSyncAllowed) {
-        Alert.alert(
+        appAlert(
           "Account backup unavailable",
           lastSyncStatus || "Account backup is not included in your current plan.",
         );
@@ -4345,7 +4346,7 @@ export default function ChatScreen() {
       );
 
       if (!result.ok) {
-        Alert.alert(
+        appAlert(
           "Connection issue",
           result.errorMessage ||
             "Connection issue. Your message is safe on this device.",
@@ -4354,7 +4355,7 @@ export default function ChatScreen() {
     } catch (err) {
       debugWarn("Back up now failed:", err);
 
-      Alert.alert(
+      appAlert(
         "Connection issue",
         "Connection issue. Your message is safe on this device.",
       );
@@ -4402,7 +4403,7 @@ export default function ChatScreen() {
     const trimmed = straightApostrophes((overrideText ?? latestInputRef.current).trim());
     if (!trimmed) return;
     if (trimmed.length > CHAR_LIMIT) {
-      Alert.alert("Message too long", `Please shorten your message to under ${CHAR_LIMIT} characters.`);
+      appAlert("Message too long", `Please shorten your message to under ${CHAR_LIMIT} characters.`);
       return;
     }
 
@@ -5871,7 +5872,7 @@ export default function ChatScreen() {
 
           <TouchableOpacity
             onPress={() => {
-              Alert.alert(
+              appAlert(
                 "Delete message",
                 actionMessage.from === "user"
                   ? "Delete this message and its paired reply?"
@@ -7646,7 +7647,7 @@ export default function ChatScreen() {
                     setShowThreadPanel(false);
                   }}
                   onLongPress={() => {
-                    Alert.alert(
+                    appAlert(
                       t.title || "Conversation",
                       "What would you like to do?",
                       [
@@ -7674,7 +7675,7 @@ export default function ChatScreen() {
                           text: "Delete",
                           style: "destructive",
                           onPress: () => {
-                            Alert.alert("Delete conversation?", "This removes all messages in this conversation from your device.", [
+                            appAlert("Delete conversation?", "This removes all messages in this conversation from your device.", [
                               { text: "Cancel", style: "cancel" },
                               { text: "Delete", style: "destructive", onPress: () => deleteThread(t.id) },
                             ]);
@@ -7762,7 +7763,7 @@ export default function ChatScreen() {
                 setShowHeaderMenu(false);
                 haptic.tap();
                 if (user) {
-                  Alert.alert(
+                  appAlert(
                     "Sign out?",
                     "Cloud backup switches off when you sign out.",
                     [

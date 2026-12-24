@@ -4,10 +4,11 @@
 // serialisation in production Hermes builds (RN 0.76 new architecture).
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Alert, Linking, Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import { Audio, InterruptionModeAndroid } from "../lib/audio/av";
 import * as FileSystem from "expo-file-system/legacy";
 import { looksLikeSpeech, MAX_METERING_SAMPLES } from "../lib/voiceActivity";
+import { appAlert } from "../lib/tv/appAlert";
 
 export type VoiceInputState = "idle" | "recording" | "transcribing";
 
@@ -577,7 +578,7 @@ export function useVoiceInput(
                     // pops on whatever screen the person moved to.
                     if (turnRef.current !== myTurn) return;
                     if (err?.message === "quota_exceeded") {
-                        Alert.alert(
+                        appAlert(
                             "Voice unavailable",
                             "Voice transcription is temporarily unavailable. Please type your message instead.",
                             [{ text: "OK" }],
@@ -603,7 +604,7 @@ export function useVoiceInput(
                 // recording and discarding. The old comment here claimed "the user
                 // knows cloud STT is off", which was an assumption, not something
                 // the app had ever told them.
-                Alert.alert(
+                appAlert(
                     "Couldn't transcribe",
                     "We couldn't convert your voice to text. Please try again, or type your message instead.",
                     [{ text: "OK" }],
@@ -611,7 +612,7 @@ export function useVoiceInput(
             }
         } catch (err) {
             console.warn("[useVoiceInput] stopRecording error:", err);
-            Alert.alert(
+            appAlert(
                 "Voice input error",
                 "Could not process the recording. Please try again.",
             );
@@ -629,7 +630,7 @@ export function useVoiceInput(
 
     const startRecording = useCallback(async (): Promise<boolean> => {
         if (Platform.OS === "web") {
-            Alert.alert("Voice input", "Voice input is not supported in the web browser.");
+            appAlert("Voice input", "Voice input is not supported in the web browser.");
             return false;
         }
         // With "Online transcription" off there is nothing that can turn a
@@ -643,7 +644,7 @@ export function useVoiceInput(
         // whether a recording leaves the device — but it has to be honest that
         // switching it off turns voice input off with it.
         if (!cloudTranscriptionRef.current) {
-            Alert.alert(
+            appAlert(
                 "Online transcription is off",
                 "Voice input needs it: Imotara has no on-device speech recognition, so there is nothing to turn your recording into text.\n\nTurn it back on in Settings → Experience → Voice input, or type your message instead.",
                 [{ text: "OK" }],
@@ -661,7 +662,7 @@ export function useVoiceInput(
             const { granted, canAskAgain } = await Audio.requestPermissionsAsync();
             if (!granted) {
                 if (canAskAgain === false) {
-                    Alert.alert(
+                    appAlert(
                         "Microphone access blocked",
                         "Imotara needs microphone access to use voice input. Please enable it in your device Settings.",
                         [
@@ -670,7 +671,7 @@ export function useVoiceInput(
                         ],
                     );
                 } else {
-                    Alert.alert(
+                    appAlert(
                         "Microphone access needed",
                         "Please allow microphone access to use voice input.",
                     );
@@ -846,7 +847,7 @@ export function useVoiceInput(
             });
 
             if (outcome === "permission-blocked") {
-                Alert.alert(
+                appAlert(
                     "Microphone access blocked",
                     "Imotara needs microphone access to use voice input. Please enable it in Settings.",
                     [
@@ -856,7 +857,7 @@ export function useVoiceInput(
                 );
             } else {
                 // State was reset to idle above, so the button stays tappable.
-                Alert.alert("Voice input error", "Could not start recording. Please try again.");
+                appAlert("Voice input error", "Could not start recording. Please try again.");
             }
             return false;
         } finally {
