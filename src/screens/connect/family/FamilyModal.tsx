@@ -23,6 +23,7 @@ import * as WebBrowser from "expo-web-browser";
 import { Ionicons } from "@expo/vector-icons";
 import { buildApiUrl } from "../../../config/api";
 import { originOf, tokenScript } from "../calls/CallScreenModal";
+import { tvFirstFocus } from "../../../lib/tv/tvFocus";
 
 // Same typing workaround as CallScreenModal (react-native-webview 14 vs RN 0.88 types).
 const Web = WebView as unknown as React.ComponentType<Record<string, unknown> & { ref?: React.Ref<WebHandle> }>;
@@ -130,6 +131,17 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
 
     useEffect(() => { if (visible) { setPageUrl(startUrl); setStatus(""); } }, [visible, startUrl]);
 
+    // A question for the person. Phones: the system dialog. TV: our own small
+    // dialog whose main button holds the remote's focus — the system dialog
+    // opened with NO button focused, so OK on the remote did nothing (24 Dec
+    // TV emulator test).
+    type AskButton = { text: string; onPress?: () => void; cancel?: boolean; destructive?: boolean; main?: boolean };
+    const [tvAsk, setTvAsk] = useState<{ title: string; message: string; buttons: AskButton[] } | null>(null);
+    const ask = useCallback((title: string, message: string, buttons: AskButton[]) => {
+        if (Platform.isTV) { setTvAsk({ title, message, buttons }); return; }
+        Alert.alert(title, message, buttons.map((b) => ({ text: b.text, onPress: b.onPress, style: b.cancel ? "cancel" as const : b.destructive ? "destructive" as const : undefined })));
+    }, []);
+
     const send = useCallback((m: Record<string, unknown>) => {
         webRef.current?.postMessage(JSON.stringify(m));
     }, []);
@@ -185,44 +197,44 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
                 send({ type: "media", ok });
                 if (!ok) {
                     const tv = !browserFallbackOffered();
-                    Alert.alert(e.mode === "video" ? "Video call" : "Audio call", refusedMessage(e.mode, tv),
-                        tv ? [{ text: "OK" }]
-                           : [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+                    ask(e.mode === "video" ? "Video call" : "Audio call", refusedMessage(e.mode, tv),
+                        tv ? [{ text: "OK", main: true }]
+                           : [{ text: "Not now", cancel: true }, { text: "Open in browser", main: true, onPress: () => { void openInBrowser(); } }]);
                 }
             });
         } else if (e.type === "media-refused") {
             if (!browserFallbackOffered()) {
-                Alert.alert("Call", "The call could not use a microphone or camera on this TV. You can still chat here, or use the Imotara app on your phone for this call.", [{ text: "OK" }]);
+                ask("Call", "The call could not use a microphone or camera on this TV. You can still chat here, or use the Imotara app on your phone for this call.", [{ text: "OK", main: true }]);
             } else {
-                Alert.alert("Call", "The call could not use your microphone or camera here. You can open it in your phone's browser instead.",
-                    [{ text: "Not now", style: "cancel" }, { text: "Open in browser", onPress: () => { void openInBrowser(); } }]);
+                ask("Call", "The call could not use your microphone or camera here. You can open it in your phone's browser instead.",
+                    [{ text: "Not now", cancel: true }, { text: "Open in browser", main: true, onPress: () => { void openInBrowser(); } }]);
             }
         }
-    }, [pay, onClose, onRegister, send, openInBrowser]);
+    }, [pay, onClose, onRegister, send, openInBrowser, ask]);
 
     // Back: on a conversation that is still on, ask first — ending it stops the
     // charge for both; on the list, close.
     const goBack = useCallback(() => {
         if (isCallPage(pageUrl) && (status === "active" || status === "ringing")) {
-            Alert.alert(
+            ask(
                 status === "ringing" ? "Stop calling?" : "End this conversation?",
                 "It ends for both of you, and the charge stops.",
                 [
-                    { text: "Stay", style: "cancel" },
-                    { text: status === "ringing" ? "Stop" : "End", style: "destructive", onPress: () => send({ type: "end" }) },
+                    { text: "Stay", cancel: true },
+                    { text: status === "ringing" ? "Stop" : "End", main: true, destructive: true, onPress: () => send({ type: "end" }) },
                 ],
             );
             return;
         }
         if (isCallPage(pageUrl) && !callId) { send({ type: "back" }); return; }
         onClose();
-    }, [pageUrl, status, callId, send, onClose]);
+    }, [pageUrl, status, callId, send, onClose, ask]);
 
     const token = firstToken.current;
     const onCall = isCallPage(pageUrl);
 
     return (
-        <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={goBack}>
+        <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (tvAsk ? setTvAsk(null) : goBack())}>
             <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
                     <TouchableOpacity
@@ -271,6 +283,24 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
                     </View>
                 )}
                 <View style={{ height: insets.bottom }} />
+                {tvAsk && (
+                    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
+                        <View accessibilityRole="alert" style={{ width: "60%", maxWidth: 720, backgroundColor: "#1c1c24", borderRadius: 16, padding: 28, gap: 14 }}>
+                            <Text style={{ color: "#f4f4f5", fontSize: 22, fontWeight: "600" }}>{tvAsk.title}</Text>
+                            <Text style={{ color: "#d4d4d8", fontSize: 18, lineHeight: 26 }}>{tvAsk.message}</Text>
+                            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 12, marginTop: 8 }}>
+                                {tvAsk.buttons.map((b) => (
+                                    <TouchableOpacity key={b.text} accessibilityRole="button"
+                                        {...(b.main ? tvFirstFocus : {})}
+                                        onPress={() => { setTvAsk(null); b.onPress?.(); }}
+                                        style={{ paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, backgroundColor: b.main ? "#7c3aed" : "#3f3f46" }}>
+                                        <Text style={{ color: "#ffffff", fontSize: 18, fontWeight: "600" }}>{b.text}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        </View>
+                    </View>
+                )}
             </View>
         </Modal>
     );

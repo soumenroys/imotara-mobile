@@ -126,3 +126,21 @@ describe("TV (owner 24 Dec: Family shows on TV too)", () => {
         expect(refusedMessage("audio", false)).toMatch(/phone's browser/);
     });
 });
+
+describe("Family on TV: the remote can answer every question (24 Dec TV emulator test)", () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "../screens/connect/family/FamilyModal.tsx"), "utf8") as string;
+    it("TV uses its own dialog whose main button holds the remote's focus; phones keep the system dialog", () => {
+        expect(src).toMatch(/if \(Platform\.isTV\) \{ setTvAsk\(/);
+        expect(src).toMatch(/\{\.\.\.\(b\.main \? tvFirstFocus : \{\}\)\}/);
+        expect(src).toMatch(/Alert\.alert\(title, message, buttons\.map/);
+    });
+    it("every question in Family goes through it (no other system dialog except the load error)", () => {
+        expect((src.match(/Alert\.alert\(/g) ?? []).length).toBe(2);
+    });
+    it("Back closes an open TV question first", () => {
+        expect(src).toMatch(/onRequestClose=\{\(\) => \(tvAsk \? setTvAsk\(null\) : goBack\(\)\)\}/);
+    });
+    it("End stays red on iPhone", () => {
+        expect(src).toMatch(/"End", main: true, destructive: true/);
+    });
+});
