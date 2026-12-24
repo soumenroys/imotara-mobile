@@ -75,8 +75,13 @@ describe("TV webcam: no black circle, and the USB port tip", () => {
         expect(selfView).toMatch(/if \(p \|\| !usbCameraPlugged\(\)\) \{ unofferedSince\.current = null; setPortTip\(false\); return; \}/);
     });
 
-    it("the circle stays invisible until the camera is ready (10 s at the latest), and again on each retry", () => {
-        expect(selfView).toMatch(/opacity: ready \? 1 : 0/);
+    it("a spinner covers the circle until the camera is ready (10 s at the latest), and again on each retry", () => {
+        // 🔴 24 Dec: opacity 0 on the camera's parent froze the picture (white blur) on the owner's TV
+        const live = selfView.slice(selfView.indexOf("function TvSelfViewLive"));
+        const circle = live.slice(live.indexOf("return ("));
+        expect(circle).not.toMatch(/<View style=\{\{[^}]*opacity/); // no View around the camera is faded
+        expect(circle).toMatch(/\{ready \? null : \([\s\S]*?<ActivityIndicator/);
+        expect(circle.indexOf("<ActivityIndicator")).toBeGreaterThan(circle.indexOf("<CameraView")); // drawn ON TOP
         expect(selfView).toMatch(/onCameraReady=\{\(\) => setReady\(true\)\}/);
         expect(selfView).toMatch(/SHOW_ANYWAY_MS = 10000;/);
         expect(selfView).toMatch(/setAttempt\(\(n\) => n \+ 1\); setReady\(false\);/);

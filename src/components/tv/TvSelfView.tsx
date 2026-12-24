@@ -5,7 +5,7 @@
 // stream goes to this screen and nowhere else (no takePicture / recordAsync anywhere).
 // The caption says so, in the person's language.
 import React, { useEffect, useRef, useState } from "react";
-import { AppState, Platform, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Platform, Text, View } from "react-native";
 // 🔴 20 Dec 2026 phone check: expo-camera is linked on ANDROID ONLY (package.json autolinking excludes
 // iOS). A top-level import ran its native lookup on iPhone too ⇒ "Cannot find native module
 // 'ExpoCamera'" ⇒ the iOS app crashed at launch. Load it only on Android, only when this view is used.
@@ -22,7 +22,7 @@ function usbCameraPlugged(): boolean {
 /** How long a plugged-in webcam may stay unoffered before the "try another USB port" tip shows.
  *  A re-plugged webcam needed ~25 s to start on the owner's TV (20 Dec) ⇒ wait longer than that. */
 export const PORT_TIP_AFTER_MS = 30000;
-/** The circle appears on "camera ready"; at the latest after this long. */
+/** The spinner leaves on "camera ready"; at the latest after this long. */
 export const SHOW_ANYWAY_MS = 10000;
 
 function cameraPresent(): boolean {
@@ -90,8 +90,11 @@ function TvSelfViewLive({ lang, cam }: { lang: string | null | undefined; cam: C
     // HDMI input as a camera) would show a black circle — hide it instead; try again when the
     // camera disappears and comes back (re-plugged).
     const [failed, setFailed] = useState(false);
-    // Owner 24 Dec 2026: the circle first showed BLACK while the webcam started. Keep it invisible
-    // (but mounted — the camera only starts while mounted) until the first picture is ready.
+    // Owner 24 Dec 2026: the circle first showed plain BLACK while the webcam started ⇒ a small
+    // spinner sits ON TOP of the camera until it is ready.
+    // 🔴 Not opacity: hiding the camera view with opacity 0 (first try, 24 Dec 16:50) left the
+    // owner's Haier TV showing a stale white blur instead of the picture — the camera streamed, the
+    // screen never updated. ⛔ Never hide/fade the CameraView or its parents; cover it instead.
     const [ready, setReady] = useState(false);
     // Owner's TV 20 Dec 22:11: webcam re-plugged ⇒ "Camera could not be started … read-only
     // collection" for ~25 s after plugging in (3 tries over 9 s all failed, 22:19), then fine.
@@ -99,8 +102,7 @@ function TvSelfViewLive({ lang, cam }: { lang: string | null | undefined; cam: C
     const [attempt, setAttempt] = useState(0);
     const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current); }, []);
-    // Safety net: a TV that never sends "camera ready" still gets its circle after SHOW_ANYWAY_MS
-    // (no worse than before this change).
+    // Safety net: a TV that never sends "camera ready" loses the spinner after SHOW_ANYWAY_MS.
     useEffect(() => {
         if (ready) return;
         const t = setTimeout(() => setReady(true), SHOW_ANYWAY_MS);
@@ -127,7 +129,7 @@ function TvSelfViewLive({ lang, cam }: { lang: string | null | undefined; cam: C
 
     if (failed || !perm?.granted) return null;
     return (
-        <View style={{ alignItems: "center", opacity: ready ? 1 : 0 }}>
+        <View style={{ alignItems: "center" }}>
             <View style={{ width: TV_CIRCLE, height: TV_CIRCLE, borderRadius: TV_CIRCLE / 2, overflow: "hidden", borderWidth: 3, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "#000" }}>
                 <CameraView key={attempt}
                     style={{ flex: 1 }}
@@ -137,8 +139,13 @@ function TvSelfViewLive({ lang, cam }: { lang: string | null | undefined; cam: C
                     onCameraReady={() => setReady(true)}
                     onMountError={(e) => onCameraError(e?.message ?? "unknown")}
                 />
+                {ready ? null : (
+                    <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "#000" }}>
+                        <ActivityIndicator size="large" color="rgba(255,255,255,0.85)" />
+                    </View>
+                )}
             </View>
-            <Text style={{ marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.85)", textAlign: "center" }}>{tvSelfViewNote(lang)}</Text>
+            <Text style={{ marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.85)", textAlign: "center", opacity: ready ? 1 : 0 }}>{tvSelfViewNote(lang)}</Text>
         </View>
     );
 }
