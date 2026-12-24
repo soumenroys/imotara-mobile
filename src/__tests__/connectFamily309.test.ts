@@ -152,3 +152,20 @@ describe("#326 owner 24 Dec: no microphone/camera ⇒ warn, the chosen price sta
         expect(refusedMessage("video", true)).not.toMatch(/browser/);
     });
 });
+
+describe("screen stays on during a family conversation (owner OK 24 Dec)", () => {
+    it("only while visible, on a call page, and active", () => {
+        const { familyKeepAwake } = require("../screens/connect/family/FamilyModal");
+        const call = "https://www.imotara.com/embed/family/call/abc";
+        expect(familyKeepAwake(true, call, "active")).toBe(true);
+        expect(familyKeepAwake(true, call, "ringing")).toBe(false);
+        expect(familyKeepAwake(true, call, "ended")).toBe(false);
+        expect(familyKeepAwake(true, "https://www.imotara.com/embed/family", "active")).toBe(false);
+        expect(familyKeepAwake(false, call, "active")).toBe(false);
+    });
+    it("uses expo-keep-awake with its own tag and lets go after", () => {
+        const src = require("fs").readFileSync(require("path").join(__dirname, "../screens/connect/family/FamilyModal.tsx"), "utf8");
+        expect(src).toContain("activateKeepAwakeAsync(FAMILY_AWAKE_TAG)");
+        expect(src).toContain("deactivateKeepAwake(FAMILY_AWAKE_TAG)");
+    });
+});
