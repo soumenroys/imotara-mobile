@@ -44,6 +44,12 @@ import CallScreenModal from "./calls/CallScreenModal";
 import FamilyModal from "./family/FamilyModal";
 import { pickCallAndNotes, minuteStep as minuteStepOf, isCallMode, MODE_LABEL } from "./calls/sessionMode";
 import { NotesConsentBar, NotesAfterSession, type NotesFields } from "./calls/SessionNotes";
+import {
+    DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, DOCTOR_EXPERTISE, REGISTRATION_COUNTRIES,
+    DOCTOR_CODE, DOCTOR_DISCLAIMER, DOCTOR_AGREE_GUIDANCE_ONLY, DOCTOR_AGREE_CODE, DOCTOR_AGREE_DISCLAIMER, countryLabel,
+    DOCTOR_USER_NOTE,
+} from "./doctors/doctorTexts";
+import DoctorGateModal from "./doctors/DoctorGateModal";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Consultant {
@@ -70,6 +76,33 @@ interface Consultant {
     preferred_lang?: string;
     /** #281: audio/video this companion offers WITH a price, only while calls are on (server decides). */
     call_modes?: string[];
+    /** #310 doctors only (present while the website's doctor switch is on). */
+    medical_system?: string | null;
+    qualification?: string | null;
+    licence_number?: string | null;
+    licensing_authority?: string | null;
+    licence_country?: string | null;
+    cross_border?: boolean;
+}
+
+/** #310: what a user sees about a doctor — system, licence country, registration. */
+function DoctorFacts({ c, colors, full }: { c: Consultant; colors: any; full?: boolean }) {
+    if (c.role_category !== DOCTOR_ROLE) return null;
+    const system = c.medical_system ? (MEDICAL_SYSTEM_LABEL as Record<string, string>)[c.medical_system] ?? c.medical_system : "";
+    const where = countryLabel(c.licence_country);
+    const line = [system, where && `Licensed in ${where}`].filter(Boolean).join(" · ");
+    return (
+        <View style={{ marginTop: 3, gap: 2 }}>
+            {!!line && <Text style={{ fontSize: full ? 12 : 11, color: colors.textSecondary }}>{line}</Text>}
+            {c.cross_border && (
+                <Text style={{ fontSize: 10, color: colors.accent }}>🌍 Licensed in another country — general discussion only</Text>
+            )}
+            {full && !!c.qualification && <Text style={{ fontSize: 12, color: colors.textSecondary }}>{c.qualification}</Text>}
+            {full && !!c.licence_number && (
+                <Text style={{ fontSize: 12, color: colors.textSecondary }}>Registration no. {c.licence_number}{c.licensing_authority ? ` · ${c.licensing_authority}` : ""}</Text>
+            )}
+        </View>
+    );
 }
 
 /** #281: one combined per-minute price for a call mode (server: consultants/[id] call_prices). */
@@ -548,6 +581,8 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
     const [filterOnline, setFilterOnline] = useState(false);
     const [filterTag, setFilterTag] = useState("");
     const [filterCategory, setFilterCategory] = useState("");
+    // #310: the website says whether doctors may be shown to this viewer (switch on, country allowed).
+    const [doctorsVisible, setDoctorsVisible] = useState(false);
     // The API has accepted `lang` and `gender` all along; mobile never sent
     // either, so a person looking for someone who speaks their language had to
     // read every card.
@@ -611,6 +646,7 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                 const fd = fdR.status === "fulfilled" ? fdR.value : { ok: false, favorites: [] };
                 const wd = wdR.status === "fulfilled" ? wdR.value : { ok: false };
                 if (cd.ok) {
+                    setDoctorsVisible(cd.doctors_visible === true);
                     setConsultants(cd.consultants ?? []);
                     setHasMore(1 < (cd.totalPages ?? 1));
                     setPage(1);
@@ -827,6 +863,13 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                     onPress={() => setFilterCategory("")}>
                     <Text style={[s.filterChipText, !filterCategory && s.filterChipTextActive]}>All</Text>
                 </TouchableOpacity>
+                {(doctorsVisible || filterCategory === DOCTOR_ROLE) && (
+                    <TouchableOpacity
+                        style={[s.filterChip, filterCategory === DOCTOR_ROLE && s.filterChipActive]}
+                        onPress={() => setFilterCategory((v) => (v === DOCTOR_ROLE ? "" : DOCTOR_ROLE))}>
+                        <Text style={[s.filterChipText, filterCategory === DOCTOR_ROLE && s.filterChipTextActive]}>🩺 Doctors</Text>
+                    </TouchableOpacity>
+                )}
                 {ROLE_CATEGORIES.map((rc) => (
                     <TouchableOpacity key={rc.key} disabled={rc.phase > 1}
                         style={[s.filterChip, filterCategory === rc.key && s.filterChipActive, rc.phase > 1 && { opacity: 0.4 }]}
@@ -837,6 +880,13 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                     </TouchableOpacity>
                 ))}
             </ScrollView>
+
+            {/* #310 doctors: the general-discussion note sits above the doctors list */}
+            {filterCategory === DOCTOR_ROLE && (
+                <View style={{ marginHorizontal: 12, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: "rgba(56,189,248,0.3)", backgroundColor: "rgba(56,189,248,0.10)", padding: 10 }}>
+                    <Text style={{ fontSize: 12, lineHeight: 17, color: colors.textPrimary }}>🩺 Doctors for your body. {DOCTOR_USER_NOTE}</Text>
+                </View>
+            )}
 
             {/* Divider between filter rows */}
             <View style={{ height: 1, marginHorizontal: 16, backgroundColor: "rgba(255,255,255,0.06)" }} />
@@ -978,13 +1028,14 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                                     </View>
                                 </View>
                                 {c.role_category && (() => {
-                                    const rc = ROLE_CATEGORIES.find(r => r.key === c.role_category);
+                                    const rc = c.role_category === DOCTOR_ROLE ? { icon: "🩺", label: "Doctor" } : ROLE_CATEGORIES.find(r => r.key === c.role_category);
                                     return rc ? (
                                         <Text style={{ fontSize: 10, color: colors.accent, marginTop: 2 }} numberOfLines={1}>
                                             {rc.icon} {rc.label}
                                         </Text>
                                     ) : null;
                                 })()}
+                                <DoctorFacts c={c} colors={colors} />
                                 <Text style={[s.ratingText, { marginTop: 2 }]}>
                                     ★ {c.rating_avg > 0 ? c.rating_avg.toFixed(1) : "New"} · {c.sessions_completed} {c.sessions_completed === 1 ? "session" : "sessions"}
                                 </Text>
@@ -1667,7 +1718,21 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
         return () => { mounted = false; };
     }, [c.id, c.rate_per_min, accessToken]);
 
-    async function startSession(sessionType: "instant" | "scheduled" = "instant", note?: string, translationRequested = false, mode: SessionMode = "chat") {
+    // #310: every doctor session passes the note (+ one-time agreement) first; the
+    // website refuses a doctor booking without the agreement (doctor_ack_required).
+    const [doctorGateArgs, setDoctorGateArgs] = useState<Parameters<typeof startSessionNow> | null>(null);
+    function startSession(...args: Parameters<typeof startSessionNow>) {
+        if (c.role_category === DOCTOR_ROLE) {
+            // iOS cannot show one popup over another: close the schedule sheet first
+            // (its choices are already in args).
+            setScheduleVisible(false);
+            setDoctorGateArgs(args);
+            return;
+        }
+        return startSessionNow(...args);
+    }
+
+    async function startSessionNow(sessionType: "instant" | "scheduled" = "instant", note?: string, translationRequested = false, mode: SessionMode = "chat") {
         if (!accessToken) { appAlert("Sign in required", "Please sign in to start a session."); return; }
         if (startingSessionRef.current || loading || scheduleLoading) return;
         startingSessionRef.current = true;
@@ -1706,6 +1771,10 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 body: JSON.stringify(body),
             });
             const d = await res.json();
+            if (!d.ok && d.code === "doctor_ack_required") {
+                setDoctorGateArgs([sessionType, note, translationRequested, mode]);
+                return;
+            }
             if (!d.ok) {
                 if (d.needs_recharge || res.status === 402 || d.error?.includes("Insufficient balance")) {
                     setPendingTranslation(translationRequested);
@@ -1769,13 +1838,14 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                     </View>
                     <Text style={[s.cardName, { fontSize: 20 }]}>{c.display_name}</Text>
                     {c.role_category && (() => {
-                        const rc = ROLE_CATEGORIES.find(r => r.key === c.role_category);
+                        const rc = c.role_category === DOCTOR_ROLE ? { icon: "🩺", label: "Doctor" } : ROLE_CATEGORIES.find(r => r.key === c.role_category);
                         return rc ? (
                             <Text style={{ fontSize: 12, color: colors.accent, marginTop: 2 }} numberOfLines={1}>
                                 {rc.icon} {rc.label}
                             </Text>
                         ) : null;
                     })()}
+                    <DoctorFacts c={c} colors={colors} full />
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
                         {isBusy ? (
                             <Text style={{ fontSize: 12, color: colors.orange, backgroundColor: "rgba(251,146,60,0.15)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>In Session</Text>
@@ -1950,9 +2020,20 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 onClose={() => { setRechargeBeforeStartVisible(false); }}
                 onSuccess={() => {
                     setRechargeBeforeStartVisible(false);
-                    startSession(pendingSessionType, pendingNote, pendingTranslation, pendingMode);
+                    startSessionNow(pendingSessionType, pendingNote, pendingTranslation, pendingMode);
                 }}
                 colors={colors}
+            />
+
+            <DoctorGateModal
+                visible={doctorGateArgs !== null}
+                doctorName={c.display_name}
+                licenceCountry={c.licence_country}
+                crossBorder={c.cross_border}
+                accessToken={accessToken}
+                colors={colors}
+                onClose={() => setDoctorGateArgs(null)}
+                onContinue={() => { const a = doctorGateArgs; setDoctorGateArgs(null); if (a) startSessionNow(...a); }}
             />
 
             {/* Schedule session modal — keyboard-aware bottom sheet */}
@@ -4846,8 +4927,30 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     // Step 1
     const [preferredLang, setPreferredLang] = useState("en");
     const [displayName, setDisplayName] = useState("");
+    // #330 owner 24 Dec: real name for the Imotara team's checks + the name people see
+    // (filled in from the real name until the person types their own, e.g. a nickname).
+    const [legalName, setLegalName] = useState("");
+    const [displayNameEdited, setDisplayNameEdited] = useState(false);
     const [gender, setGender] = useState("");
     const [roleCategory, setRoleCategory] = useState("wellness_companion");
+    // #310 doctors (website switch, read from the list API) + licence / optional registration.
+    const [doctorsOn, setDoctorsOn] = useState(false);
+    const [realNameOn, setRealNameOn] = useState(false);
+    const [medicalSystem, setMedicalSystem] = useState("");
+    const [qualification, setQualification] = useState("");
+    const [licenceNumber, setLicenceNumber] = useState("");
+    const [licensingAuthority, setLicensingAuthority] = useState("");
+    const [licenceCountry, setLicenceCountry] = useState("");
+    const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+    const isDoctor = doctorsOn && !familyOnly && roleCategory === DOCTOR_ROLE;
+    const offersRegistration = doctorsOn && !familyOnly && !isDoctor;
+    const expertiseOptions: string[] = isDoctor ? [...DOCTOR_EXPERTISE] : EXPERTISE_OPTIONS;
+    function pickRole(key: string) {
+        setRoleCategory(key);
+        const next: readonly string[] = key === DOCTOR_ROLE ? DOCTOR_EXPERTISE : EXPERTISE_OPTIONS;
+        setExpertiseTags((prev) => prev.filter((t) => next.includes(t)));
+        setLicenceCountry((c) => (key === DOCTOR_ROLE && c && !DOCTOR_LICENCE_COUNTRIES.includes(c) ? "" : c));
+    }
     const [contactEmail, setContactEmail] = useState("");
     const [contactPhone, setContactPhone] = useState("");
     const [countryCode, setCountryCode] = useState("+91");
@@ -4872,7 +4975,12 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
         let active = true;
         cfetch(buildApiUrl("/api/connect/consultants"))
             .then((r) => r.json())
-            .then((d) => { if (active) setCallsOn(d?.calls_enabled === true); })
+            .then((d) => {
+                if (!active) return;
+                setCallsOn(d?.calls_enabled === true);
+                setDoctorsOn(d?.doctors_enabled === true);
+                setRealNameOn(d?.real_name_enabled === true);
+            })
             .catch(() => {});
         return () => { active = false; };
     }, []);
@@ -4899,13 +5007,15 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
 
     // Step 3 — document uploads
     type DocKey = "selfie" | "photo_id" | "address_proof" | "age_proof" | "eligibility";
-    const DOC_FIELDS: { key: DocKey; label: string; hint: string }[] = [
+    const DOC_FIELDS: { key: DocKey; label: string; hint: string }[] = ([
         { key: "selfie",       label: "Verification Selfie *",          hint: "Clear selfie holding your photo ID" },
         { key: "photo_id",     label: "Government Photo ID *",          hint: "Passport, Aadhaar, Driver's License, or National ID" },
         { key: "address_proof",label: "Proof of Address *",             hint: "Utility bill, bank statement, or official letter (≤3 months old)" },
         { key: "age_proof",    label: "Proof of Age *",                 hint: "Birth certificate or ID showing date of birth" },
         { key: "eligibility",  label: "Eligibility / Qualification (optional)", hint: "Certificate, training record, or any relevant qualification" },
-    ];
+    ] as { key: DocKey; label: string; hint: string }[]).map((f) => f.key === "eligibility" && isDoctor
+        ? { ...f, label: "Medical Registration / Licence *", hint: "Your current registration or licence certificate (the number you entered)" }
+        : f);
     const [docs, setDocs] = useState<Record<DocKey, { path: string; name: string } | null>>({
         selfie: null, photo_id: null, address_proof: null, age_proof: null, eligibility: null,
     });
@@ -5044,8 +5154,19 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
                 body: JSON.stringify({
                     display_name:         displayName.trim(),
+                    ...(realNameOn ? { legal_name: legalName.trim() } : {}),
                     gender,
-                    role_category:        roleCategory,
+                    role_category:        isDoctor ? DOCTOR_ROLE : roleCategory,
+                    ...(isDoctor ? {
+                        medical_system: medicalSystem, qualification: qualification.trim(),
+                        licence_number: licenceNumber.trim(), licensing_authority: licensingAuthority.trim(),
+                        licence_country: licenceCountry, doctor_terms_agreed: consent4,
+                    } : offersRegistration && (qualification.trim() || licenceNumber.trim()) ? {
+                        registration: {
+                            qualification: qualification.trim(), licence_number: licenceNumber.trim(),
+                            licensing_authority: licensingAuthority.trim(), licence_country: licenceCountry,
+                        },
+                    } : {}),
                     contact_email:        contactEmail.trim() || null,
                     contact_phone:        fullPhone || null,
                     website_url:          websiteUrl.trim() || null,
@@ -5084,7 +5205,18 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
         && /^[\p{L}\p{M}\s'\-.]+$/u.test(displayName.trim());
     const phoneValid = /^\d{5,15}$/.test(contactPhone.trim());
     const rateNum = parseFloat(ratePerMin);
-    const step1Valid = displayNameValid && gender.length > 0 &&
+    const legalNameValid = !realNameOn || /^[\p{L}\p{M}\s'’.\-]{2,100}$/u.test(legalName.trim().replace(/\s+/g, " "));
+    const doctorValid = !isDoctor || (
+        medicalSystem.length > 0 && qualification.trim().length >= 2 && qualification.trim().length <= 120 &&
+        licenceNumber.trim().length >= 2 && licenceNumber.trim().length <= 60 &&
+        licensingAuthority.trim().length >= 2 && licensingAuthority.trim().length <= 160 &&
+        DOCTOR_LICENCE_COUNTRIES.includes(licenceCountry));
+    // Optional background for other roles: empty, a qualification alone, or number + body + country together.
+    const regAny = licenceNumber.trim() || licensingAuthority.trim() || licenceCountry;
+    const registrationValid = !offersRegistration || (
+        (!qualification.trim() || (qualification.trim().length >= 2 && qualification.trim().length <= 120)) &&
+        (!regAny || (licenceNumber.trim().length >= 2 && licensingAuthority.trim().length >= 2 && !!licenceCountry)));
+    const step1Valid = displayNameValid && legalNameValid && doctorValid && registrationValid && gender.length > 0 &&
         (familyOnly || (expertiseTags.length > 0 && sessionTypes.length > 0)) && languages.length > 0 &&
         contactEmail.trim().length > 0 && emailValid && phoneValid;
     const rateValid = !isNaN(rateNum) && rateNum >= 0 && rateNum <= 10000 && (rateNum === 0 || Number.isInteger(rateNum));
@@ -5093,7 +5225,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     const callRatesValid = (["audio", "video"] as const).every((m) =>
         !sessionTypes.includes(m) || (callRateOk(m === "audio" ? rateAudio : rateVideo) && rateNum > 0));
     const step2Valid = bio.trim().length >= 30 && bio.trim().length <= 500 && (familyOnly || (rateValid && callRatesValid));
-    const requiredDocs = (["selfie", "photo_id", "address_proof", "age_proof"] as DocKey[]);
+    const requiredDocs = (["selfie", "photo_id", "address_proof", "age_proof", ...(isDoctor ? ["eligibility"] : [])] as DocKey[]);
     const docsValid = requiredDocs.every(k => k === "selfie" ? (selfieFromProfile || docs.selfie !== null) : docs[k] !== null);
     let step3Valid = false;
     if (payoutMethod === "upi")           step3Valid = upiId.trim().length > 0 && docsValid;
@@ -5213,8 +5345,22 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                             </Text>
                         </View>
 
-                        <TField label="Display Name *" value={displayName} onChange={setDisplayName}
-                            placeholder="Your name as shown to users" colors={colors} />
+                        {realNameOn && (<>
+                            <TField label="Full name (as on your ID) *" value={legalName}
+                                onChange={(v) => { setLegalName(v); if (!displayNameEdited) setDisplayName(v); }}
+                                placeholder="Your full name, as on the ID you upload" colors={colors} />
+                            <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: -8, marginBottom: 10 }}>
+                                🔒 Only the Imotara team sees this, to check your ID. People using Imotara never see it.
+                            </Text>
+                        </>)}
+                        <TField label={realNameOn ? "Name people see *" : "Display Name *"} value={displayName}
+                            onChange={(v) => { setDisplayName(v); setDisplayNameEdited(true); }}
+                            placeholder={realNameOn ? "Your name, or a nickname" : "Your name as shown to users"} colors={colors} />
+                        {realNameOn && (
+                            <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: -8, marginBottom: 10 }}>
+                                Filled in from your full name. To stay private, delete it and type a nickname. This is the only name people see.
+                            </Text>
+                        )}
                         {displayName.trim().length > 0 && !displayNameValid && (
                             <Text style={{ fontSize: 11, color: "#ef4444", marginTop: -8, marginBottom: 8 }}>
                                 {displayName.trim().length < 2 ? "Name must be at least 2 characters" :
@@ -5243,14 +5389,14 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 The relationship type you will offer. Only Wellness Companion is available now.
                             </Text>
                             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                                {ROLE_CATEGORIES.map((rc) => {
+                                {[...ROLE_CATEGORIES, ...(doctorsOn && !familyOnly ? [{ key: DOCTOR_ROLE, label: "Doctor", icon: "🩺", phase: 1 }] : [])].map((rc) => {
                                     const active = roleCategory === rc.key;
                                     const locked = rc.phase > 1;
                                     return (
                                         <TouchableOpacity
                                             key={rc.key}
                                             disabled={locked}
-                                            onPress={() => !locked && setRoleCategory(rc.key)}
+                                            onPress={() => !locked && pickRole(rc.key)}
                                             style={[
                                                 s.durationBtn,
                                                 active && s.durationBtnActive,
@@ -5265,6 +5411,61 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 })}
                             </View>
                         </View>
+
+                        {/* #310 doctors: licence (required) — general guidance only, no prescriptions. */}
+                        {isDoctor && (
+                            <View style={[s.card, { marginBottom: 16 }]}>
+                                <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 4 }]}>🩺 Your medical licence</Text>
+                                <Text style={{ fontSize: 11, lineHeight: 16, color: colors.textSecondary, marginBottom: 10 }}>
+                                    Doctors on Imotara give general health guidance by chat, audio or video — no diagnosis, no prescriptions, no reports. Imotara checks your licence before approval.
+                                </Text>
+                                <Text style={[s.cardBio, { marginBottom: 6, fontWeight: "600" }]}>Medical system *</Text>
+                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                                    {MEDICAL_SYSTEMS.map((m) => (
+                                        <TouchableOpacity key={m} onPress={() => setMedicalSystem(m)}
+                                            style={[s.durationBtn, medicalSystem === m && s.durationBtnActive, { flex: 0, paddingHorizontal: 12, paddingVertical: 7 }]}>
+                                            <Text style={[s.durationBtnText, medicalSystem === m && s.durationBtnTextActive, { fontSize: 12 }]}>{MEDICAL_SYSTEM_LABEL[m]}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <Text style={[s.cardBio, { marginBottom: 4, fontWeight: "600" }]}>Licence country *</Text>
+                                <TouchableOpacity onPress={() => setCountryPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Choose licence country"
+                                    style={[s.messageInput, { marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
+                                    <Text style={{ color: licenceCountry ? colors.textPrimary : colors.textSecondary, fontSize: 14 }}>{licenceCountry ? countryLabel(licenceCountry) : "Choose a country…"}</Text>
+                                    <Ionicons name="chevron-down" size={13} color={colors.textSecondary} />
+                                </TouchableOpacity>
+                                <TField label="Qualification *" value={qualification} onChange={setQualification}
+                                    placeholder="e.g. MBBS, BHMS, BAMS, MD" colors={colors} />
+                                <TField label="Medical council / board *" value={licensingAuthority} onChange={setLicensingAuthority}
+                                    placeholder="The body that issued your licence" colors={colors} />
+                                <TField label="Registration / licence number *" value={licenceNumber} onChange={setLicenceNumber}
+                                    placeholder="As on your certificate" colors={colors} />
+                                <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+                                    Your medical system, licence country and registration number are shown on your profile. Doctors licensed in the US or Canada cannot join yet.
+                                </Text>
+                            </View>
+                        )}
+
+                        {/* #310 optional qualification / registration for other roles — background only, still a peer. */}
+                        {offersRegistration && (
+                            <View style={[s.card, { marginBottom: 16 }]}>
+                                <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 4 }]}>Professional registration <Text style={{ fontWeight: "400", color: colors.textSecondary }}>(optional)</Text></Text>
+                                <Text style={{ fontSize: 11, lineHeight: 16, color: colors.textSecondary, marginBottom: 10 }}>
+                                    Have a qualification or professional registration (for example in psychology or counselling)? Add it so people can see your background. On Imotara you still take part as a peer companion, not as a therapist or counsellor. Imotara checks it before approval. Leave empty if you have none.
+                                </Text>
+                                <TField label="Qualification" value={qualification} onChange={setQualification} placeholder="e.g. MA Psychology" colors={colors} />
+                                <TField label="Registering body" value={licensingAuthority} onChange={setLicensingAuthority} placeholder="The body you are registered with" colors={colors} />
+                                <TField label="Registration number" value={licenceNumber} onChange={setLicenceNumber} placeholder="Registration number" colors={colors} />
+                                <TouchableOpacity onPress={() => setCountryPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Choose country of registration"
+                                    style={[s.messageInput, { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
+                                    <Text style={{ color: licenceCountry ? colors.textPrimary : colors.textSecondary, fontSize: 14 }}>{licenceCountry ? countryLabel(licenceCountry) : "Country of registration…"}</Text>
+                                    <Ionicons name="chevron-down" size={13} color={colors.textSecondary} />
+                                </TouchableOpacity>
+                                {!registrationValid && (
+                                    <Text style={{ fontSize: 11, color: "#ef4444", marginTop: 6 }}>A registration needs the number, the body and the country together.</Text>
+                                )}
+                            </View>
+                        )}
 
                         <TField label="Contact Email *" value={contactEmail} onChange={setContactEmail}
                             placeholder="your@email.com" keyboard="email-address" colors={colors} />
@@ -5349,7 +5550,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                         </View>
 
                         {!familyOnly && (
-                        <ChipSelector label="Specialties *" options={EXPERTISE_OPTIONS}
+                        <ChipSelector label={isDoctor ? "Health topics *" : "Specialties *"} options={expertiseOptions}
                             selected={expertiseTags}
                             onToggle={(v) => setExpertiseTags(prev => prev.includes(v) ? prev.filter(x=>x!==v) : [...prev,v])}
                             colors={colors} />
@@ -5699,6 +5900,20 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                     <View>
                         <Text style={[s.cardName, { marginBottom: 16 }]}>Step 4 — Code of Conduct</Text>
 
+                        {isDoctor ? (<>
+                        <View style={[s.card, { marginBottom: 16 }]}>
+                            <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 8 }]}>Doctor Code of Conduct</Text>
+                            {DOCTOR_CODE.map((c, i) => (
+                                <Text key={i} style={[s.cardBio, { marginBottom: 5, lineHeight: 18 }]}>{i+1}. <Text style={{ fontWeight: "700" }}>{c.title}.</Text> {c.text}</Text>
+                            ))}
+                        </View>
+                        <View style={[s.card, { marginBottom: 16 }]}>
+                            <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 8 }]}>Doctor Platform Disclaimer</Text>
+                            {DOCTOR_DISCLAIMER.map((c, i) => (
+                                <Text key={i} style={[s.cardBio, { marginBottom: 5, lineHeight: 18 }]}><Text style={{ fontWeight: "700" }}>{c.title}.</Text> {c.text}</Text>
+                            ))}
+                        </View>
+                        </>) : (<>
                         <View style={[s.card, { marginBottom: 16 }]}>
                             <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 8 }]}>Code of Conduct</Text>
                             {COC_CLAUSES_REG.map((clause, i) => (
@@ -5712,6 +5927,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 <Text key={i} style={[s.cardBio, { marginBottom: 5, lineHeight: 18 }]}>{para}</Text>
                             ))}
                         </View>
+                        </>)}
 
                         <Text style={[s.cardBio, { fontWeight: "700", marginBottom: 12 }]}>I confirm *</Text>
                         <RegCheckbox value={consent1} onPress={()=>setConsent1(!consent1)} colors={colors}
@@ -5719,11 +5935,11 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 ? "I confirm that I am 18 years of age or older — or that I am 13 to 17 years old and my parent or guardian has agreed that I use Imotara Connect with my family."
                                 : "I confirm that I am 18 years of age or older. I understand that minors are not permitted to register as companions."} />
                         <RegCheckbox value={consent2} onPress={()=>setConsent2(!consent2)} colors={colors}
-                            label="I have read, understood, and agree to abide by the Imotara Wellness Companion Code of Conduct in its entirety." />
+                            label={isDoctor ? DOCTOR_AGREE_CODE : "I have read, understood, and agree to abide by the Imotara Wellness Companion Code of Conduct in its entirety."} />
                         <RegCheckbox value={consent3} onPress={()=>setConsent3(!consent3)} colors={colors}
-                            label="I have read and accept the Platform Disclaimer and Limitation of Liability, and agree that Imotara bears no responsibility for outcomes of sessions I conduct." />
+                            label={isDoctor ? DOCTOR_AGREE_DISCLAIMER : "I have read and accept the Platform Disclaimer and Limitation of Liability, and agree that Imotara bears no responsibility for outcomes of sessions I conduct."} />
                         <RegCheckbox value={consent4} onPress={()=>setConsent4(!consent4)} colors={colors}
-                            label="I understand and acknowledge that Imotara Connect is a peer support platform only — not a medical, clinical, or therapeutic service — and I will clearly communicate this to users during sessions." />
+                            label={isDoctor ? DOCTOR_AGREE_GUIDANCE_ONLY : "I understand and acknowledge that Imotara Connect is a peer support platform only — not a medical, clinical, or therapeutic service — and I will clearly communicate this to users during sessions."} />
                         {!familyOnly && (
                         <RegCheckbox value={consent5} onPress={()=>setConsent5(!consent5)} colors={colors}
                             label="I accept full responsibility for declaring and paying all applicable taxes on earnings received through Imotara in my jurisdiction, and indemnify Imotara against any tax-related claims." />
@@ -5751,7 +5967,18 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 </View>
                             )}
 
-                            <RRow label="Display Name"   value={displayName}                                                colors={colors} />
+                            <RRow label={realNameOn ? "Name people see" : "Display Name"} value={displayName}             colors={colors} />
+                            {realNameOn && legalName.trim() && legalName.trim() !== displayName.trim() && (
+                                <RRow label="Full name (Imotara team only)" value={legalName.trim()} colors={colors} />
+                            )}
+                            {isDoctor && (<>
+                                <RRow label="Role" value="🩺 Doctor" colors={colors} />
+                                <RRow label="Medical system" value={MEDICAL_SYSTEM_LABEL[medicalSystem as keyof typeof MEDICAL_SYSTEM_LABEL] ?? ""} colors={colors} />
+                                <RRow label="Qualification" value={qualification.trim()} colors={colors} />
+                                <RRow label="Licence" value={`${licenceNumber.trim()} · ${licensingAuthority.trim()} · ${countryLabel(licenceCountry)}`} colors={colors} />
+                            </>)}
+                            {offersRegistration && qualification.trim() && <RRow label="Qualification" value={qualification.trim()} colors={colors} />}
+                            {offersRegistration && licenceNumber.trim() && <RRow label="Registration" value={`${licenceNumber.trim()} · ${licensingAuthority.trim()} · ${countryLabel(licenceCountry)}`} colors={colors} />}
                             <RRow label="Gender"         value={gender}                                                      colors={colors} />
                             <RRow label="Contact Email"  value={contactEmail}                                                colors={colors} />
                             <RRow label="Contact Phone"  value={contactPhone ? `${countryCode} ${contactPhone}` : ""}       colors={colors} />
@@ -5790,7 +6017,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                 { done: consent1, label: "Age confirmation (18+)" },
                                 { done: consent2, label: "Code of Conduct" },
                                 { done: consent3, label: "Platform Disclaimer" },
-                                { done: consent4, label: "Peer-support acknowledgement" },
+                                { done: consent4, label: isDoctor ? "General guidance only, no prescriptions" : "Peer-support acknowledgement" },
                                 { done: consent5, label: "Tax responsibility" },
                             ].map((item, i) => (
                                 <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -5835,6 +6062,30 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                     </View>
                 )}
             </ScrollView>
+
+            {/* #310 licence / registration country picker */}
+            <Modal visible={countryPickerOpen} transparent animationType="slide" onRequestClose={()=>setCountryPickerOpen(false)}>
+                <View style={{ flex:1, justifyContent:"flex-end", backgroundColor:"rgba(0,0,0,0.5)" }}>
+                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:20, borderTopRightRadius:20, maxHeight:"70%", padding:16 }}>
+                        <View style={{ flexDirection:"row", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
+                            <Text style={[s.headerTitle, { fontSize:16 }]}>{isDoctor ? "Licence country" : "Country of registration"}</Text>
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close country picker" onPress={()=>setCountryPickerOpen(false)}>
+                                <Ionicons name="close" size={22} color={colors.textPrimary} />
+                            </TouchableOpacity>
+                        </View>
+                        <FlatList data={[...(isDoctor ? DOCTOR_LICENCE_COUNTRIES : REGISTRATION_COUNTRIES)].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)))}
+                            keyExtractor={(item)=>item}
+                            renderItem={({item}) => (
+                                <TouchableOpacity
+                                    style={{ flexDirection:"row", alignItems:"center", gap:12, paddingVertical:12, borderBottomWidth:1, borderBottomColor:colors.border }}
+                                    onPress={()=>{ setLicenceCountry(item); setCountryPickerOpen(false); }}>
+                                    <Text style={{ flex:1, color:colors.textPrimary, fontSize:14 }}>{countryLabel(item)}</Text>
+                                    {licenceCountry===item && <Ionicons name="checkmark-circle" size={18} color={colors.primary} />}
+                                </TouchableOpacity>
+                            )} />
+                    </View>
+                </View>
+            </Modal>
 
             {/* Country code picker */}
             <Modal visible={dialPickerOpen} transparent animationType="slide" onRequestClose={()=>setDialPickerOpen(false)}>
