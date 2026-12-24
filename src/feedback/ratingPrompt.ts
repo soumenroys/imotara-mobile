@@ -13,6 +13,7 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as StoreReview from "expo-store-review";
+import { tallyFunnel } from "../lib/analytics/visitTally";
 
 const STATE_KEY = "imotara.rating.prompt.v1";
 const DAY = 86_400_000;
@@ -67,6 +68,7 @@ export async function askForRating(now = Date.now()): Promise<boolean> {
         const state = await getRatingState(now);
         await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ ...state, lastAskedAt: now }));
         await StoreReview.requestReview();
+        void tallyFunnel("rating_asked"); // #300: the ASK, anonymous — never whether a sheet appeared or what was rated
         return true;
     } catch {
         return false;

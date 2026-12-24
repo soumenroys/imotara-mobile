@@ -31,6 +31,15 @@ export async function readLastSession(): Promise<PhoneLastSession | null> {
 
 export async function writeLastSession(s: PhoneLastSession): Promise<void> {
     try { await AsyncStorage.setItem(WELCOME_BACK_LAST_KEY, JSON.stringify(s)); } catch { /* best effort */ }
+    for (const fn of listeners) { try { fn(s); } catch { /* a listener never breaks a save */ } }
+}
+
+// #299 (owner 21 Dec 2026): the open check-in invite shows "About: <topic>" — the topic often
+// arrives after the card, so the card listens for saves. Only the topic KEY travels, never words.
+const listeners = new Set<(s: PhoneLastSession) => void>();
+export function onLastSessionSaved(fn: (s: PhoneLastSession) => void): () => void {
+    listeners.add(fn);
+    return () => { listeners.delete(fn); };
 }
 
 export async function readDismissed(): Promise<string | null> {

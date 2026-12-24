@@ -22,6 +22,8 @@ describe("same step numbers as the website (never renumber)", () => {
       share_shown: 41, share_click: 42, share_menu_click: 43, share_arrival: 44,
       // 21 Dec 2026: the content guard refused a message (owner: fix the block list)
       content_guard_refused: 47,
+      // #300 the rating sheet was asked for (21 Dec 2026)
+      rating_asked: 50,
     });
   });
   const web = join(__dirname, "../../../imotaraapp/src/lib/analytics/visitTally.ts");
