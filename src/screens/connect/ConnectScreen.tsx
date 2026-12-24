@@ -778,7 +778,7 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                 // result used to land here and hide the filter bar — with no way to
                 // undo the filter. Say what happened and give the way back.
                 <>
-                    <Text style={s.emptyText}>No companions match this filter.</Text>
+                    <Text style={s.emptyText}>{filterCategory === DOCTOR_ROLE ? "No doctors are available right now." : "No companions match this filter."}</Text>
                     <TouchableOpacity
                         onPress={() => { setFilterOnline(false); setFilterCategory(""); setFilterLang(""); setFilterGender(""); }}
                         style={{ marginTop: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 10, backgroundColor: "rgba(139,92,246,0.2)", borderWidth: 1, borderColor: "rgba(139,92,246,0.4)" }}>
@@ -804,6 +804,15 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                             <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600" }}>Join as a companion</Text>
                         </TouchableOpacity>
                     </View>
+                    {/* #310: doctors are kept out of the ordinary list, and this empty
+                        screen hides the filter chips — without this button nobody
+                        could reach the doctors while no peer companion is listed. */}
+                    {doctorsVisible && (
+                        <TouchableOpacity onPress={() => setFilterCategory(DOCTOR_ROLE)} accessibilityRole="button"
+                            style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: colors.accent }}>
+                            <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600" }}>🩺 See doctors</Text>
+                        </TouchableOpacity>
+                    )}
                 </>
             )}
         </View>
@@ -1062,7 +1071,7 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                     <>
                         {loadingMore && <ActivityIndicator color={colors.primary} style={{ paddingVertical: 16 }} />}
                         <Text style={{ fontSize: 11, color: "#64748b", textAlign: "center", paddingVertical: 16, paddingHorizontal: 16 }}>
-                            Peer wellness support only — not a substitute for professional mental health care.
+                            {filterCategory === DOCTOR_ROLE ? DOCTOR_USER_NOTE : "Peer wellness support only — not a substitute for professional mental health care."}
                         </Text>
                     </>
                 }
@@ -1947,7 +1956,8 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
                 )}
 
                 <Text style={[s.disclaimer, { textAlign: "center" }]}>
-                    Peer wellness support only — not a substitute for professional mental health care.
+                    {/* #310: a doctor is not peer support — show the doctor note instead. */}
+                    {c.role_category === DOCTOR_ROLE ? DOCTOR_USER_NOTE : "Peer wellness support only — not a substitute for professional mental health care."}
                 </Text>
 
                 {/* Talk Now */}
@@ -4857,9 +4867,9 @@ function LangChipSelector({ label, selected, onToggle, colors }: {
     );
 }
 
-function TField({ label, value, onChange, placeholder, multiline, keyboard, colors }: {
+function TField({ label, value, onChange, placeholder, multiline, keyboard, colors, isName }: {
     label: string; value: string; onChange: (v: string) => void;
-    placeholder?: string; multiline?: boolean; keyboard?: any; colors: any;
+    placeholder?: string; multiline?: boolean; keyboard?: any; colors: any; isName?: boolean;
 }) {
     const s = styles(colors);
     return (
@@ -4875,6 +4885,9 @@ function TField({ label, value, onChange, placeholder, multiline, keyboard, colo
                 {...(keyboard === "email-address" || keyboard === "url"
                     ? { autoCapitalize: "none" as const, autoCorrect: false, spellCheck: false }
                     : {})}
+                // #330: names and nicknames are never "corrected" (sim test 25 Dec:
+                // the nickname "Tumpa" became "Rumps").
+                {...(isName ? { autoCapitalize: "words" as const, autoCorrect: false, spellCheck: false } : {})}
             />
         </View>
     );
@@ -5348,14 +5361,14 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                         {realNameOn && (<>
                             <TField label="Full name (as on your ID) *" value={legalName}
                                 onChange={(v) => { setLegalName(v); if (!displayNameEdited) setDisplayName(v); }}
-                                placeholder="Your full name, as on the ID you upload" colors={colors} />
+                                placeholder="Your full name, as on the ID you upload" colors={colors} isName />
                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: -8, marginBottom: 10 }}>
                                 🔒 Only the Imotara team sees this, to check your ID. People using Imotara never see it.
                             </Text>
                         </>)}
                         <TField label={realNameOn ? "Name people see *" : "Display Name *"} value={displayName}
                             onChange={(v) => { setDisplayName(v); setDisplayNameEdited(true); }}
-                            placeholder={realNameOn ? "Your name, or a nickname" : "Your name as shown to users"} colors={colors} />
+                            placeholder={realNameOn ? "Your name, or a nickname" : "Your name as shown to users"} colors={colors} isName />
                         {realNameOn && (
                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: -8, marginBottom: 10 }}>
                                 Filled in from your full name. To stay private, delete it and type a nickname. This is the only name people see.
@@ -5386,7 +5399,9 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                         <View style={{ marginBottom: 12 }}>
                             <Text style={[s.cardBio, { marginBottom: 6, fontWeight: "600" }]}>Role Category *</Text>
                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>
-                                The relationship type you will offer. Only Wellness Companion is available now.
+                                {doctorsOn
+                                    ? "The relationship type you will offer. Wellness Companion and Doctor are available now."
+                                    : "The relationship type you will offer. Only Wellness Companion is available now."}
                             </Text>
                             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                                 {[...ROLE_CATEGORIES, ...(doctorsOn && !familyOnly ? [{ key: DOCTOR_ROLE, label: "Doctor", icon: "🩺", phase: 1 }] : [])].map((rc) => {
