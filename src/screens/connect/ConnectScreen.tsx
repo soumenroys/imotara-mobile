@@ -31,6 +31,7 @@ const cfetch = (url: string, init: RequestInit = {}) => fetchWithTimeout(url, in
 const pfetch = (url: string, init: RequestInit = {}) => fetchWithTimeout(url, init, 30_000);
 import { useRoute, useNavigation } from "@react-navigation/native";
 import * as FileSystem from "expo-file-system/legacy";
+import { useKeepAwakeWhile, SESSION_AWAKE_TAG } from "../../lib/keepAwake";
 let ImagePicker: typeof import("expo-image-picker") | null = null;
 try { ImagePicker = require("expo-image-picker"); } catch { /* not available in dev builds */ }
 let DocumentPicker: typeof import("expo-document-picker") | null = null;
@@ -2350,6 +2351,9 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     const creditBaseRef = useRef<number | null>(null);
     const [displaySeconds, setDisplaySeconds] = useState<number | null>(null);
     const [status, setStatus] = useState(session.status);
+    // Screen stays on only while the session is active (owner OK 24 Dec, #281):
+    // asleep, the billing tick stopped and the call was taken out of its room.
+    useKeepAwakeWhile(status === "active", SESSION_AWAKE_TAG);
     const [showEmergency, setShowEmergency] = useState(false);
     const [showReview, setShowReview] = useState(false);
     // Init from session data so revisiting a completed session doesn't show the review form again

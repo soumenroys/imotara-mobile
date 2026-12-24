@@ -165,7 +165,13 @@ describe("screen stays on during a family conversation (owner OK 24 Dec)", () =>
     });
     it("uses expo-keep-awake with its own tag and lets go after", () => {
         const src = require("fs").readFileSync(require("path").join(__dirname, "../screens/connect/family/FamilyModal.tsx"), "utf8");
-        expect(src).toContain("activateKeepAwakeAsync(FAMILY_AWAKE_TAG)");
-        expect(src).toContain("deactivateKeepAwake(FAMILY_AWAKE_TAG)");
+        expect(src).toContain("useKeepAwakeWhile(familyKeepAwake(visible, pageUrl, status), FAMILY_AWAKE_TAG)");
+        const lib = require("fs").readFileSync(require("path").join(__dirname, "../lib/keepAwake.ts"), "utf8");
+        expect(lib).toContain("activateKeepAwakeAsync(tag)");
+        expect(lib).toContain("deactivateKeepAwake(tag)");
+    });
+    it("Connect sessions keep the screen on only while active (#281)", () => {
+        const cs = require("fs").readFileSync(require("path").join(__dirname, "../screens/connect/ConnectScreen.tsx"), "utf8");
+        expect(cs).toContain('useKeepAwakeWhile(status === "active", SESSION_AWAKE_TAG)');
     });
 });

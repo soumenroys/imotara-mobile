@@ -20,7 +20,7 @@ import { ActivityIndicator, Alert, Modal, PermissionsAndroid, type Permission, P
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest, WebViewNavigation } from "react-native-webview/lib/WebViewTypes";
 import * as WebBrowser from "expo-web-browser";
-import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { useKeepAwakeWhile, FAMILY_AWAKE_TAG } from "../../../lib/keepAwake";
 import { Ionicons } from "@expo/vector-icons";
 import { buildApiUrl } from "../../../config/api";
 import { originOf, tokenScript } from "../calls/CallScreenModal";
@@ -81,7 +81,6 @@ export function isCallPage(url: string): boolean {
     return /\/embed\/family\/call\//.test(url);
 }
 
-const FAMILY_AWAKE_TAG = "imotara-family-call";
 /** Screen stays on only while a conversation is on (not on the list, not when ringing or ended). */
 export function familyKeepAwake(visible: boolean, pageUrl: string, status: string): boolean {
     return visible && isCallPage(pageUrl) && status === "active";
@@ -143,12 +142,7 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
     // Owner OK 24 Dec: keep the screen on ONLY while a family conversation is on.
     // Screen-off test (Android emulator): the page stopped saying "still here" and
     // the call was cut as "nobody connected" (and minutes went unbilled).
-    const keepAwake = familyKeepAwake(visible, pageUrl, status);
-    useEffect(() => {
-        if (!keepAwake) return;
-        void activateKeepAwakeAsync(FAMILY_AWAKE_TAG).catch(() => {});
-        return () => { void Promise.resolve(deactivateKeepAwake(FAMILY_AWAKE_TAG)).catch(() => {}); };
-    }, [keepAwake]);
+    useKeepAwakeWhile(familyKeepAwake(visible, pageUrl, status), FAMILY_AWAKE_TAG);
 
     // A question for the person. Phones: the system dialog. TV: our own small
     // dialog whose main button holds the remote's focus — the system dialog
