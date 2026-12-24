@@ -129,7 +129,7 @@ interface Session {
     user_lang?: string | null;
     consultant_lang?: string | null;
     review_submitted_at?: string | null;
-    connect_consultants: { display_name: string; photo_url: string | null; rate_per_min?: number } | null;
+    connect_consultants: { display_name: string; photo_url: string | null; rate_per_min?: number; role_category?: string | null } | null;
     /** #281 */
     mode?: SessionMode | null;
     mode_rate_per_min?: number | null;
@@ -557,10 +557,11 @@ export default function ConnectScreen() {
 // rapid filter toggles or accessToken re-renders while the data is still fresh.
 const browseCache: {
     key: string;
-    data: { consultants: any[]; totalPages: number; favorites: string[]; walletBalance: number | null; walletCurrency: string };
+    data: { consultants: any[]; totalPages: number; favorites: string[]; walletBalance: number | null; walletCurrency: string; doctorsVisible?: boolean };
     at: number;
 } | null = (null as any);
 let _browseCache = browseCache;
+let _lastFilterCategory = "";
 
 // ── Browse Tab ─────────────────────────────────────────────────────────────────
 function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOpenChat, onRegister }: {
@@ -580,7 +581,12 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
     const [loadingMore, setLoadingMore] = useState(false);
     const [filterOnline, setFilterOnline] = useState(false);
     const [filterTag, setFilterTag] = useState("");
-    const [filterCategory, setFilterCategory] = useState("");
+    // #310: remembered across a profile visit (Browse unmounts while a profile is open),
+    // so someone looking at doctors comes back to the doctors.
+    const [filterCategory, setFilterCategoryState] = useState(_lastFilterCategory);
+    const setFilterCategory = (v: string | ((prev: string) => string)) => {
+        setFilterCategoryState((prev) => { const next = typeof v === "function" ? v(prev) : v; _lastFilterCategory = next; return next; });
+    };
     // #310: the website says whether doctors may be shown to this viewer (switch on, country allowed).
     const [doctorsVisible, setDoctorsVisible] = useState(false);
     // The API has accepted `lang` and `gender` all along; mobile never sent
@@ -622,6 +628,7 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
             !refreshing
         ) {
             const c = _browseCache.data;
+            setDoctorsVisible(c.doctorsVisible === true); // #310: or the Doctors chip vanished after a profile visit
             setConsultants(c.consultants);
             setHasMore(1 < c.totalPages);
             setFavorites(new Set(c.favorites));
@@ -660,6 +667,7 @@ function BrowseTab({ colors, accessToken, onSelectConsultant, onOpenWallet, onOp
                             favorites: fd.ok ? (fd.favorites ?? []) : [],
                             walletBalance: wd.ok ? Math.max(0, Number(wd.wallet_balance ?? 0)) : null,
                             walletCurrency: wd.ok ? (wd.wallet_currency ?? "INR") : "INR",
+                            doctorsVisible: cd.doctors_visible === true,
                         },
                     };
                 } else {
@@ -2435,6 +2443,8 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     accessToken: string | null; userId: string | null;
     onBack: () => void;
 }) {
+    // #310: a doctor session is not peer support — the note line follows the role.
+    const [isDoctorSession, setIsDoctorSession] = useState(session.connect_consultants?.role_category === DOCTOR_ROLE);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
     const [sending, setSending] = useState(false);
@@ -2528,6 +2538,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 if (d.session.started_at) setStartedAt(d.session.started_at);
                 if (d.session.minutes_used != null) setMinutesUsed(Number(d.session.minutes_used));
                 if (d.session.amount_charged != null) setAmountCharged(Number(d.session.amount_charged));
+                if (d.session.connect_consultants?.role_category) setIsDoctorSession(d.session.connect_consultants.role_category === DOCTOR_ROLE);
                 mergeExtra(pickCallAndNotes(d.session));
             })
             .catch(() => {});
@@ -2788,10 +2799,14 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             if (!accessToken || tickInFlightRef.current) return;
             tickInFlightRef.current = true;
             try {
-                const res = await cfetch(buildApiUrl(`/api/connect/sessions/${session.id}/tick`), {
+                const res0 = await cfetch(buildApiUrl(`/api/connect/sessions/${session.id}/tick`), {
                     method: "POST",
                     headers: { Authorization: `Bearer ${accessToken}` },
                 }).catch(() => null);
+                // A server hiccup (5xx — e.g. the tick route's own "please wait a moment" 503)
+                // is retried like a lost network reply, as the web does. Until 25 Dec it
+                // stopped billing for good and the session died ~15 min later.
+                const res = res0 && res0.status >= 500 ? null : res0;
                 if (!res) {
                     if (tickRef.current && !tickRetryRef.current) {
                         tickRetryRef.current = setTimeout(() => {
@@ -3255,7 +3270,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             )}
 
             <Text style={[s.disclaimer, { textAlign: "center", paddingVertical: 6 }]}>
-                Peer wellness support — not professional care
+                {isDoctorSession ? DOCTOR_USER_NOTE : "Peer wellness support — not professional care"}
             </Text>
             {translationEnabled && (
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: "rgba(59,130,246,0.08)", borderBottomWidth: 1, borderBottomColor: "rgba(59,130,246,0.15)", paddingVertical: 6 }}>
@@ -5175,10 +5190,10 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                         licence_number: licenceNumber.trim(), licensing_authority: licensingAuthority.trim(),
                         licence_country: licenceCountry, doctor_terms_agreed: consent4,
                     } : offersRegistration && (qualification.trim() || licenceNumber.trim()) ? {
-                        registration: {
-                            qualification: qualification.trim(), licence_number: licenceNumber.trim(),
-                            licensing_authority: licensingAuthority.trim(), licence_country: licenceCountry,
-                        },
+                        // Flat, like the website — the server reads top-level fields
+                        // (a nested `registration` object was silently dropped).
+                        qualification: qualification.trim(), licence_number: licenceNumber.trim(),
+                        licensing_authority: licensingAuthority.trim(), licence_country: licenceCountry,
                     } : {}),
                     contact_email:        contactEmail.trim() || null,
                     contact_phone:        fullPhone || null,
