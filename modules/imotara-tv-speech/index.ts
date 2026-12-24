@@ -10,6 +10,8 @@ export type TvSpeechModule = {
     recordingDevice(): string | null;
     /** A camera is attached (on a TV: a USB webcam). */
     hasCamera(): boolean;
+    /** A USB webcam is plugged in (USB device list, not the camera service). */
+    usbCameraPlugged(): boolean;
     /** TV remote: DOWN from view `fromTag` goes to view `toTag` (for text boxes, which ignore nextFocusDown). */
     linkFocusDown(fromTag: number, toTag: number): Promise<boolean>;
 };

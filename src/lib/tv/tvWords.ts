@@ -68,6 +68,35 @@ export const TV_SELF_VIEW_NOTE: Readonly<Record<string, string>> = {
 };
 export const tvSelfViewNote = (lang: string | null | undefined) => pick(TV_SELF_VIEW_NOTE, lang);
 
+// A webcam is plugged in (the TV lists a USB video device) but the TV's camera system never
+// offers it. Owner's Haier TV 24 Dec 2026: restarts and re-plugging did nothing, another USB
+// port worked at once ⇒ tell the person the one thing that helped.
+export const TV_CAMERA_PORT_TIP: Readonly<Record<string, string>> = {
+    en: "Camera plugged in but not showing? Try another USB port on the TV.",
+    hi: "कैमरा लगा है पर दिख नहीं रहा? टीवी के किसी दूसरे USB पोर्ट में लगाकर देखो।",
+    bn: "ক্যামেরা লাগানো আছে কিন্তু দেখা যাচ্ছে না? টিভির অন্য একটা USB পোর্টে লাগিয়ে দেখো।",
+    mr: "कॅमेरा लावलेला आहे पण दिसत नाही? टीव्हीच्या दुसऱ्या USB पोर्टमध्ये लावून पाहा.",
+    ta: "கேமரா இணைக்கப்பட்டும் தெரியவில்லையா? டிவியின் வேறு USB போர்ட்டில் இணைத்துப் பாருங்கள்.",
+    te: "కెమెరా పెట్టినా కనిపించడం లేదా? టీవీలోని మరో USB పోర్ట్‌లో పెట్టి చూడండి.",
+    gu: "કૅમેરા લગાવ્યો છે પણ દેખાતો નથી? ટીવીના બીજા USB પોર્ટમાં લગાવી જુઓ.",
+    pa: "ਕੈਮਰਾ ਲੱਗਾ ਹੈ ਪਰ ਦਿਖ ਨਹੀਂ ਰਿਹਾ? ਟੀਵੀ ਦੇ ਕਿਸੇ ਹੋਰ USB ਪੋਰਟ ਵਿੱਚ ਲਗਾ ਕੇ ਦੇਖੋ।",
+    kn: "ಕ್ಯಾಮೆರಾ ಜೋಡಿಸಿದ್ದರೂ ಕಾಣುತ್ತಿಲ್ಲವೇ? ಟಿವಿಯ ಇನ್ನೊಂದು USB ಪೋರ್ಟ್‌ಗೆ ಜೋಡಿಸಿ ನೋಡಿ.",
+    ml: "ക്യാമറ ഘടിപ്പിച്ചിട്ടും കാണുന്നില്ലേ? ടിവിയിലെ മറ്റൊരു USB പോർട്ടിൽ ഘടിപ്പിച്ചു നോക്കൂ.",
+    or: "କ୍ୟାମେରା ଲଗାଯାଇଛି କିନ୍ତୁ ଦେଖାଯାଉନାହିଁ? ଟିଭିର ଅନ୍ୟ ଏକ USB ପୋର୍ଟରେ ଲଗାଇ ଦେଖ।",
+    ur: "کیمرہ لگا ہے مگر نظر نہیں آ رہا؟ ٹی وی کے کسی دوسرے USB پورٹ میں لگا کر دیکھیں۔",
+    ar: "الكاميرا موصولة لكنها لا تظهر؟ جرّب منفذ USB آخر في التلفاز.",
+    he: "המצלמה מחוברת אבל לא מופיעה? כדאי לנסות יציאת USB אחרת בטלוויזיה.",
+    ru: "Камера подключена, но не видна? Попробуйте другой USB-порт телевизора.",
+    zh: "摄像头已插上但没有显示？请试试电视上的另一个 USB 接口。",
+    ja: "カメラをつないでいるのに映りませんか？テレビの別の USB 端子に差してみてください。",
+    es: "¿La cámara está conectada pero no aparece? Prueba otro puerto USB del televisor.",
+    fr: "La caméra est branchée mais n'apparaît pas ? Essayez un autre port USB du téléviseur.",
+    de: "Kamera angeschlossen, aber kein Bild? Versuche einen anderen USB-Anschluss am Fernseher.",
+    pt: "A câmera está ligada mas não aparece? Tente outra porta USB da TV.",
+    id: "Kamera sudah terpasang tapi tidak muncul? Coba colokkan ke port USB lain di TV.",
+};
+export const tvCameraPortTip = (lang: string | null | undefined) => pick(TV_CAMERA_PORT_TIP, lang);
+
 // Talk pressed but the microphone gives pure digital silence — a remote without a mic and
 // nothing plugged in (#290, owner 20 Dec: camera if possible, else a USB mic must work).
 export const TV_NO_MIC: Readonly<Record<string, string>> = {

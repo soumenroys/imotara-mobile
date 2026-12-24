@@ -2,6 +2,8 @@ package expo.modules.imotaratvspeech
 
 import android.content.Context
 import android.hardware.camera2.CameraManager
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.view.View
@@ -77,6 +79,21 @@ class ImotaraTvSpeechModule : Module() {
         }, "imotara-camera-check").apply { isDaemon = true }.start()
       }
       lastHasCamera
+    }
+
+    // True when a USB VIDEO device (a webcam) is plugged in, read from the USB device list —
+    // NOT from the camera service. Lets the app notice "webcam plugged in, but the TV's camera
+    // system never offers it" (owner's Haier TV 24 Dec 2026: fixed by another USB port).
+    // Listing devices needs no permission and opens nothing. PRIVACY: no pictures, no sound.
+    Function("usbCameraPlugged") {
+      val ctx = appContext.reactContext ?: return@Function false
+      try {
+        val um = ctx.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return@Function false
+        um.deviceList.values.any { d ->
+          d.deviceClass == UsbConstants.USB_CLASS_VIDEO ||
+            (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_VIDEO }
+        }
+      } catch (_: Throwable) { false }
     }
   }
 }

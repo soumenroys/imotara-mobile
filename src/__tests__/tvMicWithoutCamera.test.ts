@@ -68,7 +68,7 @@ describe("camera that will not open", () => {
         expect(s).toMatch(/CAMERA_RETRY_MS = 4000;/);
         expect(s).toMatch(/<CameraView key=\{attempt\}/);
         // camera gone ⇒ the live view unmounts, so a re-plug starts fresh (failed/attempt reset) — 24 Dec split
-        expect(s).toMatch(/if \(!present\) return null;\s*return <TvSelfViewLive/);
+        expect(s).toMatch(/if \(!present\) \{[\s\S]*?\}\s*return <TvSelfViewLive/);
         expect(s).toMatch(/if \(failed \|\| !perm\?\.granted\) return null;/);
     });
 });
