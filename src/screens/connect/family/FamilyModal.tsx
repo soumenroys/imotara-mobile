@@ -45,8 +45,10 @@ export function familyPaysHere(os: string = Platform.OS): boolean {
 }
 
 /** The page to open: the Family list, or one conversation (from a ring). */
-export function familyPageUrl(callId?: string | null, os: string = Platform.OS): string {
-    const q = familyPaysHere(os) ? "" : "?pay=0";
+export function familyPageUrl(callId?: string | null, os: string = Platform.OS, isTV: boolean = Platform.isTV === true): string {
+    // ?pay=0 iPhone (no Add money) · ?tv=1 TV (owner 24 Dec: "keep Imotara open to hear calls")
+    const parts = [familyPaysHere(os) ? "" : "pay=0", isTV ? "tv=1" : ""].filter(Boolean);
+    const q = parts.length ? `?${parts.join("&")}` : "";
     return buildApiUrl(callId ? `/embed/family/call/${encodeURIComponent(callId)}${q}` : `/embed/family${q}`);
 }
 

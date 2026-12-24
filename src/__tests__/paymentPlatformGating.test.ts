@@ -72,7 +72,7 @@ describe("native Razorpay checkout has exactly the call sites we vetted", () => 
         expect(handler.indexOf("familyPaysHere()")).toBeGreaterThan(-1);
         expect(handler.indexOf("familyPaysHere()")).toBeLessThan(handler.indexOf("RazorpayCheckout.open("));
         // the page is told not to offer "Add money" on iPhone
-        expect(fam).toMatch(/familyPaysHere\(os\) \? "" : "\?pay=0"/);
+        expect(fam).toMatch(/familyPaysHere\(os\) \? "" : "pay=0"/);
     });
 
     it("the upgrade sheet never opens Razorpay checkout", () => {

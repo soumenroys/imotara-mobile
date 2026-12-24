@@ -175,3 +175,15 @@ describe("screen stays on during a family conversation (owner OK 24 Dec)", () =>
         expect(cs).toContain('useKeepAwakeWhile(status === "active", SESSION_AWAKE_TAG)');
     });
 });
+
+describe("rings on every device (owner 24 Dec): the TV page says how to hear calls", () => {
+    it("the TV opens Family with ?tv=1 (Android TV pays, so no pay=0)", () => {
+        expect(familyPageUrl(null, "android", true)).toBe(`${ORIGIN}/embed/family?tv=1`);
+        expect(familyPageUrl(null, "android", false)).toBe(`${ORIGIN}/embed/family`);
+        expect(familyPageUrl(null, "ios", false)).toBe(`${ORIGIN}/embed/family?pay=0`);
+    });
+    it("every device that opens Family saves its ring address", () => {
+        const cs = require("fs").readFileSync(require("path").join(__dirname, "../screens/connect/ConnectScreen.tsx"), "utf8");
+        expect(cs).toMatch(/setFamily\(\{ callId \}\);[\s\S]{0,200}registerUserPushToken\(accessToken\)/);
+    });
+});
