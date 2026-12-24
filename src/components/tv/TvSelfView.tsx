@@ -15,6 +15,7 @@ import { TvSpeech } from "../../../modules/imotara-tv-speech";
 import { tvSelfViewNote } from "../../lib/tv/tvWords";
 
 function cameraPresent(): boolean {
+    // Never blocks: the native side answers from its last background lookup (see hasCamera).
     try { return TvSpeech?.hasCamera() === true; } catch { return false; }
 }
 
@@ -30,9 +31,31 @@ export function TvSelfView({ lang }: { lang: string | null | undefined }) {
     return <TvSelfViewAndroid lang={lang} cam={Camera} />;
 }
 
+// 🔴 24 Dec 2026, owner's Haier TV (Android 11, no webcam plugged in): Imotara opened to an EMPTY GREY
+// screen, every time, no error anywhere. On-device bisect: the camera-present check (native
+// cameraIdList) NEVER returned — the TV's camera service was stuck — so the JS thread froze inside
+// the first chat render. Fixed in the native hasCamera (background lookup, never blocks).
+// Also: the camera library (permission hook) is touched only once a camera is actually present.
 function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam: CameraLib }) {
-    const CameraView = cam.CameraView;
     const [present, setPresent] = useState(cameraPresent);
+    // A webcam can be plugged in or out while the app is open — re-check on return to the app.
+    useEffect(() => {
+        const sub = AppState.addEventListener("change", (st) => { if (st === "active") setPresent(cameraPresent()); });
+        // The native check answers from its last background lookup (never blocks) ⇒ the first answer
+        // is "no"; look again after 1 s so a plugged-in webcam shows up at once, then every 5 s.
+        const first = setTimeout(() => setPresent(cameraPresent()), 1000);
+        const t = setInterval(() => setPresent(cameraPresent()), 5000);
+        return () => { sub.remove(); clearTimeout(first); clearInterval(t); };
+    }, []);
+    if (!present) return null;
+    return <TvSelfViewLive lang={lang} cam={cam} />;
+}
+
+let askedThisAppStart = false;
+
+/** Mounted only while a camera is present (the parent unmounts it when the camera goes away). */
+function TvSelfViewLive({ lang, cam }: { lang: string | null | undefined; cam: CameraLib }) {
+    const CameraView = cam.CameraView;
     // A camera that is listed but will not open (busy, unplugged mid-start, a TV that lists an
     // HDMI input as a camera) would show a black circle — hide it instead; try again when the
     // camera disappears and comes back (re-plugged).
@@ -43,7 +66,6 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
     const [attempt, setAttempt] = useState(0);
     const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current); }, []);
-    useEffect(() => { if (!present) { setFailed(false); setAttempt(0); } }, [present]);
     const onCameraError = (msg: string) => {
         console.warn("[TvSelfView] camera error:", msg, "attempt=" + attempt);
         setFailed(true);
@@ -53,25 +75,17 @@ function TvSelfViewAndroid({ lang, cam }: { lang: string | null | undefined; cam
     };
     const [perm, requestPerm] = cam.useCameraPermissions();
 
-    // A webcam can be plugged in or out while the app is open — re-check on return to the app.
+    // Ask ONCE per app start (module flag: a re-plugged camera remounts this view). A "Don't allow"
+    // must not bring the question straight back (found on the TV emulator 20 Dec: it re-asked in a loop).
     useEffect(() => {
-        const sub = AppState.addEventListener("change", (st) => { if (st === "active") setPresent(cameraPresent()); });
-        const t = setInterval(() => setPresent(cameraPresent()), 5000);
-        return () => { sub.remove(); clearInterval(t); };
-    }, []);
-
-    // Ask ONCE per app start. A "Don't allow" must not bring the question straight back
-    // (found on the TV emulator 20 Dec: it re-asked in a loop).
-    const askedRef = useRef(false);
-    useEffect(() => {
-        if (askedRef.current) return;
-        if (present && perm && !perm.granted && perm.canAskAgain) {
-            askedRef.current = true;
+        if (askedThisAppStart) return;
+        if (perm && !perm.granted && perm.canAskAgain) {
+            askedThisAppStart = true;
             void requestPerm();
         }
-    }, [present, perm, requestPerm]);
+    }, [perm, requestPerm]);
 
-    if (!present || failed || !perm?.granted) return null;
+    if (failed || !perm?.granted) return null;
     return (
         <View style={{ alignItems: "center" }}>
             <View style={{ width: TV_CIRCLE, height: TV_CIRCLE, borderRadius: TV_CIRCLE / 2, overflow: "hidden", borderWidth: 3, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "#000" }}>

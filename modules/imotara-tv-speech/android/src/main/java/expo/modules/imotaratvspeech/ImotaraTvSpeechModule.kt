@@ -20,6 +20,9 @@ import expo.modules.kotlin.modules.ModuleDefinition
 //
 // PRIVACY: these functions read device lists only — no audio, no pictures.
 class ImotaraTvSpeechModule : Module() {
+  @Volatile private var lastHasCamera = false
+  private val cameraLookupBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
   override fun definition() = ModuleDefinition {
     Name("ImotaraTvSpeech")
 
@@ -52,12 +55,28 @@ class ImotaraTvSpeechModule : Module() {
     }.runOnQueue(Queues.MAIN)
 
     // True when the TV has any camera (on a TV that means a plugged-in USB webcam).
+    // 🔴 NEVER asks the camera service on the calling (JS) thread. 24 Dec 2026, owner's Haier TV
+    // (Android 11): its camera service had gone stuck (a USB webcam was plugged in and out on
+    // 20–21 Dec) and cameraIdList NEVER returned ⇒ the JS thread froze in the first chat render ⇒
+    // Imotara opened to an empty grey screen, every time, with no error anywhere.
+    // Now: return the last answer at once (false until known) and refresh it on a background thread.
+    // At most ONE lookup at a time, so a stuck service ties up one thread and no more. The 5 s
+    // re-check in TvSelfView picks up the fresh answer.
     Function("hasCamera") {
       val ctx = appContext.reactContext ?: return@Function false
-      try {
-        val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        cm.cameraIdList.isNotEmpty()
-      } catch (_: Throwable) { false }
+      if (cameraLookupBusy.compareAndSet(false, true)) {
+        Thread({
+          try {
+            val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            lastHasCamera = cm.cameraIdList.isNotEmpty()
+          } catch (_: Throwable) {
+            lastHasCamera = false
+          } finally {
+            cameraLookupBusy.set(false)
+          }
+        }, "imotara-camera-check").apply { isDaemon = true }.start()
+      }
+      lastHasCamera
     }
   }
 }
