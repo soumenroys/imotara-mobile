@@ -1669,6 +1669,11 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
     onBack: () => void; onStartSession: (s: Session) => void;
 }) {
     const { isDark } = useTheme();
+    // Android hardware back: back to the list, not out of Connect (was: opened the Chat tab).
+    useEffect(() => {
+        const sub = BackHandler.addEventListener("hardwareBackPress", () => { onBack(); return true; });
+        return () => sub.remove();
+    }, [onBack]);
     const [rechargeBeforeStartVisible, setRechargeBeforeStartVisible] = useState(false);
     const [loading, setLoading] = useState(false);
     const [scheduleVisible, setScheduleVisible] = useState(false);
@@ -4945,6 +4950,15 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     const { signInWithGoogle, signInWithApple, appleSignInAvailable } = useAuth();
     const TOTAL_STEPS = 5;
     const [step, setStep] = useState(1);
+    // Android hardware back: one step back (like the header arrow), never out of Connect —
+    // it used to drop a half-filled sign-up and open the Chat tab (sim test 25 Dec).
+    useEffect(() => {
+        const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+            if (step > 1) { setStep(step - 1); } else { onBack(); }
+            return true;
+        });
+        return () => sub.remove();
+    }, [step, onBack]);
     const s = styles(colors);
 
     // #309 "Only my family can see me" (same as the website): never listed, no price,
