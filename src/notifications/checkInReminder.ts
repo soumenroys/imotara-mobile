@@ -141,13 +141,18 @@ export async function scheduleCheckInReminderWithReason(
 
     try {
         Notifications.setNotificationHandler({
-            handleNotification: async () => ({
-                shouldShowAlert: true,
-                shouldShowBanner: true,
-                shouldShowList: true,
-                shouldPlaySound: sound,
-                shouldSetBadge: badge,
-            }),
+            // A family call that arrives while the app is open is shown by the
+            // app's own prompt (familyRing) — no banner on top of it (#332).
+            handleNotification: async (n: { request?: { content?: { data?: { type?: string } } } }) => {
+                const inApp = n?.request?.content?.data?.type === "family_call";
+                return {
+                    shouldShowAlert: !inApp,
+                    shouldShowBanner: !inApp,
+                    shouldShowList: true,
+                    shouldPlaySound: inApp ? false : sound,
+                    shouldSetBadge: badge,
+                };
+            },
         });
 
         const companionName = await getSavedCompanionName();

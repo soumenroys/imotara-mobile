@@ -65,7 +65,8 @@ describe("#332 app", () => {
     it("review: after a sign-in, someone with family gets their push address back — never a permission prompt", () => {
         const ring = read("src/screens/connect/family/familyRing.ts");
         expect(ring).toMatch(/if \(hasFamily && pushFor\.current !== s\.user\.id\)/);
-        expect(ring).toMatch(/getPermissionsAsync\(\);\s*if \(!perm\?\.granted\) return;/);
+        expect(ring).toMatch(/getPermissionsAsync\(\);\s*if \(!perm\?\.granted\) return null;/);
+        expect(ring).toMatch(/void rememberPushAddress\(s\.access_token, "family"\)/);
         expect(ring).not.toMatch(/requestPermissionsAsync/);
     });
 
@@ -79,5 +80,26 @@ describe("#332 app", () => {
     it("review: the user is told when the session ended because the companion left", () => {
         expect(CONNECT.match(/if \(d\?\.reason === "companion_left"\) setCompanionLeft\(true\);/g)?.length).toBe(3);
         expect(CONNECT).toMatch(/Minutes you did not use stay in your balance\./);
+    });
+
+    it("small fix: a companion gets new-request notifications back after signing in (no prompt)", () => {
+        const ring = read("src/screens/connect/family/familyRing.ts");
+        expect(ring).toMatch(/if \(companionFor\.current !== s\.user\.id\) \{\s*companionFor\.current = s\.user\.id;\s*void rememberPushAddress\(s\.access_token, "companion"\);/);
+        expect(ring).toMatch(/"\/api\/connect\/consultant\/profile"/);
+        expect(ring).toMatch(/\{ expo_push_token: pushToken \}/);
+    });
+
+    it("small fix: Answer on a prompt whose call has ended says so, never opens a dead call", () => {
+        const ring = read("src/screens/connect/family/familyRing.ts");
+        expect(ring).toMatch(/void stillOpen\(callId\)\.then\(\(open\) => \{/);
+        expect(ring).toMatch(/if \(open === false\) \{\s*appAlert\("Family", CALL_ENDED_TEXT/);
+        expect(ring).toMatch(/This call has ended\. You can call them back from Family\./);
+    });
+
+    it("small fix: a family call that arrives while the app is open gets no banner on top of the prompt", () => {
+        const h = read("src/notifications/checkInReminder.ts");
+        expect(h).toMatch(/const inApp = n\?\.request\?\.content\?\.data\?\.type === "family_call";/);
+        expect(h).toMatch(/shouldShowBanner: !inApp/);
+        expect(h).toMatch(/shouldShowAlert: !inApp/);
     });
 });
