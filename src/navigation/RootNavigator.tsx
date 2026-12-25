@@ -33,6 +33,8 @@ import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { APP_VERSION } from "../config/appVersion";
 import { RECHECK_AFTER_MS, deviceLocale, shouldOfferUpdate, updateStrings } from "../lib/update/updatePrompt";
 import UpdateAvailableBanner, { STORE_PLATFORM, openStorePage } from "../components/imotara/UpdateAvailableBanner";
+import { useFamilyRing } from "../screens/connect/family/familyRing";
+import { markFamilyCallShown } from "../screens/connect/family/familyScreenFlag";
 
 /** #16: the check-in reminder tap already counted (the OS can hand the same "last response" back on later launches). */
 const CHECKIN_TAP_KEY = "imotara.funnel.lastCheckinTap.v1";
@@ -191,6 +193,8 @@ export default function RootNavigator() {
 
     // #16 (25 Nov 2026): anonymous counts the website already keeps — "day N since first visit" on open,
     // and "the daily check-in reminder was tapped". Nothing about the person ⇒ lib/analytics/visitTally.
+    // #332 F1: family calls ring on any screen (TV too), not only on Family.
+    useFamilyRing(openFamilyCall);
     useEffect(() => {
         void noteVisit();
         // ⚠️ The "last response" can be an OLD tap handed back on every cold start — count each tap once.
@@ -207,11 +211,13 @@ export default function RootNavigator() {
         const openFamilyTap = async (r: Notifications.NotificationResponse | null | undefined) => {
             try {
                 const data = r?.notification?.request?.content?.data as { type?: string; call_id?: string } | undefined;
-                if (data?.type !== "family_call" || typeof data.call_id !== "string" || !/^[0-9a-f-]{36}$/i.test(data.call_id)) return;
+                const isRequest = data?.type === "family_request"; // #332 F4: someone asked to add you
+                if (!isRequest && (data?.type !== "family_call" || typeof data.call_id !== "string" || !/^[0-9a-f-]{36}$/i.test(data.call_id))) return;
                 const id = `${r!.notification.request.identifier}@${r!.notification.date}`;
                 if ((await AsyncStorage.getItem(FAMILY_TAP_KEY)) === id) return;
                 await AsyncStorage.setItem(FAMILY_TAP_KEY, id);
-                openFamilyCall(data.call_id);
+                if (!isRequest) markFamilyCallShown(data!.call_id!); // no second prompt for it
+                openFamilyCall(isRequest ? "open" : data!.call_id!);
             } catch { /* never in the way */ }
         };
         Notifications.getLastNotificationResponseAsync().then((r) => { void countCheckInTap(r); void openFamilyTap(r); }).catch(() => {});

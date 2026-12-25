@@ -2,6 +2,7 @@
 // Imotara Connect — human consultancy marketplace for mobile.
 // All sub-views are managed with local state to avoid a nested stack navigator.
 
+import { forgetPushToken } from "../../auth/forgetPushToken";
 import { ensureConnectPushPermission } from "./connectPushPermission";
 import { openEmailSignIn } from "../../auth/emailSignInBus";
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -389,7 +390,7 @@ export default function ConnectScreen() {
         const id = route.params?.familyCallId;
         if (typeof id !== "string" || !id) return;
         navigation.setParams({ familyCallId: undefined, familyAt: undefined });
-        openFamily(id);
+        openFamily(id === "open" ? null : id); // "open" = a family request tap (#332 F4)
     }, [route.params?.familyCallId, route.params?.familyAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // #309 ⑧ age sync: the server enforces Connect's age rules from what the person
@@ -2493,6 +2494,9 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     const [nowTick, setNowTick] = useState(() => new Date());
     const [panelOpen, setPanelOpen] = useState(true);
     const [tickPaused, setTickPaused] = useState(false);
+    // #332 P7: the server bills a minute only while the companion is there.
+    const [companionAway, setCompanionAway] = useState(false);
+    const [companionLeft, setCompanionLeft] = useState(false); // #332 P7: ended because they left
     // #281/#282: call mode + notes fields — the list's session may lack them, so
     // the on-mount fetch and the live updates fill them in.
     const [extra, setExtra] = useState<Partial<Session>>({});
@@ -2564,6 +2568,24 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             .catch(() => {});
         return () => { active = false; };
     }, [session.id, accessToken]);
+
+    // #332 P7: the companion's screen says "still here" every 30 s (and when the
+    // app comes back to the front) — the user is billed a minute only while it
+    // is fresh. User side: nothing to send (its billing tick is the signal).
+    useEffect(() => {
+        if (!accessToken || session.user_id === userId) return;
+        if (status !== "active" && status !== "pending") return;
+        const ping = () => {
+            cfetch(buildApiUrl(`/api/connect/sessions/${session.id}/presence`), {
+                method: "POST",
+                headers: { Authorization: `Bearer ${accessToken}` },
+            }).catch(() => {});
+        };
+        ping();
+        const t = setInterval(ping, 30_000);
+        const sub = AppState.addEventListener("change", (st) => { if (st === "active") ping(); });
+        return () => { clearInterval(t); sub.remove(); };
+    }, [session.id, session.user_id, userId, accessToken, status]);
 
     // Session balance (remaining minutes + total credited) — called by both the
     // user (on mount) and the consultant (on mount). The user also gets
@@ -2784,6 +2806,8 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                             const d = await res.json().catch(() => null);
                             if (cancelled || !tickMountedRef.current) return;
                             if (d?.remaining_minutes != null) setRemaining(d.remaining_minutes);
+                            setCompanionAway(d?.companion_away === true);
+                if (d?.reason === "companion_left") setCompanionLeft(true);
                             if (d?.amount_charged != null) setAmountCharged(d.amount_charged);
                             if (d?.minutes_used != null) setMinutesUsed(Number(d.minutes_used));
                             if (d?.status === "completed") setStatus("completed");
@@ -2858,6 +2882,8 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 // Stamping on 401 would delay AppState/reconnect re-sync by up to 55s.
                 lastTickAtRef.current = Date.now();
                 if (!tickMountedRef.current) return;
+                setCompanionAway(d?.companion_away === true);
+                if (d?.reason === "companion_left") setCompanionLeft(true);
                 if (d?.remaining_minutes != null) {
                     setRemaining(d.remaining_minutes);
                     // Proactively stop the interval when balance is exhausted — the server
@@ -2936,6 +2962,8 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     lastTickAtRef.current = Date.now();
                     if (!tickMountedRef.current) return;
                     if (d?.remaining_minutes != null) setRemaining(d.remaining_minutes);
+                    setCompanionAway(d?.companion_away === true);
+                if (d?.reason === "companion_left") setCompanionLeft(true);
                     if (d?.amount_charged != null) setAmountCharged(d.amount_charged);
                     if (d?.minutes_used != null) setMinutesUsed(Number(d.minutes_used));
                     if (d?.status === "completed") setStatus("completed");
@@ -3347,6 +3375,20 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     accessToken={accessToken}
                     colors={colors}
                 />
+            )}
+            {companionLeft && status === "completed" && !isConsultantView && (
+                <View style={{ backgroundColor: "#0369a122", borderBottomWidth: 1, borderColor: "#38bdf844", paddingVertical: 6, paddingHorizontal: 16 }}>
+                    <Text style={{ color: colors.textPrimary, fontSize: 11, textAlign: "center" }}>
+                        Your companion left, so the session ended. Minutes you did not use stay in your balance.
+                    </Text>
+                </View>
+            )}
+            {companionAway && isActive && !isConsultantView && (
+                <View style={{ backgroundColor: "#0369a122", borderBottomWidth: 1, borderColor: "#38bdf844", paddingVertical: 6, paddingHorizontal: 16 }}>
+                    <Text style={{ color: colors.textPrimary, fontSize: 11, textAlign: "center" }}>
+                        Your companion seems to be away. You are not being charged until they are back.
+                    </Text>
+                </View>
             )}
             {tickPaused && isActive && (
                 <View style={{ backgroundColor: "#92400e22", borderBottomWidth: 1, borderColor: "#f59e0b44", paddingVertical: 6, paddingHorizontal: 16 }}>
@@ -5108,19 +5150,32 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     const [rateAudio, setRateAudio] = useState("");
     const [rateVideo, setRateVideo] = useState("");
     const [callsOn, setCallsOn] = useState(false);
+    // #332 D2c: one failed call hid the Doctor option (and calls / real name)
+    // with no sign. Now: 3 tries, then a visible "Retry" line on the form.
+    const [optionsFailed, setOptionsFailed] = useState(false);
+    const [optionsTry, setOptionsTry] = useState(0);
     useEffect(() => {
         let active = true;
-        cfetch(buildApiUrl("/api/connect/consultants"))
-            .then((r) => r.json())
-            .then((d) => {
-                if (!active) return;
-                setCallsOn(d?.calls_enabled === true);
-                setDoctorsOn(d?.doctors_enabled === true);
-                setRealNameOn(d?.real_name_enabled === true);
-            })
-            .catch(() => {});
+        setOptionsFailed(false);
+        (async () => {
+            for (let i = 0; i < 3 && active; i++) {
+                try {
+                    const r = await cfetch(buildApiUrl("/api/connect/consultants"));
+                    if (!r.ok) throw new Error(String(r.status));
+                    const d = await r.json();
+                    if (!active) return;
+                    setCallsOn(d?.calls_enabled === true);
+                    setDoctorsOn(d?.doctors_enabled === true);
+                    setRealNameOn(d?.real_name_enabled === true);
+                    return;
+                } catch {
+                    await new Promise((res) => setTimeout(res, 1500 * (i + 1)));
+                }
+            }
+            if (active) setOptionsFailed(true);
+        })();
         return () => { active = false; };
-    }, []);
+    }, [optionsTry]);
     // Calls switched off ⇒ drop any audio/video choice.
     useEffect(() => {
         if (!callsOn) setSessionTypes((prev) => prev.filter((k) => k !== "audio" && k !== "video"));
@@ -5149,7 +5204,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
         { key: "photo_id",     label: "Government Photo ID *",          hint: "Passport, Aadhaar, Driver's License, or National ID" },
         { key: "address_proof",label: "Proof of Address *",             hint: "Utility bill, bank statement, or official letter (≤3 months old)" },
         { key: "age_proof",    label: "Proof of Age *",                 hint: "Birth certificate or ID showing date of birth" },
-        { key: "eligibility",  label: "Eligibility / Qualification (optional)", hint: "Certificate, training record, or any relevant qualification" },
+        { key: "eligibility",  label: familyOnly ? "Eligibility / Qualification (optional for family)" : "Eligibility / Qualification *", hint: "Certificate, training record, or any relevant qualification. Peer support: a signed declaration." },
     ] as { key: DocKey; label: string; hint: string }[]).map((f) => f.key === "eligibility" && isDoctor
         ? { ...f, label: "Medical Registration / Licence *", hint: "Your current registration or licence certificate (the number you entered)" }
         : f);
@@ -5362,7 +5417,9 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
     const callRatesValid = (["audio", "video"] as const).every((m) =>
         !sessionTypes.includes(m) || (callRateOk(m === "audio" ? rateAudio : rateVideo) && rateNum > 0));
     const step2Valid = bio.trim().length >= 30 && bio.trim().length <= 500 && (familyOnly || (rateValid && callRatesValid));
-    const requiredDocs = (["selfie", "photo_id", "address_proof", "age_proof", ...(isDoctor ? ["eligibility"] : [])] as DocKey[]);
+    // #332 F7: same rule as the web and the server — the eligibility proof is
+    // required for public companions and doctors, optional for family-only.
+    const requiredDocs = (["selfie", "photo_id", "address_proof", "age_proof", ...(!familyOnly ? ["eligibility"] : [])] as DocKey[]);
     const docsValid = requiredDocs.every(k => k === "selfie" ? (selfieFromProfile || docs.selfie !== null) : docs[k] !== null);
     let step3Valid = false;
     if (payoutMethod === "upi")           step3Valid = upiId.trim().length > 0 && docsValid;
@@ -5447,7 +5504,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                         <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "#34d399", flexShrink: 0 }} />
                         <Text style={{ fontSize: 11, color: colors.successSoft, flex: 1 }} numberOfLines={1}>{userEmail}</Text>
                     </View>
-                    <TouchableOpacity onPress={() => { supabase.auth.signOut(); onBack(); }}>
+                    <TouchableOpacity onPress={async () => { /* #332 F6 */ const { data } = await supabase.auth.getSession().catch(() => ({ data: null as any })); await forgetPushToken(data?.session?.access_token); supabase.auth.signOut(); onBack(); }}>
                         <Text style={{ fontSize: 11, color: colors.textSecondary, textDecorationLine: "underline" }}>Sign out</Text>
                     </TouchableOpacity>
                 </View>
@@ -5458,6 +5515,15 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
             </View>
 
             <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
+
+                {optionsFailed && (
+                    <TouchableOpacity onPress={() => setOptionsTry((n) => n + 1)} accessibilityRole="button"
+                        style={[s.card, { marginBottom: 12, borderColor: colors.warning }]}>
+                        <Text style={{ color: colors.warning, fontSize: 12 }}>
+                            Some options (like Doctor, audio and video) could not be loaded. Tap to try again.
+                        </Text>
+                    </TouchableOpacity>
+                )}
 
                 {/* ── STEP 1: Profile & Contact ─────────────────────────── */}
                 {step === 1 && (

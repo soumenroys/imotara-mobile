@@ -29,6 +29,7 @@ import { buildApiUrl } from "../config/api";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { noteSignedInUser } from "../lib/analytics/visitTally";
 import { getGoogleIdToken, signOutNativeGoogle } from "./nativeGoogle";
+import { forgetPushToken } from "./forgetPushToken";
 
 /** (owner, 27 Nov 2026) false: the guest identity is made on first use (ensureGuestToken), not on app open. */
 export const CREATE_GUEST_ON_OPEN = false;
@@ -544,6 +545,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const signOut = useCallback(async () => {
         explicitSignOutInFlight.current = true;
         try {
+            // #332 F6: while the session is still valid, forget this device's push address.
+            try {
+                const { data } = await supabase.auth.getSession();
+                await forgetPushToken(data?.session?.access_token);
+            } catch { /* never blocks sign-out */ }
             await supabase.auth.signOut();
             // #94: backup belongs to the signed-in person — signing out switches it off.
             await setCloudBackupOn(false);

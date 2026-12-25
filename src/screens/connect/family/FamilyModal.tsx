@@ -15,6 +15,7 @@
 // • If the phone refuses them inside the app, we offer the phone's own browser
 //   (token after "#", never sent to any server; the page wipes it at once).
 // • Calls are never recorded.
+import { setFamilyScreenOpen } from "./familyScreenFlag";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, PermissionsAndroid, type Permission, Platform, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -140,6 +141,8 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
     if (!visible) firstToken.current = null;
 
     useEffect(() => { if (visible) { setPageUrl(startUrl); setStatus(""); } }, [visible, startUrl]);
+    // #332 F1: while Family is open its own page shows the call — the app-wide ring stays quiet.
+    useEffect(() => { setFamilyScreenOpen(visible); return () => setFamilyScreenOpen(false); }, [visible]);
 
     // Owner OK 24 Dec: keep the screen on ONLY while a family conversation is on.
     // Screen-off test (Android emulator): the page stopped saying "still here" and
