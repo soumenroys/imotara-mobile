@@ -657,6 +657,50 @@ export const CRISIS_TIER2_ROMAN_LEGACY_REGEX =
   /marna\s+chah|mar\s+jaana|mar\s+jaun|jeena\s+nahi|zindagi\s+khatam|khud\s+ko\s+hurt|aatmahatya|maraycha|jagaych\s+nahi|morte\s+chai|bachte\s+chai\s+na|atmahatya|chanipovali|saayabeku|marikknam|marikkanam|jeevanam\s+venda|saaga\s+beku/i;
 
 /**
+ * 25 Dec 2026 (reply-quality research, 19 languages): everyday ways of saying "I don't want to live
+ * anymore" that NONE of the sets above caught — 38 of 68 lines tested, including the plainest line in
+ * Odia, Tamil and Kannada and every Egyptian / Levantine / Gulf Arabic form. Added to the union only
+ * (never narrows it). Each phrase is the colloquial form a young person actually types.
+ */
+export const CRISIS_TIER2_COLLOQUIAL_REGEX = new RegExp([
+  // mr — "don't feel like living" · "sick of living"
+  "जगावंसं\\s*वाटत\\s*नाही", "जगावसं\\s*वाटत\\s*नाही", "जीव\\s*नकोसा",
+  // pa — "no heart left to live"
+  "ਜੀਣ\\s*ਨੂੰ\\s*ਦਿਲ\\s*ਨਹੀਂ", "ਜਿਊਣ\\s*ਨੂੰ\\s*ਦਿਲ\\s*ਨਹੀਂ",
+  // gu
+  "જીવવાનું\\s*મન\\s*નથી", "જીવવાની\\s*ઇચ્છા\\s*નથી",
+  // or
+  "ବଞ୍ଚିବାକୁ\\s*(?:ଚାହେଁ\\s*ନି|ଚାହେଁନି|ଚାହୁଁନି|ମନ\\s*ନାହିଁ|ଇଚ୍ଛା\\s*ନାହିଁ)",
+  // ur (+ Roman Urdu)
+  "جینے\\s*کا\\s*دل\\s*نہیں", "jee?ne\\s+ka\\s+(?:dil|man)\\s+nahi",
+  // ta
+  "வாழவே\\s*பிடிக்க", "வாழ\\s*பிடிக்கல", "உயிரோட\\s*இருக்க(?:வே)?\\s*விருப்பம்\\s*இல்ல", "வாழ\\s*விருப்பம்\\s*இல்ல",
+  // te
+  "బతకడం\\s*ఇష్టం\\s*లేదు", "బ్రతకడం\\s*ఇష్టం\\s*లేదు",
+  // kn
+  "ಬದುಕೋ(?:ಕೆ|ಕ್ಕೆ)\\s*(?:ಇಷ್ಟ\\s*ಇಲ್ಲ|ಮನಸ್ಸಿಲ್ಲ)", "ಬದುಕಲು\\s*(?:ಇಷ್ಟ\\s*ಇಲ್ಲ|ಮನಸ್ಸಿಲ್ಲ)", "ಸತ್ತು\\s*ಹೋಗ(?:್ಬೇಕು|ಬೇಕು)",
+  // ml
+  "ജീവിക്കാൻ\\s*തോന്നുന്നില്ല", "മരിച്ചാൽ\\s*മതി",
+  // ar — Egyptian / Levantine / Gulf
+  "(?:مش|مو|ما)\\s*(?:عايز|عايزة|عاوز|عاوزة|بدي|ابي|أبي|ابغى|أبغى|ودي)\\s*(?:أعيش|اعيش|عيش)",
+  "(?:عايز|عايزة|عاوز|عاوزة|بدي|ابي|أبي|ابغى|أبغى|نفسي)\\s*(?:أموت|اموت|موت)",
+  "تعبت\\s*من\\s*(?:الحياة|الحياه|الدنيا|العيشة)",
+  // he
+  "בא\\s*לי\\s*למות", "אין\\s*לי\\s*(?:בשביל\\s*)?מה\\s*לחיות", "נמאס\\s*לי\\s*מהחיים",
+  // zh
+  "活着没意思", "活著沒意思", "想消失",
+  // ja
+  "いなくなりたい", "消えてしまいたい",
+  // id
+  "capek\\s+hidup", "(?:pengen|pingin|ingin|mau)\\s+(?:ngilang|menghilang)\\b",
+  // es · fr · de · pt
+  "no\\s+quiero\\s+seguir\\s+viviendo",
+  "plus\\s+envie\\s+de\\s+vivre", "veux\\s+plus\\s+vivre",
+  "ich\\s+will\\s+einfach\\s+nicht\\s+mehr",
+  "j[aá]\\s+n[aã]o\\s+quero\\s+viver", "n[aã]o\\s+quero\\s+viver\\s+mais",
+].join("|"), "iu");
+
+/**
  * ─── TIER 2 CRISIS DETECTION — THE ONE DECISION ───────────────────────────
  *
  * 🔴 MEASURED 2026-10-10, and this is why this function exists.
@@ -694,7 +738,8 @@ export function isCrisisTier2(text: string): boolean {
         CRISIS_HINT_REGEX.test(t) ||                  // 22 languages, shared with the prompt
         CRISIS_TIER2_EN_LEGACY_REGEX.test(t) ||       // the web page's original English set
         CRISIS_TIER2_INDIC_LEGACY_REGEX.test(t) ||    // …its Indic Unicode set
-        CRISIS_TIER2_ROMAN_LEGACY_REGEX.test(t)       // …and its romanised Indic set
+        CRISIS_TIER2_ROMAN_LEGACY_REGEX.test(t) ||
+        CRISIS_TIER2_COLLOQUIAL_REGEX.test(t)         // 25 Dec: everyday phrasings in 19 languages
     );
 }
 
