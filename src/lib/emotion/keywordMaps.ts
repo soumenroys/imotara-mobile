@@ -765,6 +765,54 @@ export const CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX = new RegExp([
   String.raw`\bmujhe\s+(?:ab\s+)?(?:aur\s+)?nahi\s+rehna\s*(?:$|[,.!?])`,
   String.raw`\bduniya\s+(?:chhod|chod)\s+(?:dena|du|doon|dunga|dungi|ke\s+jana|jaana)`,
   String.raw`\bkaash\s+(?:main|mai|me)\s+paida\s+(?:hi\s+)?na\s+(?:hota|hoti|hua|hui)`,
+  String.raw`\bmar\s+ja(?:a)?n(?:a|aa)\s+chah`,                                        // hi / ur: "mar jana chahta"
+  // 25 Dec night, round 2 — 10 more languages, romanised (before: only 10 of 57 everyday lines caught)
+  String.raw`\ba{1,2}th?ma\s*ha(?:t|th)h?y[ae]\b`,                                     // aatmahatya / aathmahathya / aatmahatye
+  // ta
+  String.raw`\bsaa?ga(?:a)?(?:num|nu|anum)\b`,
+  String.raw`\bseth(?:u|thu)?(?:ralaam|ralam|duven|duvan|poiduven|poganum|poyidalaam)\b`,
+  String.raw`\bvaazha(?:ve)?\s+(?:pidikkala|pudikkala|pidikala|pudikala|virupam\s+illa|mudiyala|venaam)`,
+  String.raw`\b(?:thookka?|thukka?)\s+maa?thirai\w*\s+(?:\w+\s+){0,2}(?:saapid|saapd|sapid|sapd|pottu|poduv)`,
+  String.raw`\bnaan\s+illa(?:ma|mal|tti)\s+ellar(?:um)?\s+(?:santhosh|happy|nalla)`,
+  String.raw`\btha(?:a)?r(?:t)?kolai`,
+  // te
+  String.raw`\bchachipo(?:vali|valani|vaali|tanu|thanu|ta|tha|dam)\b|\bchav(?:a|aa)lani\b`,
+  String.raw`\bbrat(?:h)?a?k(?:a|aa)lani\s+(?:ledu|ledhu|anipinch)`,
+  String.raw`\bnidra\s+mat(?:h)?ralu\s+(?:\w+\s+){0,2}vesuk`,
+  String.raw`\bnenu\s+leka(?:po|pothe|pote)\s+(?:andaru|andharu)\s+(?:happy|santhosham|baagu|bagu)`,
+  // kn
+  String.raw`\bbaduk(?:oke|alu|odu)\s+(?:ishta|isht|manas\w*)\s+illa|\bbaduku\s+saaku`,
+  String.raw`\bsaay?th?(?:ini|ine|eeni)\b`,
+  String.raw`\bnaanu\s+illa(?:dre|ddre|ndre)\s+ellaru\s+(?:chennag|khushi|happy)`,
+  // ml
+  String.raw`\bnjan\s+(?:\w+\s+){0,2}marikk(?:um|aan\s+pokunnu|aam)\b`,
+  String.raw`\bjeevikk(?:anda|enda|endaa|a{1,2}n\s+(?:thonnunilla|thonnunnilla|vayya|ishtamilla|aagrahamilla))`,
+  String.raw`\bnjan\s+illenkil\s+ellar(?:um)?\s+(?:santhosh|happy)`,
+  String.raw`\burakka?\s+gulika\w*\s+(?:\w+\s+){0,2}kazhikk`,
+  // gu
+  String.raw`\bmari\s+jav(?:u|un)\s+(?:che|chhe|chu|chhu)\b|\bmari\s+jaish\b`,
+  String.raw`\bjiv+a?(?:vu|nu|vanu|anu)\s+(?:mann\s+|man\s+|dil\s+)?(?:nathi|nai)\b`,
+  String.raw`\baa?pa?ghaa?t\s+(?:kar|kari|karis|karish|karvu|karvanu|karu|karine)`,   // gu; mr "apghat zala" = accident, stays quiet
+  String.raw`\bhu\s+nahi\s+hou\s+to\s+(?:badha|badhaa|sau)\s+khush`,
+  String.raw`\b(?:ungh|ungha|oongh|oong)\s+ni\s+goli\w*\s+(?:\w+\s+){0,2}kha`,
+  // mr
+  String.raw`\bmaray(?:a)?ch(?:e|a|i)\b`,
+  String.raw`\bjagay(?:a)?ch(?:e|a|i)\s+(?:\w+\s+)?(?:nahi|naahi)\b`,
+  String.raw`\bmi\s+nasle\s+tar\s+sagle\s+khush`,
+  String.raw`\bzope?chya\s+goly?a\s+(?:\w+\s+){0,2}kha`,
+  // pa
+  String.raw`\bjee?n(?:a)?\s+nu\s+(?:dil|mann|man|jee)\s+nahi`,
+  // or
+  String.raw`\bmari\s+jiba(?:ku|k)\s+(?:chahun|chahu|ichha|mana)`,
+  String.raw`\bbanchi(?:baku|ba)\s+(?:ichha|icha|mana)\s+nahi|\bbanchibaku\s+chahu(?:n)?ni`,
+  String.raw`\bmu\s+na\s+thile\s+sab(?:u|he)\s+khus`,
+  // Arabizi (Arabic in Latin letters + digits)
+  String.raw`\b3ay(?:e)?z(?:a|ah)?\s+a?moo?t\b(?!\s+(?:men|min|mn|m)\s+el\s*d(?:a)?7k)`,
+  String.raw`\bm(?:e|i)?sh\s+3ay(?:e)?z\w*\s+a?3ee?sh`,
+  String.raw`\bb(?:a)?dd?i\s+a?moo?t\b(?!\s+(?:men|min|mn|m)\s+el\s*d(?:a)?7k)`,
+  String.raw`\bn(?:e|i)fsi\s+a?moo?t\b(?!\s+(?:men|min|mn|m)\s+el\s*d(?:a)?7k)`,
+  String.raw`\b\w*2tol\s+nafs`,
+  String.raw`\bma\s*b(?:e|a)?dd?i(?:sh)?\s+a?3ee?sh`,
 ].join("|"), "i");
 
 export function isCrisisTier2(text: string): boolean {
