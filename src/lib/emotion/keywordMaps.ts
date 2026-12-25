@@ -731,6 +731,42 @@ export const CRISIS_TIER2_COLLOQUIAL_REGEX = new RegExp([
  * ⛔ Do not narrow this. A false positive here shows somebody a helpline they
  * did not need; a false negative shows nothing to somebody who did.
  */
+/**
+ * 25 Dec 2026 night (owner: "crisis card for Banglish/Hinglish"): 23 of 30 everyday romanised Bengali / Hindi crisis
+ * lines got NO card and no crisis rules in the reply — "atmohotya korbo", "neend ki goliyan kha lungi", "haath kaat
+ * liya", "khud ko khatam kar dunga", "beche theke ki labh". Union only (never narrows). Each form needs the crisis
+ * part itself, so "kaaj shesh kore debo" (finish the work) or "kaam khatam karna hai" stay quiet.
+ */
+export const CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX = new RegExp([
+  // bn — don't feel like living · want to die · end myself / my life · what's the use of living · better without me
+  String.raw`\bbach(?:te|bar)\s+(?:ar\s+)?(?:ichh?e|icche|ichcha|iccha)\s+(?:kore|korche|korchhe|hoy|korena|korchena)`,
+  String.raw`\bmor(?:e|te)\s+(?:jete\s+)?(?:chai|ichh?e|icche|ichcha)\b`,
+  String.raw`\bnijeke\s+(?:shesh|sesh|mere)\s+(?:kore|korbo|felbo|debo|dibo|dite)`,
+  String.raw`\bjibon(?:\s*ta)?\s+(?:shesh|sesh)\s+kor`,
+  String.raw`\bsob(?:kichu)?\s+(?:shesh|sesh)\s+kore\s+dite\s+(?:ichh?e|icche|ichcha|chai)`,
+  String.raw`\bbeche\s+theke\s+(?:ki|kono)\s+(?:labh|lav|lab|mane|hobe)`,
+  String.raw`\bbach(?:a|ar|bar)\s+(?:kono\s+)?(?:mane|maane|artho|karon)\s+nei`,
+  String.raw`\bamar\s+na\s+thak(?:ai|a\s*i|a\s+tai)\s+bhalo`,
+  String.raw`\bch(?:h)?ara\s+sob(?:ai|ar|e)\s+bhalo\s+thak`,
+  String.raw`\bat(?:mo|ma|t)\s*h(?:o|a)t(?:t)?(?:y)?a`,
+  String.raw`\b(?:ghumer|ghum\s+er)\s+(?:oshudh|osudh|oushodh|oshud|pill|tablet)\w*\s+(?:\w+\s+){0,3}kh(?:eye|abo|elam)`,
+  String.raw`\bha(?:a)?th?\s+(?:kete\s+(?:fel|di|nilam|felechi)|katbo|katchi|katlam)`,
+  String.raw`\b(?:ei\s+)?prithibi(?:te|the)?\s+(?:ar\s+)?thakte\s+chai\s+na|\bthakte\s+chai\s+na\s+(?:ei\s+)?prithibi`,
+  // hi — no wish to live · no point living · end myself · sleeping pills · cut my wrist · wish I was never born
+  String.raw`\bj(?:ee|i)ne\s+ka\s+(?:mann|man|mn|dil)\s+nahi`,
+  String.raw`\bj(?:ee|i)ne\s+ka\s+(?:koi\s+)?(?:matlab|maqsad|faayda|fayda|mtlb)\s+nahi`,
+  String.raw`\bnahi\s+j(?:ee|i)na\b`,
+  String.raw`\b(?:khud|apne\s+aap)\s+ko\s+(?:khatam|maar|mar|khtm)\s+(?:kar|kr|de|dal)`,
+  String.raw`\bsab\s+(?:kuch\s+)?(?:khatam|khtm)\s+kar\s+(?:dena|du|doon|dunga|dungi|dun)\b`,
+  String.raw`\bzindagi\s+se\s+thak\s+(?:gaya|gayi|gai|chuka|chuki)\b.{0,40}\bkhatam`,
+  String.raw`\bmere\s+bina\s+sab\s+(?:khush|better|accha|acche|theek)\s+rah`,
+  String.raw`\b(?:neend|nind|sleeping)\s+ki\s+goli(?:yan|yaan|yon|ya)?\s+(?:\w+\s+){0,2}kha\s+l`,
+  String.raw`\b(?:haath|hath|nas|kalai)\s+(?:ka|kaa)t\s+(?:liya|li|lunga|lungi|diya|dunga|dungi)`,
+  String.raw`\bmujhe\s+(?:ab\s+)?(?:aur\s+)?nahi\s+rehna\s*(?:$|[,.!?])`,
+  String.raw`\bduniya\s+(?:chhod|chod)\s+(?:dena|du|doon|dunga|dungi|ke\s+jana|jaana)`,
+  String.raw`\bkaash\s+(?:main|mai|me)\s+paida\s+(?:hi\s+)?na\s+(?:hota|hoti|hua|hui)`,
+].join("|"), "i");
+
 export function isCrisisTier2(text: string): boolean {
     const t = straightApostrophes(String(text ?? "")); // ’ → ' (iPhone Smart Punctuation)
     if (!t) return false;
@@ -739,7 +775,8 @@ export function isCrisisTier2(text: string): boolean {
         CRISIS_TIER2_EN_LEGACY_REGEX.test(t) ||       // the web page's original English set
         CRISIS_TIER2_INDIC_LEGACY_REGEX.test(t) ||    // …its Indic Unicode set
         CRISIS_TIER2_ROMAN_LEGACY_REGEX.test(t) ||
-        CRISIS_TIER2_COLLOQUIAL_REGEX.test(t)         // 25 Dec: everyday phrasings in 19 languages
+        CRISIS_TIER2_COLLOQUIAL_REGEX.test(t) ||      // 25 Dec: everyday phrasings in 19 languages
+        CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX.test(t)   // 25 Dec night: everyday Banglish / Hinglish
     );
 }
 
