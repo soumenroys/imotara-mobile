@@ -25,6 +25,7 @@ export function startState(row: ScheduledRow, now = Date.now()): StartState {
     const d = row.scheduled_duration_min;
     const dur = Number.isInteger(d) && (d as number) >= 5 ? (d as number) : DEFAULT_DURATION_MIN;
     if (now < at - START_EARLY_MIN * 60_000) return "too_early";
+    if (!row.confirmed_at && now > at) return "missed"; // a request nobody confirmed lapses at its time
     if (now > at + dur * 60_000) return "missed";
     return "open";
 }
@@ -43,7 +44,7 @@ export function formatWhen(iso: string): string {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
     try {
-        return d.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        return d.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
     } catch {
         return d.toLocaleString();
     }
