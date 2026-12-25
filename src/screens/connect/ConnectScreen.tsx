@@ -50,6 +50,7 @@ import {
     DOCTOR_USER_NOTE,
 } from "./doctors/doctorTexts";
 import DoctorGateModal from "./doctors/DoctorGateModal";
+import { startState, isConfirmedBooking, formatWhen, startOpensAt } from "./scheduled";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Consultant {
@@ -117,6 +118,10 @@ interface Session {
     type: string;
     minutes_used: number;
     scheduled_note: string | null;
+    /** #331 bookings */
+    scheduled_at?: string | null;
+    scheduled_duration_min?: number | null;
+    confirmed_at?: string | null;
     currency_code: string | null;
     created_at: string;
     started_at: string | null;
@@ -358,7 +363,9 @@ export default function ConnectScreen() {
                 if (!mounted || !d.ok) return;
                 // Return to an active OR pending session — pending means the consultant
                 // hasn't accepted yet; the ChatView shows a "Waiting…" state in that case.
-                const live = (d.sessions ?? []).find((s: any) => s.status === "active" || s.status === "pending");
+                // #331: a booking (scheduled, pending) waits for its time — opening
+                // Connect must not drop the user into its chat every time.
+                const live = (d.sessions ?? []).find((s: any) => s.status === "active" || (s.status === "pending" && s.type !== "scheduled"));
                 if (live) setView((prev: any) => (prev.name === "browse" ? { name: "chat", session: live } : prev));
             })
             .catch(() => {});
@@ -1247,10 +1254,15 @@ function SessionsTab({ colors, accessToken, onSelectSession }: {
                             <Text style={s.cardName}>
                                 {item.connect_consultants?.display_name ?? "Companion"}
                             </Text>
-                            <Text style={[s.badge, { backgroundColor: "transparent", color: STATUS_COLORS[item.status] ?? colors.textSecondary }]}>
-                                {item.status}
+                            <Text style={[s.badge, { backgroundColor: "transparent", color: isConfirmedBooking(item) ? colors.info : (STATUS_COLORS[item.status] ?? colors.textSecondary) }]}>
+                                {isConfirmedBooking(item) ? "confirmed" : item.status}
                             </Text>
                         </View>
+                        {item.type === "scheduled" && item.scheduled_at && (item.status === "pending" || item.status === "active") && (
+                            <Text style={{ color: colors.accent, fontSize: 12, marginTop: 2 }}>
+                                📅 {formatWhen(item.scheduled_at)}
+                            </Text>
+                        )}
                         <Text style={[s.cardBio, { marginTop: 2 }]}>
                             {new Date(item.created_at).toLocaleDateString()} · {(item.minutes_used ?? 0).toFixed(0)} min used
                         </Text>
@@ -1260,7 +1272,8 @@ function SessionsTab({ colors, accessToken, onSelectSession }: {
                         <TouchableOpacity
                             style={{ marginTop: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: "rgba(248,113,113,0.4)", alignItems: "center" }}
                             onPress={() => {
-                                appAlert("Cancel Session", "Cancel this pending session request?", [
+                                appAlert(item.type === "scheduled" ? "Cancel Booking" : "Cancel Session",
+                                    item.type === "scheduled" ? "Cancel this booking? Nothing has been charged." : "Cancel this pending session request?", [
                                     { text: "No" },
                                     { text: "Yes, Cancel", style: "destructive", onPress: () => cancelSession(item.id) },
                                 ]);
@@ -1268,7 +1281,7 @@ function SessionsTab({ colors, accessToken, onSelectSession }: {
                             disabled={cancelling === item.id}>
                             {cancelling === item.id
                                 ? <ActivityIndicator color={colors.danger} size="small" />
-                                : <Text style={{ color: colors.danger, fontWeight: "600", fontSize: 13 }}>Cancel Request</Text>}
+                                : <Text style={{ color: colors.danger, fontWeight: "600", fontSize: 13 }}>{item.type === "scheduled" ? "Cancel Booking" : "Cancel Request"}</Text>}
                         </TouchableOpacity>
                     )}
                     {item.status === "active" && (
@@ -2458,6 +2471,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
     const creditBaseRef = useRef<number | null>(null);
     const [displaySeconds, setDisplaySeconds] = useState<number | null>(null);
     const [status, setStatus] = useState(session.status);
+    const [confirmedAt, setConfirmedAt] = useState<string | null>(session.confirmed_at ?? null); // #331
     // Screen stays on only while the session is active (owner OK 24 Dec, #281):
     // asleep, the billing tick stopped and the call was taken out of its room.
     useKeepAwakeWhile(status === "active", SESSION_AWAKE_TAG);
@@ -2540,6 +2554,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             .then((d) => {
                 if (!active || !d.ok || !d.session) return;
                 if (d.session.status) setStatus(d.session.status);
+                if (d.session.confirmed_at !== undefined) setConfirmedAt(d.session.confirmed_at ?? null);
                 if (d.session.started_at) setStartedAt(d.session.started_at);
                 if (d.session.minutes_used != null) setMinutesUsed(Number(d.session.minutes_used));
                 if (d.session.amount_charged != null) setAmountCharged(Number(d.session.amount_charged));
@@ -2684,6 +2699,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 }
                 mergeExtra(pickCallAndNotes(updated as Record<string, unknown>));
                 if (updated.translation_enabled !== undefined) setTranslationEnabled(updated.translation_enabled);
+                if ((updated as { confirmed_at?: string | null }).confirmed_at !== undefined) setConfirmedAt((updated as { confirmed_at?: string | null }).confirmed_at ?? null);
                 if (updated.rate_per_min != null) setRatePerMin(Number(updated.rate_per_min));
                 if (updated.status) {
                     setStatus(updated.status);
@@ -3183,7 +3199,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                 <View style={{ flex: 1 }}>
                     <Text style={s.headerTitle}>{isConsultantView ? "The person you're supporting" : (session.connect_consultants?.display_name ?? "Companion")}</Text>
                     <Text style={[s.cardBio, { fontSize: 11 }]}>
-                        {isActive ? "Active" : isPending ? "Waiting…" : status}
+                        {isActive ? "Active" : isPending && session.type === "scheduled" && confirmedAt ? "Confirmed" : isPending ? "Waiting…" : status}
                         {isCallMode(sx.mode) ? ` · ${MODE_LABEL[sx.mode]}` : ""}
                     </Text>
                 </View>
@@ -3291,7 +3307,15 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
 
             {isPending && (
                 <Text style={{ textAlign: "center", color: colors.warning, fontSize: 12, padding: 8, backgroundColor: "rgba(251,191,36,0.08)" }}>
-                    Waiting for companion to accept…
+                    {session.type === "scheduled" && session.scheduled_at
+                        ? confirmedAt
+                            ? isConsultantView
+                                ? `Confirmed for ${formatWhen(session.scheduled_at)}. Start it from your companion dashboard at that time.`
+                                : `Confirmed for ${formatWhen(session.scheduled_at)}. Your companion will start the session then — nothing is charged before that.`
+                            : isConsultantView
+                                ? `Booking requested for ${formatWhen(session.scheduled_at)}. Confirm it from your companion dashboard.`
+                                : `Booking requested for ${formatWhen(session.scheduled_at)}. Waiting for the companion to confirm…`
+                        : "Waiting for companion to accept…"}
                 </Text>
             )}
             {/* #281: the audio/video call opens in a full-screen call screen; the chat stays here */}
@@ -3788,6 +3812,12 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
     const [profile, setProfile]             = useState<any>(null);
     const [earnings, setEarnings]           = useState<any>(null);
     const [incoming, setIncoming]           = useState<any[]>([]);
+    // #331: re-check every 30 s so a booking's Start turns on by itself.
+    const [nowTick, setNowTick] = useState(() => Date.now());
+    useEffect(() => {
+        const t = setInterval(() => setNowTick(Date.now()), 30_000);
+        return () => clearInterval(t);
+    }, []);
     const [history, setHistory]             = useState<any[]>([]);
     const [showHistory, setShowHistory]     = useState(false);
     const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -4087,7 +4117,11 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                     setIncoming((prev: any[]) => prev.filter((s: any) => s.id !== updated.id));
                 } else {
                     setIncoming((prev: any[]) =>
-                        prev.map((s: any) => s.id === updated.id ? { ...s, status: updated.status } : s)
+                        prev.map((s: any) => s.id === updated.id ? {
+                            ...s,
+                            status: updated.status,
+                            ...(updated.confirmed_at !== undefined && { confirmed_at: updated.confirmed_at }), // #331
+                        } : s)
                     );
                 }
             })
@@ -4121,7 +4155,7 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
     }
 
     const actionInFlightRef = React.useRef<string | null>(null);
-    async function handleAction(sessionId: string, action: "accept" | "decline") {
+    async function handleAction(sessionId: string, action: "accept" | "confirm" | "start" | "decline") {
         if (actionInFlightRef.current === sessionId) return;
         if (!accessToken) return;
         actionInFlightRef.current = sessionId;
@@ -4132,14 +4166,18 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
                 body: JSON.stringify({
                     action,
-                    ...(action === "accept" && {
+                    ...(action !== "decline" && {
                         consultant_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                     }),
                 }),
             });
             const d = await res.json();
-            if (d.ok) {
-                if (action === "accept") {
+            if (d.ok && action === "confirm") {
+                // #331: stays, now under "Upcoming bookings". Nothing started.
+                setIncoming((prev) => prev.map((s) => s.id === sessionId ? { ...s, confirmed_at: d.confirmed_at ?? new Date().toISOString() } : s));
+                showToast(d.message ?? "Booking confirmed");
+            } else if (d.ok) {
+                if (action === "accept" || action === "start") {
                     // Remove from incoming immediately — without this the session remains
                     // in the list with ghost Accept/Decline buttons if the consultant
                     // navigates back before the Realtime UPDATE arrives.
@@ -4175,7 +4213,8 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                 // declined, or completed by another path). Leaving it in the list
                 // would show a ghost Accept/Decline after a Realtime reconnect misses
                 // the status UPDATE.
-                setIncoming((prev) => prev.filter((s) => s.id !== sessionId));
+                // #331: "too early" leaves the booking where it is.
+                if (d.code !== "scheduled_too_early") setIncoming((prev) => prev.filter((s) => s.id !== sessionId));
                 showToast(d.error ?? `Could not ${action} session`);
             }
         } catch { showToast("Couldn't reach Imotara — check your connection and try again."); }
@@ -4205,7 +4244,10 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
         }
     }
 
-    const pending = incoming.filter((s) => s.status === "pending");
+    // #331: a confirmed booking waits under "Upcoming bookings", not as a request.
+    const pending  = incoming.filter((s) => s.status === "pending" && !isConfirmedBooking(s));
+    const upcoming = incoming.filter((s) => isConfirmedBooking(s))
+        .sort((a, b) => Date.parse(a.scheduled_at ?? "") - Date.parse(b.scheduled_at ?? ""));
     const active  = incoming.filter((s) => s.status === "active");
 
     return (
@@ -4450,7 +4492,9 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                                 <Text style={[s.cardName, { fontSize: 14 }]}>{userDisplayName}</Text>
                                                 <Text style={[s.cardBio, { fontSize: 11 }]}>
                                                     {req.type === "instant" ? "Instant" : "Scheduled"}{" · "}
-                                                    {new Date(req.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                    {req.type === "scheduled" && req.scheduled_at
+                                                        ? `📅 ${formatWhen(req.scheduled_at)}`
+                                                        : new Date(req.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                                 </Text>
                                                 {/* #305: say what is being asked for before Accept */}
                                                 <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600", marginTop: 2 }}>
@@ -4465,12 +4509,12 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                                         )}
                                         <View style={{ flexDirection: "row", gap: 8 }}>
                                             <TouchableOpacity
-                                                style={[s.primaryBtn, { flex: 1, paddingVertical: 10 }, (actionLoading === req.id || active.length > 0) && { opacity: 0.6 }]}
-                                                onPress={() => handleAction(req.id, "accept")}
-                                                disabled={actionLoading === req.id || active.length > 0}>
+                                                style={[s.primaryBtn, { flex: 1, paddingVertical: 10 }, (actionLoading === req.id || (req.type !== "scheduled" && active.length > 0)) && { opacity: 0.6 }]}
+                                                onPress={() => handleAction(req.id, req.type === "scheduled" ? "confirm" : "accept")}
+                                                disabled={actionLoading === req.id || (req.type !== "scheduled" && active.length > 0)}>
                                                 {actionLoading === req.id
                                                     ? <ActivityIndicator color="#fff" size="small" />
-                                                    : <Text style={s.primaryBtnText}>{active.length > 0 ? "Finish Active First" : reqMode === "video" ? "Accept video call" : reqMode === "audio" ? "Accept audio call" : "Accept & Chat"}</Text>
+                                                    : <Text style={s.primaryBtnText}>{req.type === "scheduled" ? "Confirm booking" : active.length > 0 ? "Finish Active First" : reqMode === "video" ? "Accept video call" : reqMode === "audio" ? "Accept audio call" : "Accept & Chat"}</Text>
                                                 }
                                             </TouchableOpacity>
                                             <TouchableOpacity
@@ -4486,7 +4530,58 @@ function DashboardView({ colors, insets, accessToken, onBack, onJoinSession, onR
                         </View>
                     )}
 
-                    {pending.length === 0 && active.length === 0 && profile.status === "approved" && (
+                    {/* #331: confirmed bookings — Start opens 10 min before the time */}
+                    {upcoming.length > 0 && (
+                        <View>
+                            <Text style={[s.cardBio, { color: colors.info, fontWeight: "700", marginBottom: 8 }]}>
+                                Upcoming bookings ({upcoming.length})
+                            </Text>
+                            {upcoming.map((b) => {
+                                const st = startState(b, nowTick);
+                                const bMode = (b as { mode?: string | null }).mode ?? "chat";
+                                const canStart = st === "open" && active.length === 0;
+                                return (
+                                    <View key={b.id} style={[s.card, { marginBottom: 10 }]}>
+                                        <Text style={[s.cardName, { fontSize: 14 }]}>📅 {b.scheduled_at ? formatWhen(b.scheduled_at) : "Booked session"}</Text>
+                                        <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600", marginTop: 2, marginBottom: 8 }}>
+                                            Confirmed · {bMode === "video" ? "🎥 Video call" : bMode === "audio" ? "📞 Audio call" : "💬 Chat"}
+                                        </Text>
+                                        {b.scheduled_note && (
+                                            <Text style={[s.cardBio, { fontStyle: "italic", marginBottom: 10, backgroundColor: "rgba(255,255,255,0.04)", padding: 8, borderRadius: 8 }]}>
+                                                &ldquo;{b.scheduled_note}&rdquo;
+                                            </Text>
+                                        )}
+                                        <View style={{ flexDirection: "row", gap: 8 }}>
+                                            <TouchableOpacity
+                                                accessibilityRole="button"
+                                                style={[s.primaryBtn, { flex: 1, paddingVertical: 10 }, (!canStart || actionLoading === b.id) && { opacity: 0.6 }]}
+                                                onPress={() => handleAction(b.id, "start")}
+                                                disabled={!canStart || actionLoading === b.id}>
+                                                {actionLoading === b.id
+                                                    ? <ActivityIndicator color="#fff" size="small" />
+                                                    : <Text style={s.primaryBtnText}>
+                                                        {st === "too_early" && b.scheduled_at ? `Start from ${formatWhen(startOpensAt(b.scheduled_at))}`
+                                                            : active.length > 0 ? "Finish Active First" : "Start session"}
+                                                    </Text>}
+                                            </TouchableOpacity>
+                                            <TouchableOpacity
+                                                accessibilityRole="button"
+                                                style={[{ flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1.5, borderColor: "rgba(248,113,113,0.4)", alignItems: "center", justifyContent: "center" }, actionLoading === b.id && { opacity: 0.6 }]}
+                                                onPress={() => appAlert("Cancel booking", "Cancel this booked session? The client will be told.", [
+                                                    { text: "No" },
+                                                    { text: "Yes, cancel", style: "destructive", onPress: () => handleAction(b.id, "decline") },
+                                                ])}
+                                                disabled={actionLoading === b.id}>
+                                                <Text style={{ color: colors.danger, fontWeight: "700", fontSize: 14 }}>Cancel booking</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </View>
+                                );
+                            })}
+                        </View>
+                    )}
+
+                    {pending.length === 0 && active.length === 0 && upcoming.length === 0 && profile.status === "approved" && (
                         <View style={[s.card, { alignItems: "center" }]}>
                             <Text style={s.cardBio}>No incoming requests right now.</Text>
                             <Text style={[s.cardBio, { opacity: 0.6, marginTop: 2 }]}>Go online to receive requests.</Text>
