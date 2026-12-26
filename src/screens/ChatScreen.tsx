@@ -130,6 +130,7 @@ import {
   type OpenLoop,
 } from "../lib/imotara/openLoops";
 import { useNavigation, useFocusEffect, useIsFocused } from "@react-navigation/native";
+import { takePendingChatDraft } from "../lib/chatDraft";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { savePendingInsight } from "../lib/pendingInsights";
 import { ImotaraTypingIndicator } from "../components/imotara/ImotaraTypingIndicator";
@@ -2251,6 +2252,9 @@ export default function ChatScreen() {
   const isFocusedRef = React.useRef(false);
   useFocusEffect(React.useCallback(() => {
     isFocusedRef.current = true;
+    // #334: a first line handed over from Your stars ("Talk about this with Imotara") — into the box, not sent.
+    const handed = takePendingChatDraft();
+    if (handed) setInput(handed);
     // Every chat setting, from the one list — see loadChatSettings above.
     // Anything read only on mount silently ignores a change made in Settings
     // until this screen happens to remount, which is how the mic once kept

@@ -1,0 +1,138 @@
+// src/screens/stars/StarsScreen.tsx
+// #334 (owner 26 Dec 2026, option A + "✨ Stars" tab after Trends): "Your stars" INSIDE the app.
+// Like Connect calls / Family it opens the web page made for the app (/embed/stars) in an embedded
+// browser, signed in with the app's own token (no cookies, no site menus). Everything — Western,
+// Vedic, KP, life trends, 22 languages, the professional-astrologer line — is that same page, so
+// it is always in step with the website.
+// • Only our own /embed/ pages load inside. mailto: (social@) and other links open outside.
+// • "Talk about this with Imotara" ⇒ the app's chat, first line in the box (never sent by itself).
+// • "Recharge" / "See Plus" ⇒ Settings → Your plan (the phone's own payment flow).
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Linking, Text, TouchableOpacity, View } from "react-native";
+import { WebView, type WebViewMessageEvent } from "react-native-webview";
+import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
+import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../auth/AuthContext";
+import { buildApiUrl } from "../../config/api";
+import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
+import { setPendingChatDraft } from "../../lib/chatDraft";
+
+// Same typing workaround as CallScreenModal (react-native-webview 14 vs RN 0.88 types).
+const Web = WebView as unknown as React.ComponentType<Record<string, unknown> & { ref?: React.Ref<WebHandle> }>;
+type WebHandle = { postMessage(m: string): void; reload(): void };
+
+export type StarsPageEvent =
+    | { type: "ready" }
+    | { type: "not-allowed" }
+    | { type: "talk"; text: string }
+    | { type: "upgrade"; to: "credits" | "plus" };
+
+export function starsPageUrl(): string {
+    return buildApiUrl("/embed/stars");
+}
+
+/** The sign-in to use: a real account first, else the guest identity. */
+export function starsToken(accessToken: string | null, anonymousAccessToken: string | null): string | null {
+    return accessToken || anonymousAccessToken || null;
+}
+
+/** Only our own /embed/ pages may load inside (anything else is refused, and links open outside). */
+export function isAllowedStarsUrl(url: string, origin: string): boolean {
+    if (url === "about:blank") return true;
+    if (originOf(url) !== origin) return false;
+    return url.slice(origin.length).startsWith("/embed/");
+}
+
+/** Links the page may open OUTSIDE the app: mail to us, and http(s) pages (e.g. the map credit). */
+export function opensOutside(url: string): boolean {
+    return /^mailto:/i.test(url) || /^https?:\/\//i.test(url);
+}
+
+export function parseStarsEvent(raw: string): StarsPageEvent | null {
+    try {
+        const m = JSON.parse(raw);
+        if (!m || typeof m.type !== "string") return null;
+        if (m.type === "talk") return { type: "talk", text: String(m.text ?? "").slice(0, 600) };
+        if (m.type === "upgrade") return m.to === "credits" || m.to === "plus" ? { type: "upgrade", to: m.to } : null;
+        if (m.type === "ready" || m.type === "not-allowed") return { type: m.type };
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+export default function StarsScreen() {
+    const navigation = useNavigation<any>();
+    const insets = useSafeAreaInsets();
+    const { accessToken, anonymousAccessToken } = useAuth() as any;
+    const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
+    const webRef = useRef<WebHandle | null>(null);
+    const startUrl = useMemo(() => starsPageUrl(), []);
+    const origin = useMemo(() => originOf(startUrl), [startUrl]);
+    const [failed, setFailed] = useState(false);
+    // The token at the moment the page opens; later ones are sent as messages.
+    const firstToken = useRef<string | null>(null);
+    if (firstToken.current === null && token) firstToken.current = token;
+
+    useEffect(() => {
+        if (!token || token === firstToken.current) return;
+        webRef.current?.postMessage(JSON.stringify({ type: "token", token }));
+    }, [token]);
+
+    const onMessage = useCallback((ev: WebViewMessageEvent) => {
+        const e = parseStarsEvent(ev.nativeEvent.data);
+        if (!e) return;
+        if (e.type === "talk") { setPendingChatDraft(e.text); navigation.navigate("Chat"); }
+        else if (e.type === "upgrade") navigation.navigate("Settings", { focus: "upgrade_plan" });
+    }, [navigation]);
+
+    const onRequest = useCallback((req: ShouldStartLoadRequest) => {
+        if (isAllowedStarsUrl(req.url, origin)) return true;
+        if (opensOutside(req.url)) void Linking.openURL(req.url).catch(() => {});
+        return false;
+    }, [origin]);
+
+    const first = firstToken.current;
+    return (
+        <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
+                <Text style={{ flex: 1, color: "#f4f4f5", fontSize: 16, fontWeight: "600" }}>✨ Your stars</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reload" onPress={() => { setFailed(false); webRef.current?.reload(); }} style={{ padding: 4 }}>
+                    <Ionicons name="refresh" size={18} color="#a1a1aa" />
+                </TouchableOpacity>
+            </View>
+            {first && !failed ? (
+                <Web
+                    ref={webRef}
+                    source={{ uri: startUrl }}
+                    originWhitelist={["*"]}
+                    onShouldStartLoadWithRequest={onRequest}
+                    injectedJavaScriptBeforeContentLoaded={tokenScript(first)}
+                    injectedJavaScriptBeforeContentLoadedForMainFrameOnly
+                    onMessage={onMessage}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    allowsBackForwardNavigationGestures={false}
+                    setSupportMultipleWindows={false}
+                    incognito
+                    style={{ flex: 1, backgroundColor: "#0b0b10" }}
+                    startInLoadingState
+                    renderLoading={() => (
+                        <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "#0b0b10" } as any}>
+                            <ActivityIndicator color="#a78bfa" />
+                        </View>
+                    )}
+                    onError={() => setFailed(true)}
+                />
+            ) : (
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+                    {failed
+                        ? <Text style={{ color: "#d4d4d8", textAlign: "center" }}>Your stars could not load. Please check your connection and tap ↻.</Text>
+                        : <ActivityIndicator color="#a78bfa" />}
+                </View>
+            )}
+        </View>
+    );
+}

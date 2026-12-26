@@ -14,6 +14,8 @@ import ChatScreen from "../screens/ChatScreen";
 import HistoryScreen from "../screens/HistoryScreen";
 import SettingsScreen from "../screens/SettingsScreen";
 import TrendsScreen from "../screens/TrendsScreen";
+import StarsScreen, { starsToken } from "../screens/stars/StarsScreen";
+import { useStarsAllowed } from "../screens/stars/useStarsAllowed";
 import ConnectScreen from "../screens/connect/ConnectScreen";
 // lifecycle hook + history store
 import { useAppLifecycle } from "../hooks/useAppLifecycle";
@@ -166,6 +168,8 @@ export default function RootNavigator() {
     // --- Lifecycle-driven "resume" sync (deduped) ---
     const history = useHistoryStore();
     const { toneContext, setToneContext, setAnalysisMode, showConnect } = useSettings() as any;
+    const { accessToken: starsAccess, anonymousAccessToken: starsGuest } = useAuth() as any;
+    const starsAllowed = useStarsAllowed(starsToken(starsAccess ?? null, starsGuest ?? null));
     const { accessToken } = useAuth();
 
     const fgSyncInFlightRef = useRef(false);
@@ -391,6 +395,8 @@ export default function RootNavigator() {
                                 iconName = focused ? "time" : "time-outline";
                             } else if (route.name === "Trends") {
                                 iconName = focused ? "bar-chart" : "bar-chart-outline";
+                            } else if (route.name === "Stars") {
+                                iconName = focused ? "sparkles" : "sparkles-outline";
                             } else if (route.name === "Connect") {
                                 iconName = focused ? "people" : "people-outline";
                             } else {
@@ -420,6 +426,16 @@ export default function RootNavigator() {
                             title: "Trends",
                             tabBarBadge: trendsBadge > 0 ? trendsBadge : undefined,
                             tabBarBadgeStyle: { backgroundColor: colors.primary, color: "#fff", fontSize: 10, minWidth: 16, height: 16 },
+                        }}
+                    />
+                    {/* #334 (owner 26 Dec 2026, option A): "✨ Stars" after Trends — only for accounts allowed to see Your stars. */}
+                    <Tab.Screen
+                        name="Stars"
+                        component={StarsScreen}
+                        options={{
+                            headerShown: false,
+                            title: "Stars",
+                            ...(starsAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
                         }}
                     />
                     <Tab.Screen
