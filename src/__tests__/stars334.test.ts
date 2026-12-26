@@ -98,3 +98,11 @@ describe("Talk about this ⇒ chat box", () => {
         expect(near).not.toMatch(/send|handleSend/i);
     });
 });
+
+describe("voice on Your stars inside the app", () => {
+    it("the embedded page may use the microphone (ask by voice) and play answers", () => {
+        const scr = strip(read("screens/stars/StarsScreen.tsx"));
+        expect(scr).toMatch(/mediaCapturePermissionGrantType="grant"/);
+        expect(scr).toMatch(/allowsInlineMediaPlayback/);
+    });
+});

@@ -114,6 +114,8 @@ export default function StarsScreen() {
                     onMessage={onMessage}
                     javaScriptEnabled
                     domStorageEnabled
+                    allowsInlineMediaPlayback
+                    mediaCapturePermissionGrantType="grant"
                     allowsBackForwardNavigationGestures={false}
                     setSupportMultipleWindows={false}
                     incognito
