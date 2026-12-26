@@ -132,3 +132,27 @@ describe("TV microphone for the page (#334 option A)", () => {
         expect(src).toMatch(/mediaPlaybackRequiresUserAction=\{false\}/);
     });
 });
+
+// #335 (web parity, owner 27 Dec 2026): chat's "See what your stars say about this" carries the topic.
+describe("chat → Your stars carries the topic (never in the address)", () => {
+    const { starsDraftScript } = require("../screens/stars/StarsScreen");
+    const { setPendingStarsDraft, takePendingStarsDraft } = require("../lib/chatDraft");
+    it("first open: put in the tab's storage under the website's key; nothing for an empty topic", () => {
+        expect(starsDraftScript("")).toBe("");
+        const s = starsDraftScript("Will my job change? </script>");
+        expect(s).toContain('sessionStorage.setItem("imotara.starsDraft.v1",');
+        expect(s).not.toContain("</script>");
+        expect(s.endsWith("true;")).toBe(true);
+    });
+    it("taken once", () => {
+        setPendingStarsDraft("  my exams  ");
+        expect(takePendingStarsDraft()).toBe("my exams");
+        expect(takePendingStarsDraft()).toBe("");
+    });
+    it("page already open ⇒ sent as a message; the storage script is dropped after the first load", () => {
+        const src = fs.readFileSync(path.join(__dirname, "..", "screens", "stars", "StarsScreen.tsx"), "utf8");
+        expect(src).toMatch(/if \(d && loadedRef\.current\) webRef\.current\?\.postMessage\(JSON\.stringify\(\{ type: "starsDraft", text: d \}\)\);/);
+        expect(src).toMatch(/onLoadEnd=\{\(\) => \{ loadedRef\.current = true; setDraftScript\(""\); \}\}/);
+        expect(src).not.toMatch(/starsPageUrl\([^)]*draft/i);
+    });
+});

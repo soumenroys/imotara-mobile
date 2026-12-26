@@ -13,3 +13,18 @@ export function takePendingChatDraft(): string {
     pending = "";
     return d;
 }
+
+// #335 (web parity, owner 27 Dec 2026): chat → Your stars carries the person's topic the same way — the
+// Your stars page puts it in its question box and the person still presses Send. Memory only.
+let starsPending = "";
+
+export function setPendingStarsDraft(text: string): void {
+    starsPending = String(text ?? "").trim().slice(0, 300);
+}
+
+/** The waiting Your stars draft, once (then it is gone). */
+export function takePendingStarsDraft(): string {
+    const d = starsPending;
+    starsPending = "";
+    return d;
+}

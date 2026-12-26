@@ -77,7 +77,7 @@ describe("first use makes it — and nothing waits longer than it did", () => {
 
     it("read-aloud: tapping speak gets the identity first; auto-read uses the one made on send", () => {
         expect(CHAT.match(/ttsRate, ttsPitch, await guestTokenNow\(\),/g)?.length).toBe(2);
-        expect(CHAT).toMatch(/ttsRate, ttsPitch, currentGuestToken\(\),\n\s+\(\) => \{ setPreparingSpeechId\(null\); setSpeakingMessageId\(botMessage\.id\); \}/);
+        expect(CHAT).toMatch(/ttsRate, ttsPitch, currentGuestToken\(\),\n\s+\(\) => \{ (?:startedGen = speechGeneration\(\); )?setPreparingSpeechId\(null\); setSpeakingMessageId\(botMessage\.id\); \}/);
         expect(CHAT).not.toMatch(/ttsRate, ttsPitch, guestAccessToken,/);
     });
 

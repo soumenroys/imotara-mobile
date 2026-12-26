@@ -11,13 +11,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../auth/AuthContext";
 import { buildApiUrl } from "../../config/api";
 import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
-import { setPendingChatDraft } from "../../lib/chatDraft";
+import { setPendingChatDraft, takePendingStarsDraft } from "../../lib/chatDraft";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
 import { useTvMicInput } from "../../hooks/useTvMicInput";
 
@@ -74,6 +74,13 @@ export function parseStarsEvent(raw: string): StarsPageEvent | null {
     }
 }
 
+/** Puts the chat's topic where the Your stars page reads it when it opens (sessionStorage, same key as the web). */
+export function starsDraftScript(text: string): string {
+    const t = String(text ?? "").trim().slice(0, 300);
+    if (!t) return "";
+    return `try{sessionStorage.setItem("imotara.starsDraft.v1",${JSON.stringify(t).replace(/</g, "\\u003c")})}catch(e){};true;`;
+}
+
 export default function StarsScreen() {
     const navigation = useNavigation<any>();
     const insets = useSafeAreaInsets();
@@ -91,6 +98,17 @@ export default function StarsScreen() {
         if (!token || token === firstToken.current) return;
         webRef.current?.postMessage(JSON.stringify({ type: "token", token }));
     }, [token]);
+
+    // #335 (web parity, owner 27 Dec 2026): chat's "See what your stars say about this" brings the person's
+    // topic — into the page's question box (the person still presses Send). First open: put where the page
+    // reads it on load (this tab's storage, never the address); page already open: sent as a message.
+    const [draftScript, setDraftScript] = useState(() => starsDraftScript(takePendingStarsDraft()));
+    const loadedRef = useRef(false);
+    useFocusEffect(useCallback(() => {
+        const d = takePendingStarsDraft();
+        if (d && loadedRef.current) webRef.current?.postMessage(JSON.stringify({ type: "starsDraft", text: d }));
+        else if (d) setDraftScript(starsDraftScript(d));
+    }, []));
 
     // ── TV microphone for the page's 🎙️ (phones never get "voice" from the page) ──
     const [voiceLang, setVoiceLang] = useState("en");
@@ -140,7 +158,8 @@ export default function StarsScreen() {
                     source={{ uri: startUrl }}
                     originWhitelist={["*"]}
                     onShouldStartLoadWithRequest={onRequest}
-                    injectedJavaScriptBeforeContentLoaded={tokenScript(first)}
+                    injectedJavaScriptBeforeContentLoaded={tokenScript(first) + draftScript}
+                    onLoadEnd={() => { loadedRef.current = true; setDraftScript(""); }}
                     injectedJavaScriptBeforeContentLoadedForMainFrameOnly
                     onMessage={onMessage}
                     javaScriptEnabled

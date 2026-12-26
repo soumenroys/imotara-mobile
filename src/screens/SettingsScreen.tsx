@@ -43,6 +43,8 @@ import { SETTINGS_CATALOG } from "../data/settingsCatalog";
 import { useHistoryStore } from "../state/HistoryContext";
 import type { HistoryItem as HistoryRecord } from "../state/HistoryContext";
 import { useSettings } from "../state/SettingsContext";
+import { nextStepAvailable, nextStepEnabled, setNextStepEnabled } from "../lib/nextStep";
+import { nextStepStrings } from "../lib/nextStepStrings";
 import { useAuth } from "../auth/AuthContext";
 import SettingsSearch from "../components/imotara/SettingsSearch";
 import { useTheme, ACCENT_COLORS, type Accent, type FontSize } from "../theme/ThemeContext";
@@ -364,6 +366,17 @@ export default function SettingsScreen() {
 
 function SettingsScreenContent() {
     const { accessToken, signOut, signInWithGoogle, user } = useAuth();
+    // #335 (web parity, owner 27 Dec 2026): "Suggest a next step under replies" — on by default; the row
+    // shows only where the server says the next step is on for this account (same rule as the website).
+    const nextStepGuest = (useAuth() as unknown as { anonymousAccessToken?: string | null }).anonymousAccessToken ?? null;
+    const [nextStepShown, setNextStepShown] = React.useState(false);
+    const [nextStepOn, setNextStepOn] = React.useState(true);
+    React.useEffect(() => {
+        let live = true;
+        void nextStepEnabled().then((on) => { if (live) setNextStepOn(on); });
+        void nextStepAvailable(accessToken || nextStepGuest).then((ok) => { if (live) setNextStepShown(ok); });
+        return () => { live = false; };
+    }, [accessToken, nextStepGuest]);
     // #134: Apple sits beside Google in the sign-in card (Settings offered Google only).
     const { signInWithApple, appleSignInAvailable } = useAuth();
     const navigation = useNavigation<any>();
@@ -5444,6 +5457,25 @@ function SettingsScreenContent() {
                         />
                     </View>
                 </AppSurface>
+
+                {/* #335 (owner 26 Dec 2026, web; 27 Dec app): next step under replies — can be turned off */}
+                {nextStepShown && (
+                <AppSurface style={{ marginBottom: 16 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                        <View style={{ flex: 1, marginRight: 12 }}>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{nextStepStrings("en").setting}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>One small suggestion and two questions you could ask next, under the newest reply.</Text>
+                        </View>
+                        <Switch
+                            value={nextStepOn}
+                            onValueChange={(v) => { setNextStepOn(v); void setNextStepEnabled(v); }}
+                            accessibilityLabel="Suggest a next step under replies"
+                            trackColor={{ false: colors.border, true: colors.primary }}
+                            thumbColor="#ffffff"
+                        />
+                    </View>
+                </AppSurface>
+                )}
 
                 {/* #108 (owner 22 Nov 2026): Connect tab — OFF by default, shown only when switched on */}
                 <View ref={itemRef("show_connect")} collapsable={false}>

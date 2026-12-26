@@ -130,7 +130,7 @@ import {
   type OpenLoop,
 } from "../lib/imotara/openLoops";
 import { useNavigation, useFocusEffect, useIsFocused } from "@react-navigation/native";
-import { takePendingChatDraft } from "../lib/chatDraft";
+import { setPendingStarsDraft, takePendingChatDraft } from "../lib/chatDraft";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { savePendingInsight } from "../lib/pendingInsights";
 import { ImotaraTypingIndicator } from "../components/imotara/ImotaraTypingIndicator";
@@ -170,7 +170,9 @@ import { buildCrisisShownReport, crisisCardsToReport, sendCrisisShownReport } fr
 import { CRISIS_CARD_COLORS } from "../lib/safety/crisisCardColors";
 import { detectCountryCode } from "../lib/safety/detectCountry";
 import { detectAdultContent, buildAdultSafetyRefusal } from "../lib/safety/adultContentGuard";
-import { speakMessage, stopSpeaking, currentSpeakingId, startStreamingSpeech, type StreamingSpeech } from "../lib/tts/mobileTTS";
+import { speakMessage, stopSpeaking, currentSpeakingId, startStreamingSpeech, speechGeneration, type StreamingSpeech } from "../lib/tts/mobileTTS";
+import { type ChatNextStep, contentWithOffer, fetchNextStep, lastUserText, nextStepEnabled, withinMs } from "../lib/nextStep";
+import { nextStepStrings } from "../lib/nextStepStrings";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
@@ -330,6 +332,8 @@ type TypingStatus = "idle" | "thinking" | "responding";
 type ChatMessage = {
   id: string;
   from: "user" | "bot";
+  /** #335: the next step shown under this reply while it is the newest (offer + next questions + link). */
+  nextStep?: ChatNextStep;
   text: string;
   timestamp: number;
   moodHint?: string;
@@ -2955,7 +2959,10 @@ export default function ChatScreen() {
     }
     // Nothing said yet ⇒ the same display-only greeting the chat screen shows (never saved, never sent).
     const greet = !u && !b ? warmWelcomeText(welcomeLang(toneContext?.user?.preferredLang), toneContext?.user?.name) : null;
-    return { youSaid: u?.text ?? null, reply: answered ? b?.text ?? null : greet, crisis };
+    // #335 (owner 27 Dec 2026, "exactly as on the web"): the next step's offer under the reply (it is also read
+    // aloud before the mic reopens, so "yes" can be said straight back) — never with a crisis line.
+    const replyText = answered && b ? (crisis ? b.text : contentWithOffer(b.text, b.nextStep)) : greet;
+    return { youSaid: u?.text ?? null, reply: replyText ?? null, crisis };
   }, [messages, tvScreenMode, dismissedCrisisCards, crisisThresholdSetting, toneContext?.user?.preferredLang, toneContext?.user?.name]);
 
   // 📺 OWNER 20 Dec 2026 (critical): automatic update on TV too — applied only while nobody is using it.
@@ -3055,6 +3062,28 @@ export default function ChatScreen() {
   // ── Shared by BOTH automatic read-aloud paths (speakReplyIfEnabled and Option A's early speech) so
   //    the rule, the voice and the notices cannot drift apart (handsfreeAutoReadMatrix.test.ts).
   //    Plain functions, not useCallback: they must see THIS render's settings (see below).
+  // #335: the newest reply's next step, so its offer can be read right after the reply — before the mic
+  // reopens, so "yes" can be said straight back (same as the website). Only a fresh offer, never waiting
+  // more than 6 s, and NEVER after anything stopped the reply's voice (owner 27 Dec: nothing speaks after Stop).
+  const pendingOfferRef = useRef<{ msgId: string; at: number; promise: Promise<ChatNextStep | null> } | null>(null);
+  const speakOfferThenReopen = (startedGen: number | null) => {
+    const po = pendingOfferRef.current;
+    pendingOfferRef.current = null;
+    const stillOurs = () => startedGen !== null && speechGeneration() === startedGen && mountedRef.current;
+    if (!po || Date.now() - po.at > 90_000 || !stillOurs()) { reopenMicIfHandsfree(); return; }
+    void withinMs(po.promise, 6000).then((step) => {
+      if (!step?.offer || !stillOurs()) { reopenMicIfHandsfree(); return; }
+      const { g, l } = replyVoice();
+      speakMessage(
+        `${po.msgId}-offer`, step.offer, g, l,
+        () => { setPreparingSpeechId(null); setSpeakingMessageId(null); reopenMicIfHandsfree(); },
+        ttsRate, ttsPitch, currentGuestToken(),
+        () => { setSpeakingMessageId(po.msgId); },
+        VOICE_QUALITY_IS_TIER_BLIND,
+        undefined,
+      ).catch(() => { setSpeakingMessageId(null); reopenMicIfHandsfree(); });
+    }, () => reopenMicIfHandsfree());
+  };
   const shouldReadReplyAloud = async (): Promise<boolean> => {
     const autoRead = await AsyncStorage.getItem("imotara.tts.autoRead.v1").catch(() => "0");
     return handsfreeRef.current || autoRead === "1" || (inputModeRef.current === "voice" && voiceReadAloudRef.current);
@@ -3090,6 +3119,7 @@ export default function ChatScreen() {
     if (!(await shouldReadReplyAloud())) return null;
     const { g, l } = replyVoice();
     let shownId: string | null = null;
+    let startedGen: number | null = null;
     let settle: () => void = () => {};
     const settled = new Promise<void>((r) => { settle = r; });
     const live = startStreamingSpeech({
@@ -3097,10 +3127,10 @@ export default function ChatScreen() {
       accessToken: currentGuestToken(),
       useNeuralVoice: VOICE_QUALITY_IS_TIER_BLIND,
       emotion: mapUserEmotionForTTS(cloudEmotionFromUserText(rawUserText || "")),
-      onStart: () => { setPreparingSpeechId(null); if (shownId) setSpeakingMessageId(shownId); },
+      onStart: () => { startedGen = speechGeneration(); setPreparingSpeechId(null); if (shownId) setSpeakingMessageId(shownId); },
       onDone: () => {
         setPreparingSpeechId(null); setSpeakingMessageId(null);
-        void settled.then(() => reopenMicIfHandsfree());
+        void settled.then(() => speakOfferThenReopen(startedGen)); // #335: the offer, then the mic
       },
       onUnavailable: () => autoNoVoiceNotice(l),
       onVoiceQuotaReached: () => { toastRef.current?.show(VOICE_QUOTA_NUDGE, "info"); },
@@ -3125,12 +3155,13 @@ export default function ChatScreen() {
   ) => {
     if ((await shouldReadReplyAloud()) && botMessage.text) {
       const { g, l } = replyVoice();
+      let startedGen: number | null = null; // #335: set when the voice really starts; a stop changes the generation
       setPreparingSpeechId(botMessage.id);
       speakMessage(
         botMessage.id, botMessage.text, g, l,
-        () => { /* 🔴 clear BOTH: a terminal path that never fired onStart (no device voice for this language, a failed fetch) would otherwise leave the speaker spinning forever. */ setPreparingSpeechId(null); setSpeakingMessageId(null); reopenMicIfHandsfree(); },
+        () => { /* 🔴 clear BOTH: a terminal path that never fired onStart (no device voice for this language, a failed fetch) would otherwise leave the speaker spinning forever. */ setPreparingSpeechId(null); setSpeakingMessageId(null); speakOfferThenReopen(startedGen); },
         ttsRate, ttsPitch, currentGuestToken(),
-        () => { setPreparingSpeechId(null); setSpeakingMessageId(botMessage.id); },
+        () => { startedGen = speechGeneration(); setPreparingSpeechId(null); setSpeakingMessageId(botMessage.id); },
         VOICE_QUALITY_IS_TIER_BLIND,
         () => autoNoVoiceNotice(l),
         mapUserEmotionForTTS(emotion),
@@ -4655,7 +4686,7 @@ export default function ChatScreen() {
                 : []),
               ...messages.slice(-10).map((m) => ({
                 role: m.from === "user" ? "user" : "assistant",
-                content: m.text,
+                content: contentWithOffer(m.text, m.nextStep), // #335: so a "Yes" makes sense
               })),
               { role: "user", content: aiMessage },
             ],
@@ -4820,7 +4851,7 @@ export default function ChatScreen() {
                   ageTone: (toneContext?.companion?.ageTone !== "prefer_not" ? (toneContext?.companion?.ageTone ?? toneContext?.companion?.ageRange) : undefined) ?? toneContext?.user?.ageTone ?? toneContext?.user?.ageRange,
                   genderTone: (toneContext?.companion?.gender !== "prefer_not" ? toneContext?.companion?.gender : undefined) ?? toneContext?.user?.gender,
                 },
-                recentMessages: messages.slice(-10).map((m) => ({ role: m.from === "user" ? "user" : "assistant", content: m.text })),
+                recentMessages: messages.slice(-10).map((m) => ({ role: m.from === "user" ? "user" : "assistant", content: contentWithOffer(m.text, m.nextStep) })),
                 emotionMemory: emotionMemory || undefined,
                 preferredLanguage: toneContext?.user?.preferredLang || undefined,
                 threadId: localUserScopeId || undefined,
@@ -5313,6 +5344,32 @@ export default function ChatScreen() {
           // list grows (same window as "New messages ↓"); a finger on the list cancels it at once.
           pinToBottomUntilRef.current = Date.now() + PIN_TO_BOTTOM_MS;
           smoothScrollToBottom(scrollViewRef);
+          // #335 (web parity, owner 27 Dec 2026): the next step, AFTER the reply (the reply itself is untouched).
+          // Never on the first message, never in an unsent letter, never in a conversation with a crisis line
+          // (the server checks distress again). Read aloud after the reply, before the mic reopens.
+          if (
+            source === "cloud" && !unsentLetterSetup && !differentTipCrisis && detectMobileCrisisTier(trimmed) === 0 &&
+            messages.some((m) => m.from === "user") && (await nextStepEnabled())
+          ) {
+            const shownId = streamId ? streamId : botMessage.id;
+            const earlier = messages.filter((m) => m.from === "bot" && m.nextStep);
+            const stepP = fetchNextStep({
+              lang: resolveReplyLang(trimmed, toneContext?.user?.preferredLang),
+              userText: trimmed,
+              reply: botMessage.text,
+              prior: earlier.map((m) => m.nextStep?.offer ?? "").filter(Boolean).slice(-6),
+              crisis: false,
+              linkUsed: griefMode || earlier.some((m) => Boolean(m.nextStep?.link)),
+              connectShown: showConnect === true,
+              token: sendToken,
+            }).then((step) => {
+              if (step && mountedRef.current) setMessages((prev) => prev.map((m) => (m.id === shownId ? { ...m, nextStep: step } : m)));
+              return step;
+            });
+            pendingOfferRef.current = { msgId: shownId, at: Date.now(), promise: stepP };
+          } else {
+            pendingOfferRef.current = null;
+          }
           const live = liveSpeechRef.current;
           liveSpeechRef.current = null;
           if (live && streamId && source === "cloud" && botMessage.text) {
@@ -5955,6 +6012,64 @@ export default function ChatScreen() {
     drafting,
   }), [welcomeBack, pastFirstDay, messages, drafting]);
   const listMessages = useMemo(() => phoneVisibleMessages(displayMessages, chatCard), [displayMessages, chatCard]);
+
+  // #335: the step under the newest reply appears seconds AFTER the reply (its own request, and only once the
+  // reply's voice is done) — past the reply's scroll. TV test (27 Dec): drawn below the visible list, unseen.
+  // Scroll to it when it actually shows — never while someone is reading back up the list.
+  const lastListMessage = listMessages[listMessages.length - 1];
+  const shownNextStep = !isTyping && !differentTipCrisis && lastListMessage?.from === "bot" ? lastListMessage.nextStep : undefined;
+  useEffect(() => {
+    if (!shownNextStep || userScrolledUpRef.current) return;
+    pinToBottomUntilRef.current = Date.now() + PIN_TO_BOTTOM_MS;
+    const t = setTimeout(() => { if (!userScrolledUpRef.current) scrollViewRef.current?.scrollToEnd({ animated: true }); }, 350);
+    return () => clearTimeout(t);
+  }, [shownNextStep]);
+
+  // #335 (owner 26 Dec 2026 mock-ups on the web; 27 Dec: "exactly as on the web" on phones and TV):
+  // the offer + "✓ Yes", 2 next questions, and (rarely) Your stars / Connect. A tap sends the words as the
+  // person's own message, exactly like typing them. On TV every button takes the remote's focus.
+  const renderNextStep = (step: ChatNextStep) => {
+    const lang = resolveReplyLang(lastUserText(messages), toneContext?.user?.preferredLang);
+    const ns = nextStepStrings(lang);
+    const rtl = lang === "ar" || lang === "ur" || lang === "he";
+    const chip = { borderRadius: 999, borderWidth: 1, borderColor: isDark ? "rgba(167,139,250,0.6)" : "#c4b5fd", backgroundColor: isDark ? "transparent" : "#ffffff", paddingHorizontal: 12, paddingVertical: 7 } as const;
+    const chipText = { fontSize: 13, color: isDark ? "#c4b5fd" : "#5b21b6" } as const;
+    const send = (text: string) => { haptic.tap(); handleSendRef.current(text); };
+    return (
+      <View testID="next-step" style={{ marginLeft: 48, marginRight: 12, marginTop: 4, marginBottom: 8, gap: 8, direction: rtl ? "rtl" : "ltr" }}>
+        {step.offer ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            <Text style={{ fontSize: 13.5, lineHeight: 20, color: isDark ? "#fcd34d" : "#b45309" }}>{step.offer}</Text>
+            <TouchableOpacity testID="next-step-yes" accessibilityRole="button" onPress={() => send(ns.yes)}
+              style={{ borderRadius: 999, backgroundColor: "#7c3aed", paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Text style={{ fontSize: 13.5, fontWeight: "600", color: "#ffffff" }}>✓ {ns.yes}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {step.next.length > 0 || step.link ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {step.next.map((q) => (
+              <TouchableOpacity key={q} testID="next-step-q" accessibilityRole="button" onPress={() => send(q)} style={chip}>
+                <Text style={chipText}>{q}</Text>
+              </TouchableOpacity>
+            ))}
+            {step.link === "stars" ? (
+              <TouchableOpacity testID="next-step-stars" accessibilityRole="link" onPress={() => { haptic.tap(); setPendingStarsDraft(lastUserText(messages)); navigation.navigate("Stars" as never); }}
+                style={{ ...chip, borderColor: isDark ? "rgba(251,191,36,0.5)" : "#fcd34d", backgroundColor: isDark ? "rgba(251,191,36,0.15)" : "#fef3c7" }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: isDark ? "#fde68a" : "#92400e" }}>✨ {ns.linkStars}</Text>
+              </TouchableOpacity>
+            ) : null}
+            {step.link === "connect" ? (
+              <TouchableOpacity testID="next-step-connect" accessibilityRole="link" onPress={() => { haptic.tap(); navigation.navigate("Connect" as never); }}
+                style={{ ...chip, borderColor: isDark ? "rgba(45,212,191,0.5)" : "#5eead4", backgroundColor: isDark ? "rgba(45,212,191,0.15)" : "#ccfbf1" }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: isDark ? "#99f6e4" : "#115e59" }}>🤝 {ns.linkConnect}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
   const capsuleUi = getCapsuleStrings(chatSurface);
 
   const typingStatusText = useMemo(() => {
@@ -7235,9 +7350,13 @@ export default function ChatScreen() {
           </View>}
           ListFooterComponent={(() => {
             const showIntake = intakeStep > 0 && intakeStep <= 3 && messages.filter((m) => m.from === "user").length === 0;
-            if (!isTyping && !showIntake) return undefined; // RN 0.88 types: list slots take undefined, not null (same: nothing shown)
+            // #335 (web parity, owner 27 Dec 2026): the next step under the NEWEST reply only — gone once the
+            // person answers, while a reply is being written, or in a conversation with a crisis line.
+            const step = shownNextStep;
+            if (!isTyping && !showIntake && !step) return undefined; // RN 0.88 types: list slots take undefined, not null (same: nothing shown)
             return (
               <View>
+                {step && renderNextStep(step)}
                 {isTyping && (
                   <Animated.View
                     style={{

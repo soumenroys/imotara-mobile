@@ -55,13 +55,14 @@ describe("🔴 D1 — every terminal path clears the spinner", () => {
         expect(s).not.toMatch(/\(\) => \{ setSpeakingMessageId\(null\); reopenMicIfHandsfree\(\); \},/);
     });
 
-    it("all three speakMessage call sites clear preparingSpeechId on done", () => {
+    it("all four speakMessage call sites clear preparingSpeechId on done", () => {
         const s = code(CHAT);
         const sites = [...s.matchAll(/speakMessage\(/g)].length;
-        expect(sites).toBe(3);
+        // 3 before + #335's next-step offer read after the reply (27 Dec 2026).
+        expect(sites).toBe(4);
         const onDones = [...s.matchAll(/setPreparingSpeechId\(null\); setSpeakingMessageId\(null\)/g)].length;
-        // 3 speakMessage sites + Option A's early-speech site (13 Dec 2026): its onDone AND its abandon.
-        expect(onDones).toBe(5);
+        // 4 speakMessage sites + Option A's early-speech site (13 Dec 2026): its onDone AND its abandon.
+        expect(onDones).toBe(6);
         expect(s).toMatch(/onDone: \(\) => \{\s*setPreparingSpeechId\(null\); setSpeakingMessageId\(null\);/);
         expect(s).toMatch(/live\.abandon\(\);\s*setPreparingSpeechId\(null\); setSpeakingMessageId\(null\);/);
     });

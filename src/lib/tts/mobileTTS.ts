@@ -1100,6 +1100,11 @@ export function stopSpeaking(): void {
     _speakingId = null;
 }
 
+/** #335: changes on every stop or new reading — "did anything stop this voice since it started?" */
+export function speechGeneration(): number {
+    return _generation;
+}
+
 export function currentSpeakingId(): string | null {
     return _speakingId;
 }

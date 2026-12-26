@@ -46,7 +46,16 @@ function autoReadBlock(): string {
 
 describe("🔴 every way a reply can END must re-arm the mic", () => {
   it("onDone re-arms", () => {
-    expect(autoReadBlock()).toMatch(/setSpeakingMessageId\(null\); reopenMicIfHandsfree\(\)/);
+    // #335 (27 Dec 2026): through speakOfferThenReopen — the next step's offer may be read first, and
+    // EVERY way out of it reopens the mic (no offer, stale, stopped, slow, failed, finished).
+    expect(autoReadBlock()).toMatch(/setSpeakingMessageId\(null\); speakOfferThenReopen\(startedGen\)/);
+    const s = raw(CHAT);
+    const fn = s.slice(s.indexOf("const speakOfferThenReopen"), s.indexOf("const shouldReadReplyAloud"));
+    expect(fn).toMatch(/if \(!po \|\| Date\.now\(\) - po\.at > 90_000 \|\| !stillOurs\(\)\) \{ reopenMicIfHandsfree\(\); return; \}/);
+    expect(fn).toMatch(/if \(!step\?\.offer \|\| !stillOurs\(\)\) \{ reopenMicIfHandsfree\(\); return; \}/);
+    expect(fn).toMatch(/setSpeakingMessageId\(null\); reopenMicIfHandsfree\(\); \}/);
+    expect(fn).toMatch(/\.catch\(\(\) => \{ setSpeakingMessageId\(null\); reopenMicIfHandsfree\(\); \}\);/);
+    expect(fn).toMatch(/\}, \(\) => reopenMicIfHandsfree\(\)\);/);
   });
 
   it("🔑 …and so does a THROW — this was the half-done fix", () => {
