@@ -8,7 +8,7 @@
 // • "Talk about this with Imotara" ⇒ the app's chat, first line in the box (never sent by itself).
 // • "Recharge" / "See Plus" ⇒ Settings → Your plan (the phone's own payment flow).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { useNavigation } from "@react-navigation/native";
@@ -18,6 +18,13 @@ import { useAuth } from "../../auth/AuthContext";
 import { buildApiUrl } from "../../config/api";
 import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
 import { setPendingChatDraft } from "../../lib/chatDraft";
+import { useVoiceInput } from "../../hooks/useVoiceInput";
+import { useTvMicInput } from "../../hooks/useTvMicInput";
+
+// #334 TV (owner 26 Dec 2026, mock-up option A): on a TV the page shows its remote-friendly layout and asks
+// the app to listen; the TV's own mic (USB, else the remote — the same recorder the TV chat uses) hears the
+// question and the words go back to the page. Phones keep the page's own microphone. Picked once per process.
+const useDeviceVoiceInput = Platform.isTV ? useTvMicInput : useVoiceInput;
 
 // Same typing workaround as CallScreenModal (react-native-webview 14 vs RN 0.88 types).
 const Web = WebView as unknown as React.ComponentType<Record<string, unknown> & { ref?: React.Ref<WebHandle> }>;
@@ -27,10 +34,12 @@ export type StarsPageEvent =
     | { type: "ready" }
     | { type: "not-allowed" }
     | { type: "talk"; text: string }
-    | { type: "upgrade"; to: "credits" | "plus" };
+    | { type: "upgrade"; to: "credits" | "plus" }
+    | { type: "voice"; lang: string }
+    | { type: "voiceStop" };
 
-export function starsPageUrl(): string {
-    return buildApiUrl("/embed/stars");
+export function starsPageUrl(isTV: boolean = Platform.isTV === true): string {
+    return buildApiUrl(isTV ? "/embed/stars?tv=1" : "/embed/stars");
 }
 
 /** The sign-in to use: a real account first, else the guest identity. */
@@ -57,6 +66,8 @@ export function parseStarsEvent(raw: string): StarsPageEvent | null {
         if (m.type === "talk") return { type: "talk", text: String(m.text ?? "").slice(0, 600) };
         if (m.type === "upgrade") return m.to === "credits" || m.to === "plus" ? { type: "upgrade", to: m.to } : null;
         if (m.type === "ready" || m.type === "not-allowed") return { type: m.type };
+        if (m.type === "voice") return { type: "voice", lang: /^[a-z]{2}$/.test(String(m.lang ?? "")) ? String(m.lang) : "en" };
+        if (m.type === "voiceStop") return { type: "voiceStop" };
         return null;
     } catch {
         return null;
@@ -81,12 +92,32 @@ export default function StarsScreen() {
         webRef.current?.postMessage(JSON.stringify({ type: "token", token }));
     }, [token]);
 
+    // ── TV microphone for the page's 🎙️ (phones never get "voice" from the page) ──
+    const [voiceLang, setVoiceLang] = useState("en");
+    const tell = useCallback((m: object) => webRef.current?.postMessage(JSON.stringify(m)), []);
+    const onTranscript = useCallback((text: string) => tell({ type: "voiceText", text }), [tell]);
+    const voiceOpts = useMemo(() => ({
+        lang: voiceLang, accessToken: token ?? undefined, cloudTranscription: true,
+        onNoSpeech: () => { tell({ type: "voiceText", text: "" }); return true; },
+        onDeadMic: () => tell({ type: "voiceText", text: "" }),
+    }), [voiceLang, token, tell]);
+    const voice = useDeviceVoiceInput(onTranscript, process.env.EXPO_PUBLIC_IMOTARA_API_BASE_URL, voiceOpts);
+    const voiceRef = useRef(voice);
+    voiceRef.current = voice;
+
     const onMessage = useCallback((ev: WebViewMessageEvent) => {
         const e = parseStarsEvent(ev.nativeEvent.data);
         if (!e) return;
         if (e.type === "talk") { setPendingChatDraft(e.text); navigation.navigate("Chat"); }
         else if (e.type === "upgrade") navigation.navigate("Settings", { focus: "upgrade_plan" });
-    }, [navigation]);
+        else if (e.type === "voice" && Platform.isTV) {
+            setVoiceLang(e.lang);
+            tell({ type: "voiceState", listening: true });
+            void voiceRef.current.startRecording().then((ok) => { if (!ok) tell({ type: "voiceText", text: "" }); });
+        } else if (e.type === "voiceStop" && Platform.isTV) {
+            void voiceRef.current.stopRecording();
+        }
+    }, [navigation, tell]);
 
     const onRequest = useCallback((req: ShouldStartLoadRequest) => {
         if (isAllowedStarsUrl(req.url, origin)) return true;
@@ -97,12 +128,12 @@ export default function StarsScreen() {
     const first = firstToken.current;
     return (
         <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
-            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
+            {!Platform.isTV && <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
                 <Text style={{ flex: 1, color: "#f4f4f5", fontSize: 16, fontWeight: "600" }}>✨ Your stars</Text>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reload" onPress={() => { setFailed(false); webRef.current?.reload(); }} style={{ padding: 4 }}>
                     <Ionicons name="refresh" size={18} color="#a1a1aa" />
                 </TouchableOpacity>
-            </View>
+            </View>}
             {first && !failed ? (
                 <Web
                     ref={webRef}
@@ -115,6 +146,7 @@ export default function StarsScreen() {
                     javaScriptEnabled
                     domStorageEnabled
                     allowsInlineMediaPlayback
+                    mediaPlaybackRequiresUserAction={false}
                     mediaCapturePermissionGrantType="grant"
                     allowsBackForwardNavigationGestures={false}
                     setSupportMultipleWindows={false}

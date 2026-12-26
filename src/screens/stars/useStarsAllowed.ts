@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { buildApiUrl } from "../../config/api";
 
-export function starsTabPossible(isTV: boolean = Platform.isTV === true): boolean {
-    return !isTV;
+// #334 TV (owner 26 Dec 2026, option A): TVs too — the page has a remote-friendly layout there.
+export function starsTabPossible(_isTV: boolean = Platform.isTV === true): boolean {
+    return true;
 }
 
 export function useStarsAllowed(token: string | null): boolean {

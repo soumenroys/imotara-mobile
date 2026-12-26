@@ -63,9 +63,12 @@ describe("events from the page", () => {
 });
 
 describe("the tab", () => {
-    it("never on TV (comes in the update after)", () => {
-        expect(starsTabPossible(true)).toBe(false);
+    it("on TV too (owner 26 Dec, option A) — the TV gets the remote-friendly page", () => {
+        expect(starsTabPossible(true)).toBe(true);
         expect(starsTabPossible(false)).toBe(true);
+        expect(starsPageUrl(true)).toBe(`${ORIGIN}/embed/stars?tv=1`);
+        expect(starsPageUrl(false)).toBe(`${ORIGIN}/embed/stars`);
+        expect(isAllowedStarsUrl(`${ORIGIN}/embed/stars?tv=1`, ORIGIN)).toBe(true);
     });
     it("sits after Trends, hidden unless the server allows this account", () => {
         const nav = strip(read("navigation/RootNavigator.tsx"));
@@ -104,5 +107,28 @@ describe("voice on Your stars inside the app", () => {
         const scr = strip(read("screens/stars/StarsScreen.tsx"));
         expect(scr).toMatch(/mediaCapturePermissionGrantType="grant"/);
         expect(scr).toMatch(/allowsInlineMediaPlayback/);
+    });
+});
+
+describe("TV microphone for the page (#334 option A)", () => {
+    const src = strip(read("screens/stars/StarsScreen.tsx"));
+    it("accepts only voice / voiceStop with a 2-letter language", () => {
+        expect(parseStarsEvent(JSON.stringify({ type: "voice", lang: "bn" }))).toEqual({ type: "voice", lang: "bn" });
+        expect(parseStarsEvent(JSON.stringify({ type: "voice", lang: "<script>" }))).toEqual({ type: "voice", lang: "en" });
+        expect(parseStarsEvent(JSON.stringify({ type: "voiceStop" }))).toEqual({ type: "voiceStop" });
+    });
+    it("uses the TV chat's recorder on TV only, picked once; the mic opens only on a TV", () => {
+        expect(src).toMatch(/const useDeviceVoiceInput = Platform\.isTV \? useTvMicInput : useVoiceInput;/);
+        expect(src).toMatch(/e\.type === "voice" && Platform\.isTV/);
+        expect(src).toMatch(/e\.type === "voiceStop" && Platform\.isTV/);
+    });
+    it("words go back to the page; nothing heard still ends the listening state; never logged", () => {
+        expect(src).toMatch(/tell\(\{ type: "voiceText", text \}\)/);
+        expect(src).toMatch(/onNoSpeech: \(\) => \{ tell\(\{ type: "voiceText", text: "" \}\)/);
+        expect(src).toMatch(/onDeadMic: \(\) => tell\(\{ type: "voiceText", text: "" \}\)/);
+        expect(src).not.toMatch(/console\.[a-z]+\([^)]*text/);
+    });
+    it("answers can be read aloud without a tap (TV remote)", () => {
+        expect(src).toMatch(/mediaPlaybackRequiresUserAction=\{false\}/);
     });
 });
