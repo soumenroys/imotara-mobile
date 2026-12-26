@@ -36,7 +36,7 @@ export const BUSINESS = {
     },
 
     /** The one public mailbox. Support, billing, privacy, legal — all of it. */
-    email: "info@imotara.com",
+    email: "social@imotara.com",
 
     /**
      * 🔴 THE PUBLIC SITE. Use this for any URL a USER WILL SEE OR SHARE.

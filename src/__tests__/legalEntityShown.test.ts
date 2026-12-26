@@ -20,7 +20,7 @@ import { BUSINESS, formattedAddress } from "../config/businessIdentity";
 
 /** Keep byte-identical with the web copy. This is what KYC filings carry. */
 const AGREED_LEGAL_NAME = "M/S IMOTARA";
-const AGREED_EMAIL      = "info@imotara.com";
+const AGREED_EMAIL      = "social@imotara.com"; // owner 26 Dec: public email = social@ everywhere
 const AGREED_POSTCODE   = "700008";
 
 const SETTINGS = path.join(__dirname, "..", "screens", "SettingsScreen.tsx");

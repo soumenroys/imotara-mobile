@@ -144,7 +144,7 @@ export default function ConsentGate({ lang, countryCode, onAccepted, surface }: 
                                 is not a legal shield. */}
                             <Text style={styles.warm}>{copy.warm}</Text>
 
-                            {/* #214 (owner, 29 Nov 2026): not a general chatbot — said once, here, under the warm line */}
+                            {/* #214 (owner, 29 Nov 2026): what Imotara is (a companion) — said once, here, under the warm line */}
                             <Text style={[styles.different, { writingDirection: dir }]}>{different.welcome}</Text>
 
                             {/* The disclaimer. ⛔ Demoted in WEIGHT only — still
