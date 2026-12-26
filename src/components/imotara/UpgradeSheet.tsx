@@ -1168,7 +1168,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                                 For organisations, healthcare platforms, schools, and HR teams. Includes admin dashboard, multi-profile management, child-safe mode, SSO, and dedicated support.
                             </Text>
                             <TouchableOpacity
-                                onPress={() => Linking.openURL("mailto:social@imotara.com?subject=Enterprise%20inquiry")}
+                                onPress={() => Linking.openURL("mailto:info@imotara.com?subject=Enterprise%20inquiry")}
                                 style={{
                                     paddingVertical: 9, paddingHorizontal: 16, borderRadius: 10,
                                     backgroundColor: "rgba(139,92,246,0.3)", alignItems: "center",
