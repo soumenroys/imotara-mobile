@@ -34,7 +34,7 @@ export type DifferentStrings = {
 
 export const DIFFERENT: Record<string, DifferentStrings> = {
   en: {
-    welcome: "Not a general chatbot. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.",
+    welcome: "Your private companion. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.",
     tipTitle: "Why Imotara is different",
     tips: [
       "A general chatbot answers questions. Imotara listens for how you feel.",
@@ -48,7 +48,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "Close",
   },
   hi: {
-    welcome: "यह कोई आम चैटबॉट नहीं है। इमोतारा तुम्हारी भावनाओं के लिए बना है: यह भावनाओं को समझता है, तुम्हारी सुरक्षा को सबसे पहले रखता है, और तुम्हारी भाषा में बात करता है।",
+    welcome: "तुम्हारा निजी साथी। इमोतारा तुम्हारी भावनाओं के लिए बना है: यह भावनाओं को समझता है, तुम्हारी सुरक्षा को सबसे पहले रखता है, और तुम्हारी भाषा में बात करता है।",
     tipTitle: "Imotara अलग क्यों है",
     tips: [
       "आम चैटबॉट सवालों के जवाब देता है। Imotara सुनता है कि तुम्हें कैसा महसूस हो रहा है।",
@@ -62,7 +62,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "बंद करो",
   },
   mr: {
-    welcome: "हा एखादा सामान्य चॅटबॉट नाही. इमोतारा तुमच्या भावनांसाठी बनवला आहे: तो भावना ओळखतो, तुमच्या सुरक्षिततेला सर्वात आधी ठेवतो, आणि तुमच्या भाषेत बोलतो.",
+    welcome: "तुमचा खासगी सोबती. इमोतारा तुमच्या भावनांसाठी बनवला आहे: तो भावना ओळखतो, तुमच्या सुरक्षिततेला सर्वात आधी ठेवतो, आणि तुमच्या भाषेत बोलतो.",
     tipTitle: "Imotara वेगळा का आहे",
     tips: [
       "सामान्य चॅटबॉट प्रश्नांची उत्तरं देतो. Imotara तुम्हाला कसं वाटतंय ते ऐकतो.",
@@ -76,7 +76,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "बंद करा",
   },
   bn: {
-    welcome: "এটি কোনো সাধারণ চ্যাটবট নয়। ইমোতারা তৈরি তোমার অনুভূতির জন্য: এটি অনুভূতি বুঝতে পারে, তোমার নিরাপত্তাকে সবার আগে রাখে, আর তোমার ভাষায় কথা বলে।",
+    welcome: "তোমার ব্যক্তিগত সঙ্গী। ইমোতারা তৈরি তোমার অনুভূতির জন্য: এটি অনুভূতি বুঝতে পারে, তোমার নিরাপত্তাকে সবার আগে রাখে, আর তোমার ভাষায় কথা বলে।",
     tipTitle: "Imotara কেন আলাদা",
     tips: [
       "সাধারণ চ্যাটবট প্রশ্নের উত্তর দেয়। Imotara শোনে তুমি কেমন বোধ করছ।",
@@ -90,7 +90,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "বন্ধ করো",
   },
   ta: {
-    welcome: "இது ஒரு சாதாரண சாட்பாட் அல்ல. இமோதாரா உங்கள் உணர்வுகளுக்காக உருவாக்கப்பட்டது: இது உணர்வுகளைக் கவனிக்கிறது, உங்கள் பாதுகாப்பை முதன்மையாக வைக்கிறது, உங்கள் மொழியில் பேசுகிறது.",
+    welcome: "உங்கள் தனிப்பட்ட துணை. இமோதாரா உங்கள் உணர்வுகளுக்காக உருவாக்கப்பட்டது: இது உணர்வுகளைக் கவனிக்கிறது, உங்கள் பாதுகாப்பை முதன்மையாக வைக்கிறது, உங்கள் மொழியில் பேசுகிறது.",
     tipTitle: "Imotara ஏன் வேறுபட்டது",
     tips: [
       "சாதாரண சாட்பாட் கேள்விகளுக்குப் பதில் சொல்கிறது. நீங்கள் எப்படி உணர்கிறீர்கள் என்பதை Imotara கேட்கிறது.",
@@ -104,7 +104,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "மூடு",
   },
   te: {
-    welcome: "ఇది సాధారణ చాట్‌బాట్ కాదు. ఇమోతారా మీ భావాల కోసం తయారైంది: ఇది భావాలను గమనిస్తుంది, మీ భద్రతకు మొదటి ప్రాధాన్యం ఇస్తుంది, మీ భాషలో మాట్లాడుతుంది.",
+    welcome: "మీ వ్యక్తిగత తోడు. ఇమోతారా మీ భావాల కోసం తయారైంది: ఇది భావాలను గమనిస్తుంది, మీ భద్రతకు మొదటి ప్రాధాన్యం ఇస్తుంది, మీ భాషలో మాట్లాడుతుంది.",
     tipTitle: "Imotara ఎందుకు భిన్నమైనది",
     tips: [
       "సాధారణ చాట్‌బాట్ ప్రశ్నలకు సమాధానాలు ఇస్తుంది. మీరు ఎలా భావిస్తున్నారో Imotara వింటుంది.",
@@ -118,7 +118,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "మూసివేయి",
   },
   kn: {
-    welcome: "ಇದು ಸಾಮಾನ್ಯ ಚಾಟ್‌ಬಾಟ್ ಅಲ್ಲ. ಇಮೋತಾರಾ ನಿಮ್ಮ ಭಾವನೆಗಳಿಗಾಗಿ ಮಾಡಲ್ಪಟ್ಟಿದೆ: ಇದು ಭಾವನೆಗಳನ್ನು ಗಮನಿಸುತ್ತದೆ, ನಿಮ್ಮ ಸುರಕ್ಷತೆಗೆ ಮೊದಲ ಆದ್ಯತೆ ನೀಡುತ್ತದೆ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡುತ್ತದೆ.",
+    welcome: "ನಿಮ್ಮ ಖಾಸಗಿ ಜೊತೆಗಾರ. ಇಮೋತಾರಾ ನಿಮ್ಮ ಭಾವನೆಗಳಿಗಾಗಿ ಮಾಡಲ್ಪಟ್ಟಿದೆ: ಇದು ಭಾವನೆಗಳನ್ನು ಗಮನಿಸುತ್ತದೆ, ನಿಮ್ಮ ಸುರಕ್ಷತೆಗೆ ಮೊದಲ ಆದ್ಯತೆ ನೀಡುತ್ತದೆ, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡುತ್ತದೆ.",
     tipTitle: "Imotara ಏಕೆ ಭಿನ್ನ",
     tips: [
       "ಸಾಮಾನ್ಯ ಚಾಟ್‌ಬಾಟ್ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರ ನೀಡುತ್ತದೆ. ನಿಮಗೆ ಹೇಗನಿಸುತ್ತಿದೆ ಎಂಬುದನ್ನು Imotara ಕೇಳುತ್ತದೆ.",
@@ -132,7 +132,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "ಮುಚ್ಚಿ",
   },
   ml: {
-    welcome: "ഇതൊരു സാധാരണ ചാറ്റ്ബോട്ട് അല്ല. ഇമോതാര നിങ്ങളുടെ വികാരങ്ങൾക്കായി നിർമ്മിച്ചതാണ്: ഇത് വികാരങ്ങൾ ശ്രദ്ധിക്കുന്നു, നിങ്ങളുടെ സുരക്ഷയ്ക്ക് മുൻഗണന നൽകുന്നു, നിങ്ങളുടെ ഭാഷയിൽ സംസാരിക്കുന്നു.",
+    welcome: "നിങ്ങളുടെ സ്വകാര്യ കൂട്ട്. ഇമോതാര നിങ്ങളുടെ വികാരങ്ങൾക്കായി നിർമ്മിച്ചതാണ്: ഇത് വികാരങ്ങൾ ശ്രദ്ധിക്കുന്നു, നിങ്ങളുടെ സുരക്ഷയ്ക്ക് മുൻഗണന നൽകുന്നു, നിങ്ങളുടെ ഭാഷയിൽ സംസാരിക്കുന്നു.",
     tipTitle: "Imotara എന്തുകൊണ്ട് വ്യത്യസ്തമാണ്",
     tips: [
       "സാധാരണ ചാറ്റ്ബോട്ട് ചോദ്യങ്ങൾക്ക് ഉത്തരം നൽകുന്നു. നിങ്ങൾക്ക് എങ്ങനെ തോന്നുന്നു എന്ന് Imotara കേൾക്കുന്നു.",
@@ -146,7 +146,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "അടയ്ക്കുക",
   },
   gu: {
-    welcome: "આ કોઈ સામાન્ય ચેટબોટ નથી. ઇમોતારા તમારી લાગણીઓ માટે બનાવાયો છે: તે લાગણીઓને ઓળખે છે, તમારી સલામતીને સૌથી પહેલા રાખે છે, અને તમારી ભાષામાં વાત કરે છે.",
+    welcome: "તમારો અંગત સાથી. ઇમોતારા તમારી લાગણીઓ માટે બનાવાયો છે: તે લાગણીઓને ઓળખે છે, તમારી સલામતીને સૌથી પહેલા રાખે છે, અને તમારી ભાષામાં વાત કરે છે.",
     tipTitle: "Imotara કેમ અલગ છે",
     tips: [
       "સામાન્ય ચેટબોટ પ્રશ્નોના જવાબ આપે છે. Imotara સાંભળે છે કે તમે કેવું અનુભવો છો.",
@@ -160,7 +160,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "બંધ કરો",
   },
   pa: {
-    welcome: "ਇਹ ਕੋਈ ਆਮ ਚੈਟਬੋਟ ਨਹੀਂ ਹੈ। ਇਮੋਤਾਰਾ ਤੁਹਾਡੀਆਂ ਭਾਵਨਾਵਾਂ ਲਈ ਬਣਿਆ ਹੈ: ਇਹ ਭਾਵਨਾਵਾਂ ਨੂੰ ਸਮਝਦਾ ਹੈ, ਤੁਹਾਡੀ ਸੁਰੱਖਿਆ ਨੂੰ ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਰੱਖਦਾ ਹੈ, ਅਤੇ ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ ਗੱਲ ਕਰਦਾ ਹੈ।",
+    welcome: "ਤੁਹਾਡਾ ਨਿੱਜੀ ਸਾਥੀ। ਇਮੋਤਾਰਾ ਤੁਹਾਡੀਆਂ ਭਾਵਨਾਵਾਂ ਲਈ ਬਣਿਆ ਹੈ: ਇਹ ਭਾਵਨਾਵਾਂ ਨੂੰ ਸਮਝਦਾ ਹੈ, ਤੁਹਾਡੀ ਸੁਰੱਖਿਆ ਨੂੰ ਸਭ ਤੋਂ ਪਹਿਲਾਂ ਰੱਖਦਾ ਹੈ, ਅਤੇ ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ ਗੱਲ ਕਰਦਾ ਹੈ।",
     tipTitle: "Imotara ਵੱਖਰਾ ਕਿਉਂ ਹੈ",
     tips: [
       "ਆਮ ਚੈਟਬੋਟ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦਿੰਦਾ ਹੈ। Imotara ਸੁਣਦਾ ਹੈ ਕਿ ਤੁਸੀਂ ਕਿਵੇਂ ਮਹਿਸੂਸ ਕਰ ਰਹੇ ਹੋ।",
@@ -174,7 +174,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "ਬੰਦ ਕਰੋ",
   },
   or: {
-    welcome: "ଏହା କୌଣସି ସାଧାରଣ ଚାଟବଟ୍ ନୁହେଁ। ଇମୋତାରା ତୁମ ଭାବନା ପାଇଁ ତିଆରି: ଏହା ଭାବନା ବୁଝେ, ତୁମ ସୁରକ୍ଷାକୁ ସବୁଠାରୁ ଆଗରେ ରଖେ, ଏବଂ ତୁମ ଭାଷାରେ କଥା ହୁଏ।",
+    welcome: "ତୁମର ବ୍ୟକ୍ତିଗତ ସାଥୀ। ଇମୋତାରା ତୁମ ଭାବନା ପାଇଁ ତିଆରି: ଏହା ଭାବନା ବୁଝେ, ତୁମ ସୁରକ୍ଷାକୁ ସବୁଠାରୁ ଆଗରେ ରଖେ, ଏବଂ ତୁମ ଭାଷାରେ କଥା ହୁଏ।",
     tipTitle: "Imotara କାହିଁକି ଅଲଗା",
     tips: [
       "ସାଧାରଣ ଚାଟବଟ୍ ପ୍ରଶ୍ନର ଉତ୍ତର ଦିଏ। Imotara ଶୁଣେ ତୁମେ କିପରି ଅନୁଭବ କରୁଛ।",
@@ -188,7 +188,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "ବନ୍ଦ କର",
   },
   ur: {
-    welcome: "یہ کوئی عام چیٹ بوٹ نہیں ہے۔ اموتارا تمہارے احساسات کے لیے بنا ہے: یہ احساسات کو سمجھتا ہے، تمہاری حفاظت کو سب سے پہلے رکھتا ہے، اور تمہاری زبان میں بات کرتا ہے۔",
+    welcome: "تمہارا ذاتی ساتھی۔ اموتارا تمہارے احساسات کے لیے بنا ہے: یہ احساسات کو سمجھتا ہے، تمہاری حفاظت کو سب سے پہلے رکھتا ہے، اور تمہاری زبان میں بات کرتا ہے۔",
     tipTitle: "Imotara مختلف کیوں ہے",
     tips: [
       "عام چیٹ بوٹ سوالوں کے جواب دیتا ہے۔ Imotara سنتا ہے کہ تم کیسا محسوس کر رہے ہو۔",
@@ -202,7 +202,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "بند کرو",
   },
   ar: {
-    welcome: "إيموتارا ليست روبوت دردشة عاديًا. إنها مصمَّمة لما تشعر به: تلاحظ المشاعر، وتضع سلامتك أولًا، وتتحدث معك بلغتك.",
+    welcome: "رفيقتك الخاصة. إيموتارا مصمَّمة لما تشعر به: تلاحظ المشاعر، وتضع سلامتك أولًا، وتتحدث معك بلغتك.",
     tipTitle: "لماذا Imotara مختلفة",
     tips: [
       "روبوت الدردشة العادي يجيب عن الأسئلة. أمّا Imotara فتصغي إلى ما تشعر به.",
@@ -216,7 +216,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "إغلاق",
   },
   he: {
-    welcome: "לא צ׳אטבוט כללי. אימוטרה נבנתה בשביל מה שאתם מרגישים: היא שמה לב לרגשות, שמה את הביטחון שלכם במקום הראשון ומדברת איתכם בשפה שלכם.",
+    welcome: "המלווה הפרטית שלכם. אימוטרה נבנתה בשביל מה שאתם מרגישים: היא שמה לב לרגשות, שמה את הביטחון שלכם במקום הראשון ומדברת איתכם בשפה שלכם.",
     tipTitle: "למה Imotara שונה",
     tips: [
       "צ׳אטבוט כללי עונה על שאלות. Imotara מקשיבה לאיך שמרגישים.",
@@ -230,7 +230,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "סגירה",
   },
   de: {
-    welcome: "Kein gewöhnlicher Chatbot. Imotara ist für das gemacht, was du fühlst: Es achtet auf Gefühle, stellt deine Sicherheit an erste Stelle und spricht mit dir in deiner Sprache.",
+    welcome: "Dein privater Begleiter. Imotara ist für das gemacht, was du fühlst: Es achtet auf Gefühle, stellt deine Sicherheit an erste Stelle und spricht mit dir in deiner Sprache.",
     tipTitle: "Was Imotara anders macht",
     tips: [
       "Ein gewöhnlicher Chatbot beantwortet Fragen. Imotara hört darauf, wie es dir geht.",
@@ -244,7 +244,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "Schließen",
   },
   ja: {
-    welcome: "ふつうのチャットボットではありません。Imotara は気持ちのために作られています。感情に気づき、あなたの安全を第一にし、あなたの言葉で話します。",
+    welcome: "あなただけのプライベートな話し相手。Imotara は気持ちのために作られています。感情に気づき、あなたの安全を第一にし、あなたの言葉で話します。",
     tipTitle: "Imotara がちがう理由",
     tips: [
       "ふつうのチャットボットは質問に答えます。Imotara はあなたの気持ちに耳を傾けます。",
@@ -258,7 +258,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "閉じる",
   },
   es: {
-    welcome: "No es un chatbot cualquiera. Imotara está hecho para lo que sientes: nota las emociones, pone tu seguridad primero y habla contigo en tu idioma.",
+    welcome: "Tu compañía privada. Imotara está hecho para lo que sientes: nota las emociones, pone tu seguridad primero y habla contigo en tu idioma.",
     tipTitle: "Por qué Imotara es diferente",
     tips: [
       "Un chatbot cualquiera responde preguntas. Imotara escucha cómo te sientes.",
@@ -272,7 +272,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "Cerrar",
   },
   fr: {
-    welcome: "Pas un chatbot ordinaire. Imotara est fait pour ce que vous ressentez : il remarque les émotions, place votre sécurité en premier et vous parle dans votre langue.",
+    welcome: "Votre compagnon privé. Imotara est fait pour ce que vous ressentez : il remarque les émotions, place votre sécurité en premier et vous parle dans votre langue.",
     tipTitle: "Ce qui rend Imotara différent",
     tips: [
       "Un chatbot ordinaire répond à des questions. Imotara est à l'écoute de ce que vous ressentez.",
@@ -286,7 +286,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "Fermer",
   },
   pt: {
-    welcome: "Não é um chatbot comum. O Imotara foi feito para o que sente: repara nas emoções, coloca a sua segurança em primeiro lugar e fala consigo na sua língua.",
+    welcome: "O seu companheiro privado. O Imotara foi feito para o que sente: repara nas emoções, coloca a sua segurança em primeiro lugar e fala consigo na sua língua.",
     tipTitle: "Por que o Imotara é diferente",
     tips: [
       "Um chatbot comum responde a perguntas. O Imotara escuta como você se sente.",
@@ -300,7 +300,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "Fechar",
   },
   ru: {
-    welcome: "Это не обычный чат-бот. Imotara создан для ваших чувств: он замечает эмоции, ставит вашу безопасность на первое место и говорит с вами на вашем языке.",
+    welcome: "Ваш личный собеседник. Imotara создан для ваших чувств: он замечает эмоции, ставит вашу безопасность на первое место и говорит с вами на вашем языке.",
     tipTitle: "Чем Imotara отличается",
     tips: [
       "Обычный чат-бот отвечает на вопросы. Imotara прислушивается к тому, что вы чувствуете.",
@@ -314,7 +314,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "Закрыть",
   },
   zh: {
-    welcome: "这不是普通的聊天机器人。Imotara 为您的感受而生：它留意情绪，把您的安全放在第一位，并用您的语言和您交谈。",
+    welcome: "您的私人陪伴。Imotara 为您的感受而生：它留意情绪，把您的安全放在第一位，并用您的语言和您交谈。",
     tipTitle: "Imotara 有什么不同",
     tips: [
       "普通聊天机器人回答问题。Imotara 倾听您的感受。",
@@ -328,7 +328,7 @@ export const DIFFERENT: Record<string, DifferentStrings> = {
     close: "关闭",
   },
   id: {
-    welcome: "Bukan chatbot biasa. Imotara dibuat untuk apa yang kamu rasakan: memperhatikan emosi, mengutamakan keselamatanmu, dan berbicara dalam bahasamu.",
+    welcome: "Teman pribadimu. Imotara dibuat untuk apa yang kamu rasakan: memperhatikan emosi, mengutamakan keselamatanmu, dan berbicara dalam bahasamu.",
     tipTitle: "Mengapa Imotara berbeda",
     tips: [
       "Chatbot biasa menjawab pertanyaan. Imotara mendengarkan apa yang kamu rasakan.",

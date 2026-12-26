@@ -28,7 +28,7 @@ describe("#214 the words", () => {
     }
   });
   it("English exactly as the owner approved", () => {
-    expect(DIFFERENT.en.welcome).toBe("Not a general chatbot. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.");
+    expect(DIFFERENT.en.welcome).toBe("Your private companion. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.");
     expect(DIFFERENT.en.hint).toBe("Imotara noticed how you're feeling, not just your words. A general chatbot would only answer the words.");
   });
   it("⛔ no 'AI', no other product's name — in any language", () => {
