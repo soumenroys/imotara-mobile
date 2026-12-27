@@ -142,7 +142,7 @@ export const FEATURE_TIPS: FeatureTip[] = [
   { id: "insight_letter",    emoji: "📬", title: "Letter insight card",      tip: "When your monthly letter or emotional arc is ready, a card appears at the top of Trends.", category: "growth" },
 
   // ── Growth — Psychological depth ─────────────────────────────────────────
-  { id: "psych_tools",       emoji: "🔬", title: "71 psychological tools",   tip: "Imotara draws on 71 research-backed psychological tools — from CBT to polyvagal theory.", category: "growth" },
+  { id: "psych_tools",       emoji: "🔬", title: "70 counselling techniques", tip: "Imotara draws on 70 counselling techniques — from CBT to polyvagal theory.", category: "growth" },
   { id: "polyvagal",         emoji: "🌊", title: "Nervous system reading",   tip: "Before replying, Imotara reads your nervous system state — flooded, shut down, or engaged.", category: "growth" },
   { id: "secondary_emo",     emoji: "🎭", title: "Secondary emotions",       tip: "Imotara looks beneath the stated feeling — anger often hides fear or grief underneath.", category: "growth" },
   { id: "pattern_spot",      emoji: "🔁", title: "Pattern recognition",      tip: "If you keep returning to the same pain, Imotara gently names the loop it sees.", category: "growth" },
@@ -153,7 +153,7 @@ export const FEATURE_TIPS: FeatureTip[] = [
   { id: "cultural_routing",  emoji: "🗺️", title: "Culturally rooted wisdom", tip: "Hindi speakers get Indian mythology; Arabic speakers get Sufi wisdom; Japanese speakers get Zen.", category: "growth" },
   { id: "humor",             emoji: "😄", title: "Warm humour",              tip: "On heavy days, Imotara sometimes offers a light, warm observation — humour as healing.", category: "growth" },
   { id: "7_tier_priority",   emoji: "🎛️", title: "7-tier response priority", tip: "Every reply follows a priority: regulate first, validate second, then guide — never the other way.", category: "growth" },
-  { id: "multilingual_depth",emoji: "🌐", title: "Deep in every language",   tip: "All 71 psychological tools work equally in Hindi, Bengali, Arabic, Japanese, and every other language.", category: "growth" },
+  { id: "multilingual_depth",emoji: "🌐", title: "Deep in every language",   tip: "All 70 counselling techniques work equally in Hindi, Bengali, Arabic, Japanese, and every other language.", category: "growth" },
   { id: "validation_first",  emoji: "🫶", title: "Validation before advice", tip: "Imotara always acknowledges what you're feeling before offering any guidance — always.", category: "growth" },
   { id: "anti_toxic_pos",    emoji: "🚫", title: "No toxic positivity",      tip: "Imotara never says 'everything happens for a reason' or 'you've got this' — only real words.", category: "growth" },
   { id: "parts_work",        emoji: "🪞", title: "Internal conflict support",tip: "When you're torn, Imotara honours both sides — 'two true things can live inside you at once'.", category: "growth" },
