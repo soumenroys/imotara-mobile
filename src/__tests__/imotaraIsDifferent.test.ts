@@ -28,8 +28,8 @@ describe("#214 the words", () => {
     }
   });
   it("English exactly as the owner approved", () => {
-    expect(DIFFERENT.en.welcome).toBe("Not a general chatbot. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.");
-    expect(DIFFERENT.en.hint).toBe("Imotara noticed how you're feeling, not just your words. A general chatbot would only answer the words.");
+    expect(DIFFERENT.en.welcome).toBe("Your private companion. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.");
+    expect(DIFFERENT.en.hint).toBe("Imotara noticed how you're feeling, not just your words. A general Q&A app would only answer the words.");
   });
   it("⛔ no 'AI', no other product's name — in any language", () => {
     const banned = /\bAI\b|ChatGPT|Gemini|Claude|OpenAI|\bGPT|Copilot|Siri|Alexa|এআই|एआई|ذكاء اصطناعي|人工智能|人工知能|KI\b|\bIA\b|ИИ|בינה מלאכותית|kecerdasan buatan/;

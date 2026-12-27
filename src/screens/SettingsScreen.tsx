@@ -2090,7 +2090,7 @@ function SettingsScreenContent() {
             feedbackType === "bug" ? "[Imotara] Bug Report" : "[Imotara] Feedback"
         );
         const body = encodeURIComponent(trimmed);
-        const url = `mailto:info@imotara.com?subject=${subject}&body=${body}`;
+        const url = `mailto:social@imotara.com?subject=${subject}&body=${body}`;
         try {
             await Linking.openURL(url);
             setFeedbackText("");
@@ -2098,7 +2098,7 @@ function SettingsScreenContent() {
             if (feedbackStatusTimerRef.current) clearTimeout(feedbackStatusTimerRef.current);
             feedbackStatusTimerRef.current = setTimeout(() => setFeedbackStatus(null), 6000);
         } catch {
-            setFeedbackStatus("Could not open email app. Please email info@imotara.com directly.");
+            setFeedbackStatus("Could not open email app. Please email social@imotara.com directly.");
         }
     };
 

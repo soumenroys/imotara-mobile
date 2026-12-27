@@ -35,8 +35,11 @@ export const BUSINESS = {
         country:    "India",
     },
 
-    /** The one public mailbox. Support, billing, privacy, legal — all of it. */
-    email: "info@imotara.com",
+    /** Public mailbox for everything users read EXCEPT payments (owner 26 Dec 2026: social@). */
+    email: "social@imotara.com",
+
+    /** 💳 Payments mailbox — invoices, refunds, pricing, plans (owner 26 Dec 2026: "payment related everything will be with info@"). */
+    billingEmail: "info@imotara.com",
 
     /**
      * 🔴 THE PUBLIC SITE. Use this for any URL a USER WILL SEE OR SHARE.
