@@ -12,7 +12,7 @@ import {
     KeyboardAvoidingView, Image, RefreshControl, BackHandler, AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useScreenTopInset } from "../../navigation/TopSwitchBar";
+import { useScreenTopInset } from "../../navigation/topBarModel";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useColors, useTheme } from "../../theme/ThemeContext";

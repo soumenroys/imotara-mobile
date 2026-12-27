@@ -176,7 +176,8 @@ import { nextStepStrings } from "../lib/nextStepStrings";
 import { isStopPhrase, voiceStopStrings } from "../lib/voiceStop";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useScreenTopInset } from "../navigation/TopSwitchBar";
+import { topBarBottom, useScreenTopInset } from "../navigation/topBarModel";
+import { registerChatActions } from "../navigation/chatBridge";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
 
 // Message-action touch target.
@@ -1872,7 +1873,7 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const screenTopInset = useScreenTopInset();
   // Wide screens (iPad, Android tablets, an opened foldable): the chat sits in a centred 700-wide column.
-  const { width: winWidth } = useWindowDimensions();
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
 
   // ── Auth: get Supabase session token for mobile API calls ──────────────────
   // Declared early — used by useVoiceInput below, which is set up before the
@@ -2024,6 +2025,16 @@ export default function ChatScreen() {
   const [showThreadPanel, setShowThreadPanel] = useState(false);
   const [breathingVisible, setBreathingVisible] = useState(false);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+  // #354 (owner 28 Dec 2026): on phones the top bar's ⋯ and its Imotara pill open the chat's menu / companion panel.
+  // Setters are stable; setCompanionPanelVisible is declared further down, so register in an effect.
+  const phoneTopBar = !Platform.isTV;
+  useEffect(() => {
+    if (!phoneTopBar) return;
+    return registerChatActions({
+      openMenu: () => setShowHeaderMenu(true),
+      openCompanion: () => setCompanionPanelVisible(true),
+    });
+  }, [phoneTopBar]);
 
   // P4 — Unsent Letter mode
   const [unsentLetterVisible, setUnsentLetterVisible] = useState(false);
@@ -6373,7 +6384,9 @@ export default function ChatScreen() {
       // component also applied "height" the keyboard would be subtracted
       // twice, which is exactly the 771px bug described below.
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={0}
+      // #354: on phones the chat starts BELOW the top bar; KAV measures from its parent, so it must be told
+      // how far down the window it sits (0 on TV / before #354, when the chat started at the top).
+      keyboardVerticalOffset={Platform.OS === "ios" && phoneTopBar ? topBarBottom(insets.top) : 0}
       // History, measured on a Galaxy A27 2026-09-12. Three configurations
       // were tried on the device:
       //
@@ -6471,7 +6484,10 @@ export default function ChatScreen() {
           </Text>
         </View>
       ) : null}
-      {/* Header */}
+      {/* Header — #354 (owner 28 Dec 2026, "one bar, name in switch"): on phones the name, new chat, all
+          conversations, tips, ⓘ and ⋯ live in the ONE top bar (TopSwitchBar) and its ⋯, so this row is
+          drawn only on TV. Phones keep just the "Device only" badge here when it applies. */}
+      {(!phoneTopBar || (!keyboardVisible && (analysisMode === "local" || !cloudSyncAllowed))) ? (
       <View
         style={{
           paddingHorizontal: 16,
@@ -6482,6 +6498,7 @@ export default function ChatScreen() {
           backgroundColor: colors.surface,
         }}
       >
+        {!phoneTopBar ? (<>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           {/* Title section — tappable to open companion panel; flex:1 yields space to buttons */}
           <TouchableOpacity
@@ -6656,6 +6673,7 @@ export default function ChatScreen() {
         )}
 
 
+        </>) : null}
         {/* Privacy mode badge */}
         {!keyboardVisible && (analysisMode === "local" || !cloudSyncAllowed) && (
           <View
@@ -6680,6 +6698,7 @@ export default function ChatScreen() {
           </View>
         )}
       </View>
+      ) : null}
 
       {/* Search bar */}
       {showSearch && (
@@ -7886,8 +7905,52 @@ export default function ChatScreen() {
               borderColor: colors.border,
               minWidth: 220,
               overflow: "hidden",
+              // #354: more rows now — never taller than the screen below the bar (small phones scroll).
+              maxHeight: Math.max(240, winHeight - insets.top - 52 - insets.bottom - 16),
             }}
           >
+          <ScrollView bounces={false} style={{ flexGrow: 0 }}>
+            {/* #354 (owner 28 Dec 2026): the old chat header row's items, phones only */}
+            {phoneTopBar ? (<>
+              <TouchableOpacity
+                testID="chatmenu-new"
+                onPress={() => { setShowHeaderMenu(false); haptic.tap(); setUnsentLetterSetup(null); startNewThread(); }}
+                accessibilityRole="button"
+                style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+              >
+                <Ionicons name="add-circle-outline" size={17} color={colors.primary} />
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>New conversation</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="chatmenu-threads"
+                onPress={() => { setShowHeaderMenu(false); setShowThreadPanel(true); }}
+                accessibilityRole="button"
+                style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+              >
+                <Ionicons name="albums-outline" size={17} color={colors.textSecondary} />
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>All conversations</Text>
+              </TouchableOpacity>
+              {bellItems.length > 0 ? (
+                <TouchableOpacity
+                  testID="chatmenu-tips"
+                  onPress={() => { setShowHeaderMenu(false); haptic.tap(); setBellOpen(true); }}
+                  accessibilityRole="button"
+                  style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+                >
+                  <Ionicons name="notifications-outline" size={17} color={colors.textSecondary} />
+                  <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{`Tips & updates (${bellItems.length})`}</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                testID="chatmenu-why"
+                onPress={() => { setShowHeaderMenu(false); haptic.tap(); setWhyOpen(true); }}
+                accessibilityRole="button"
+                style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+              >
+                <Ionicons name="information-circle-outline" size={17} color={colors.textSecondary} />
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>Why Imotara is different</Text>
+              </TouchableOpacity>
+            </>) : null}
             {/* AI mode status (read-only, moved from header) */}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
               <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: analysisMode === "local" ? "#a78bfa" : "#60a5fa" }} />
@@ -7896,6 +7959,8 @@ export default function ChatScreen() {
               </Text>
             </View>
 
+            {/* #354: phones sign in / out from the account button in the top bar (no second copy here). */}
+            {!phoneTopBar ? (<>
             {/* Sign in / Sign out.
                 🔑 NEITHER PATH IS INVENTED HERE. "Sign in" NAVIGATES to
                 Settings, where the existing sign-in affordance lives — it does
@@ -7936,6 +8001,7 @@ export default function ChatScreen() {
                 {user ? `Sign out${user.email ? ` (${user.email})` : ""}` : "Sign in"}
               </Text>
             </TouchableOpacity>
+            </>) : null}
 
             {/* #196 (owner, 1 Dec 2026): Share Imotara — always here, share without being asked */}
             <TouchableOpacity
@@ -8043,6 +8109,7 @@ export default function ChatScreen() {
                 <Text style={{ color: colors.danger, fontSize: 14 }}>Clear chat</Text>
               </TouchableOpacity>
             )}
+          </ScrollView>
           </View>
         </TouchableOpacity>
       </Modal>

@@ -15,7 +15,8 @@ import HistoryScreen from "../screens/HistoryScreen";
 import SettingsScreen from "../screens/SettingsScreen";
 import TrendsScreen from "../screens/TrendsScreen";
 import StarsScreen, { starsToken } from "../screens/stars/StarsScreen";
-import TopSwitchBar, { TopBarContext } from "./TopSwitchBar";
+import TopSwitchBar from "./TopSwitchBar";
+import { TopBarContext } from "./topBarModel";
 import { useStarsAllowed } from "../screens/stars/useStarsAllowed";
 import ConnectScreen from "../screens/connect/ConnectScreen";
 // lifecycle hook + history store

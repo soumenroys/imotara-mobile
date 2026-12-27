@@ -12,7 +12,7 @@ import { ActivityIndicator, Linking, Platform, Text, TouchableOpacity, View } fr
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useScreenTopInset } from "../../navigation/TopSwitchBar";
+import { useScreenTopInset } from "../../navigation/topBarModel";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../auth/AuthContext";
 import { buildApiUrl } from "../../config/api";
