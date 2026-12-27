@@ -25,7 +25,7 @@ import path from "path";
 
 const raw = (f: string) => fs.readFileSync(f, "utf8");
 const MOBILE = path.join(process.cwd(), "src/screens/HistoryScreen.tsx");
-const WEB = "/Users/soumenroy/Projects/imotaraapp/src/app/api/mindset-analysis/route.ts";
+const WEB = path.resolve(process.cwd(), "../imotaraapp/src/app/api/mindset-analysis/route.ts");
 
 describe("🔴 mobile actually authenticates", () => {
   const s = raw(MOBILE);

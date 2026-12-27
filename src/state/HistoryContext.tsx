@@ -36,7 +36,7 @@ function mergeSorted<T extends { timestamp?: number }>(a: T[], b: T[]): T[] {
 
 import { useSettings } from "./SettingsContext";
 import { useAuth } from "../auth/AuthContext";
-import { storageKeyFor, mergeGuestIntoAccount } from "./historyScope";
+import { storageKeyFor, mergeGuestIntoAccount, carriesOverOnScopeSwitch, type HistoryScopeState } from "./historyScope";
 import { DEBUG_UI_ENABLED } from "../config/debug";
 
 // ✅ Licensing gates (foundation)
@@ -508,6 +508,11 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
         if (status === "unauthenticated") setTierConfirmed(false);
     }, [status]);
 
+    // #336: the scope of the last load, and — only while a guest's own switch reloads — what must survive it
+    // (on screen at the switch + added during the reload). null = nothing is carried. ⇒ carriesOverOnScopeSwitch
+    const prevScopeRef = useRef<HistoryScopeState | null>(null);
+    const carryRef = useRef<HistoryItem[] | null>(null);
+
     // ✅ Keep latest history ref to avoid function identity churn
     const historyRef = useRef<HistoryItem[]>([]);
     useEffect(() => {
@@ -594,6 +599,12 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
         // under the new person's key. Each run is cancelled when the scope changes.
         let cancelled = false;
         const load = async () => {
+            // #336: decide BEFORE clearing whether this switch is the same guest (first link id / signing in).
+            const nextScope: HistoryScopeState = { accountScope, chatLinkKey: String(chatLinkKey ?? "").trim() };
+            const carry = carriesOverOnScopeSwitch(prevScopeRef.current, nextScope);
+            prevScopeRef.current = nextScope;
+            carryRef.current = carry ? [...historyRef.current] : null;
+
             // IMPORTANT: switching scope must clear in-memory history immediately
             setHydrated(false);
             setHistory([]);
@@ -774,6 +785,14 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
                     }
                 }
 
+                // #336: put back what the same guest had on screen or received while this reloaded
+                // (a first reply landing mid-reload was replaced by the stored copy). Never across people.
+                if (carryRef.current && !cancelled) {
+                    const extra = carryRef.current;
+                    carryRef.current = null;
+                    if (extra.length > 0) setHistory((prev) => mergeGuestIntoAccount(prev, extra));
+                }
+
                 // 2) License tier
                 // 🔴 normaliseTier, NOT a validity check — "PREMIUM" is stored on
                 // every device installed before the rename and must map to PLUS.
@@ -898,6 +917,7 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
             ...item,
             isSynced: typeof item.isSynced === "boolean" ? item.isSynced : false,
         };
+        carryRef.current?.push(normalized); // #336: a reply landing while the same guest's history reloads
         setHistory((prev) => [...prev, normalized]);
     }, []);
 

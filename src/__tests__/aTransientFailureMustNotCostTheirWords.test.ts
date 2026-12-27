@@ -116,7 +116,7 @@ describe("🔴 U2 — one slow chunk no longer kills the rest of the reply", () 
   });
 
   it("✅ web already has the same shape — the platforms must not drift again", () => {
-    const w = "/Users/soumenroy/Projects/imotaraapp/src/app/chat/page.tsx";
+    const w = path.resolve(process.cwd(), "../imotaraapp/src/app/chat/page.tsx");
     if (!fs.existsSync(w)) {
       console.warn("[aTransientFailure] ⚠️ SKIPPED the web half — sibling repo not checked out.");
       return;

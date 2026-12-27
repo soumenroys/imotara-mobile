@@ -29,8 +29,8 @@ import path from "path";
 
 const raw = (f: string) => fs.readFileSync(f, "utf8");
 const MOBILE = path.join(process.cwd(), "src/api/aiClient.ts");
-const WEB_BAD = "/Users/soumenroy/Projects/imotaraapp/src/lib/imotara/response/badPlaceholderText.ts";
-const WEB_TTS = "/Users/soumenroy/Projects/imotaraapp/src/app/api/tts/route.ts";
+const WEB_BAD = path.resolve(process.cwd(), "../imotaraapp/src/lib/imotara/response/badPlaceholderText.ts");
+const WEB_TTS = path.resolve(process.cwd(), "../imotaraapp/src/app/api/tts/route.ts");
 
 const PHRASES = [
   "soft, placeholder reply",

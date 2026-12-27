@@ -7,7 +7,7 @@ import path from "path";
 import * as T from "../screens/connect/doctors/doctorTexts";
 
 const SCREEN = fs.readFileSync(path.join(__dirname, "../screens/connect/ConnectScreen.tsx"), "utf8");
-const WEB = "/Users/soumenroy/Projects/imotaraapp/src/lib/connect/";
+const WEB = path.resolve(__dirname, "../../../imotaraapp/src/lib/connect") + "/";
 
 describe("doctor texts", () => {
   it("US and Canada are never licence countries", () => {

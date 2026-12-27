@@ -141,7 +141,7 @@ describe("🔴 D2 — a timeout is a failure, not a user stop", () => {
 
 describe("✅ web is already correct — recorded so nobody 'fixes' it", () => {
     it("web clears preparing in onDone, and arms no fetch timeout", () => {
-        const web = "/Users/soumenroy/Projects/imotaraapp/src/app/chat/page.tsx";
+        const web = path.resolve(process.cwd(), "../imotaraapp/src/app/chat/page.tsx");
         if (!fs.existsSync(web)) {
             console.warn("[speakerButton] ⚠️ SKIPPED the web half — sibling repo not checked out.");
             return;

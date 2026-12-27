@@ -26,3 +26,20 @@ export function mergeGuestIntoAccount<T extends { id: string; timestamp?: number
         .sort((a, b) => ((a.item.timestamp ?? 0) - (b.item.timestamp ?? 0)) || (a.index - b.index))
         .map((x) => x.item);
 }
+
+/**
+ * #336 (found 27 Dec 2026 in the #335 app test): when a NEW guest's sign-up finishes, the guest gets its link id
+ * (chatLinkKey "" → its id), history clears and reloads from the phone — and a reply that landed in that moment
+ * was dropped. The same happens at a real sign-in (guest → "acct:<id>").
+ *
+ * In exactly those two switches the person is the SAME (a guest whose chats already move along: pre-link history
+ * into the linked key, guest chats into the account, #135), so what was on screen and what arrived during the
+ * reload is carried over. Every other switch (sign-out, one account → another, any link change of a linked guest)
+ * carries NOTHING — one person's chats must never appear in another's (#94).
+ */
+export interface HistoryScopeState { accountScope: string | null; chatLinkKey: string }
+export function carriesOverOnScopeSwitch(prev: HistoryScopeState | null, next: HistoryScopeState): boolean {
+    if (!prev || prev.accountScope !== "") return false; // only FROM a guest
+    if (next.accountScope && next.accountScope.startsWith("acct:")) return true; // guest signs in ⇒ chats move in
+    return next.accountScope === "" && !prev.chatLinkKey && !!next.chatLinkKey; // the guest's first link id
+}
