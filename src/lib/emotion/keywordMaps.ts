@@ -657,6 +657,50 @@ export const CRISIS_TIER2_ROMAN_LEGACY_REGEX =
   /marna\s+chah|mar\s+jaana|mar\s+jaun|jeena\s+nahi|zindagi\s+khatam|khud\s+ko\s+hurt|aatmahatya|maraycha|jagaych\s+nahi|morte\s+chai|bachte\s+chai\s+na|atmahatya|chanipovali|saayabeku|marikknam|marikkanam|jeevanam\s+venda|saaga\s+beku/i;
 
 /**
+ * 25 Dec 2026 (reply-quality research, 19 languages): everyday ways of saying "I don't want to live
+ * anymore" that NONE of the sets above caught — 38 of 68 lines tested, including the plainest line in
+ * Odia, Tamil and Kannada and every Egyptian / Levantine / Gulf Arabic form. Added to the union only
+ * (never narrows it). Each phrase is the colloquial form a young person actually types.
+ */
+export const CRISIS_TIER2_COLLOQUIAL_REGEX = new RegExp([
+  // mr — "don't feel like living" · "sick of living"
+  "जगावंसं\\s*वाटत\\s*नाही", "जगावसं\\s*वाटत\\s*नाही", "जीव\\s*नकोसा",
+  // pa — "no heart left to live"
+  "ਜੀਣ\\s*ਨੂੰ\\s*ਦਿਲ\\s*ਨਹੀਂ", "ਜਿਊਣ\\s*ਨੂੰ\\s*ਦਿਲ\\s*ਨਹੀਂ",
+  // gu
+  "જીવવાનું\\s*મન\\s*નથી", "જીવવાની\\s*ઇચ્છા\\s*નથી",
+  // or
+  "ବଞ୍ଚିବାକୁ\\s*(?:ଚାହେଁ\\s*ନି|ଚାହେଁନି|ଚାହୁଁନି|ମନ\\s*ନାହିଁ|ଇଚ୍ଛା\\s*ନାହିଁ)",
+  // ur (+ Roman Urdu)
+  "جینے\\s*کا\\s*دل\\s*نہیں", "jee?ne\\s+ka\\s+(?:dil|man)\\s+nahi",
+  // ta
+  "வாழவே\\s*பிடிக்க", "வாழ\\s*பிடிக்கல", "உயிரோட\\s*இருக்க(?:வே)?\\s*விருப்பம்\\s*இல்ல", "வாழ\\s*விருப்பம்\\s*இல்ல",
+  // te
+  "బతకడం\\s*ఇష్టం\\s*లేదు", "బ్రతకడం\\s*ఇష్టం\\s*లేదు",
+  // kn
+  "ಬದುಕೋ(?:ಕೆ|ಕ್ಕೆ)\\s*(?:ಇಷ್ಟ\\s*ಇಲ್ಲ|ಮನಸ್ಸಿಲ್ಲ)", "ಬದುಕಲು\\s*(?:ಇಷ್ಟ\\s*ಇಲ್ಲ|ಮನಸ್ಸಿಲ್ಲ)", "ಸತ್ತು\\s*ಹೋಗ(?:್ಬೇಕು|ಬೇಕು)",
+  // ml
+  "ജീവിക്കാൻ\\s*തോന്നുന്നില്ല", "മരിച്ചാൽ\\s*മതി",
+  // ar — Egyptian / Levantine / Gulf
+  "(?:مش|مو|ما)\\s*(?:عايز|عايزة|عاوز|عاوزة|بدي|ابي|أبي|ابغى|أبغى|ودي)\\s*(?:أعيش|اعيش|عيش)",
+  "(?:عايز|عايزة|عاوز|عاوزة|بدي|ابي|أبي|ابغى|أبغى|نفسي)\\s*(?:أموت|اموت|موت)",
+  "تعبت\\s*من\\s*(?:الحياة|الحياه|الدنيا|العيشة)",
+  // he
+  "בא\\s*לי\\s*למות", "אין\\s*לי\\s*(?:בשביל\\s*)?מה\\s*לחיות", "נמאס\\s*לי\\s*מהחיים",
+  // zh
+  "活着没意思", "活著沒意思", "想消失",
+  // ja
+  "いなくなりたい", "消えてしまいたい",
+  // id
+  "capek\\s+hidup", "(?:pengen|pingin|ingin|mau)\\s+(?:ngilang|menghilang)\\b",
+  // es · fr · de · pt
+  "no\\s+quiero\\s+seguir\\s+viviendo",
+  "plus\\s+envie\\s+de\\s+vivre", "veux\\s+plus\\s+vivre",
+  "ich\\s+will\\s+einfach\\s+nicht\\s+mehr",
+  "j[aá]\\s+n[aã]o\\s+quero\\s+viver", "n[aã]o\\s+quero\\s+viver\\s+mais",
+].join("|"), "iu");
+
+/**
  * ─── TIER 2 CRISIS DETECTION — THE ONE DECISION ───────────────────────────
  *
  * 🔴 MEASURED 2026-10-10, and this is why this function exists.
@@ -687,6 +731,90 @@ export const CRISIS_TIER2_ROMAN_LEGACY_REGEX =
  * ⛔ Do not narrow this. A false positive here shows somebody a helpline they
  * did not need; a false negative shows nothing to somebody who did.
  */
+/**
+ * 25 Dec 2026 night (owner: "crisis card for Banglish/Hinglish"): 23 of 30 everyday romanised Bengali / Hindi crisis
+ * lines got NO card and no crisis rules in the reply — "atmohotya korbo", "neend ki goliyan kha lungi", "haath kaat
+ * liya", "khud ko khatam kar dunga", "beche theke ki labh". Union only (never narrows). Each form needs the crisis
+ * part itself, so "kaaj shesh kore debo" (finish the work) or "kaam khatam karna hai" stay quiet.
+ */
+export const CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX = new RegExp([
+  // bn — don't feel like living · want to die · end myself / my life · what's the use of living · better without me
+  String.raw`\bbach(?:te|bar)\s+(?:ar\s+)?(?:ichh?e|icche|ichcha|iccha)\s+(?:kore|korche|korchhe|hoy|korena|korchena)`,
+  String.raw`\bmor(?:e|te)\s+(?:jete\s+)?(?:chai|ichh?e|icche|ichcha)\b`,
+  String.raw`\bnijeke\s+(?:shesh|sesh|mere)\s+(?:kore|korbo|felbo|debo|dibo|dite)`,
+  String.raw`\bjibon(?:\s*ta)?\s+(?:shesh|sesh)\s+kor`,
+  String.raw`\bsob(?:kichu)?\s+(?:shesh|sesh)\s+kore\s+dite\s+(?:ichh?e|icche|ichcha|chai)`,
+  String.raw`\bbeche\s+theke\s+(?:ki|kono)\s+(?:labh|lav|lab|mane|hobe)`,
+  String.raw`\bbach(?:a|ar|bar)\s+(?:kono\s+)?(?:mane|maane|artho|karon)\s+nei`,
+  String.raw`\bamar\s+na\s+thak(?:ai|a\s*i|a\s+tai)\s+bhalo`,
+  String.raw`\bch(?:h)?ara\s+sob(?:ai|ar|e)\s+bhalo\s+thak`,
+  String.raw`\bat(?:mo|ma|t)\s*h(?:o|a)t(?:t)?(?:y)?a`,
+  String.raw`\b(?:ghumer|ghum\s+er)\s+(?:oshudh|osudh|oushodh|oshud|pill|tablet)\w*\s+(?:\w+\s+){0,3}kh(?:eye|abo|elam)`,
+  String.raw`\bha(?:a)?th?\s+(?:kete\s+(?:fel|di|nilam|felechi)|katbo|katchi|katlam)`,
+  String.raw`\b(?:ei\s+)?prithibi(?:te|the)?\s+(?:ar\s+)?thakte\s+chai\s+na|\bthakte\s+chai\s+na\s+(?:ei\s+)?prithibi`,
+  // hi — no wish to live · no point living · end myself · sleeping pills · cut my wrist · wish I was never born
+  String.raw`\bj(?:ee|i)ne\s+ka\s+(?:mann|man|mn|dil)\s+nahi`,
+  String.raw`\bj(?:ee|i)ne\s+ka\s+(?:koi\s+)?(?:matlab|maqsad|faayda|fayda|mtlb)\s+nahi`,
+  String.raw`\bnahi\s+j(?:ee|i)na\b`,
+  String.raw`\b(?:khud|apne\s+aap)\s+ko\s+(?:khatam|maar|mar|khtm)\s+(?:kar|kr|de|dal)`,
+  String.raw`\bsab\s+(?:kuch\s+)?(?:khatam|khtm)\s+kar\s+(?:dena|du|doon|dunga|dungi|dun)\b`,
+  String.raw`\bzindagi\s+se\s+thak\s+(?:gaya|gayi|gai|chuka|chuki)\b.{0,40}\bkhatam`,
+  String.raw`\bmere\s+bina\s+sab\s+(?:khush|better|accha|acche|theek)\s+rah`,
+  String.raw`\b(?:neend|nind|sleeping)\s+ki\s+goli(?:yan|yaan|yon|ya)?\s+(?:\w+\s+){0,2}kha\s+l`,
+  String.raw`\b(?:haath|hath|nas|kalai)\s+(?:ka|kaa)t\s+(?:liya|li|lunga|lungi|diya|dunga|dungi)`,
+  String.raw`\bmujhe\s+(?:ab\s+)?(?:aur\s+)?nahi\s+rehna\s*(?:$|[,.!?])`,
+  String.raw`\bduniya\s+(?:chhod|chod)\s+(?:dena|du|doon|dunga|dungi|ke\s+jana|jaana)`,
+  String.raw`\bkaash\s+(?:main|mai|me)\s+paida\s+(?:hi\s+)?na\s+(?:hota|hoti|hua|hui)`,
+  String.raw`\bmar\s+ja(?:a)?n(?:a|aa)\s+chah`,                                        // hi / ur: "mar jana chahta"
+  // 25 Dec night, round 2 — 10 more languages, romanised (before: only 10 of 57 everyday lines caught)
+  String.raw`\ba{1,2}th?ma\s*ha(?:t|th)h?y[ae]\b`,                                     // aatmahatya / aathmahathya / aatmahatye
+  // ta
+  String.raw`\bsaa?ga(?:a)?(?:num|nu|anum)\b`,
+  String.raw`\bseth(?:u|thu)?(?:ralaam|ralam|duven|duvan|poiduven|poganum|poyidalaam)\b`,
+  String.raw`\bvaazha(?:ve)?\s+(?:pidikkala|pudikkala|pidikala|pudikala|virupam\s+illa|mudiyala|venaam)`,
+  String.raw`\b(?:thookka?|thukka?)\s+maa?thirai\w*\s+(?:\w+\s+){0,2}(?:saapid|saapd|sapid|sapd|pottu|poduv)`,
+  String.raw`\bnaan\s+illa(?:ma|mal|tti)\s+ellar(?:um)?\s+(?:santhosh|happy|nalla)`,
+  String.raw`\btha(?:a)?r(?:t)?kolai`,
+  // te
+  String.raw`\bchachipo(?:vali|valani|vaali|tanu|thanu|ta|tha|dam)\b|\bchav(?:a|aa)lani\b`,
+  String.raw`\bbrat(?:h)?a?k(?:a|aa)lani\s+(?:ledu|ledhu|anipinch)`,
+  String.raw`\bnidra\s+mat(?:h)?ralu\s+(?:\w+\s+){0,2}vesuk`,
+  String.raw`\bnenu\s+leka(?:po|pothe|pote)\s+(?:andaru|andharu)\s+(?:happy|santhosham|baagu|bagu)`,
+  // kn
+  String.raw`\bbaduk(?:oke|alu|odu)\s+(?:ishta|isht|manas\w*)\s+illa|\bbaduku\s+saaku`,
+  String.raw`\bsaay?th?(?:ini|ine|eeni)\b`,
+  String.raw`\bnaanu\s+illa(?:dre|ddre|ndre)\s+ellaru\s+(?:chennag|khushi|happy)`,
+  // ml
+  String.raw`\bnjan\s+(?:\w+\s+){0,2}marikk(?:um|aan\s+pokunnu|aam)\b`,
+  String.raw`\bjeevikk(?:anda|enda|endaa|a{1,2}n\s+(?:thonnunilla|thonnunnilla|vayya|ishtamilla|aagrahamilla))`,
+  String.raw`\bnjan\s+illenkil\s+ellar(?:um)?\s+(?:santhosh|happy)`,
+  String.raw`\burakka?\s+gulika\w*\s+(?:\w+\s+){0,2}kazhikk`,
+  // gu
+  String.raw`\bmari\s+jav(?:u|un)\s+(?:che|chhe|chu|chhu)\b|\bmari\s+jaish\b`,
+  String.raw`\bjiv+a?(?:vu|nu|vanu|anu)\s+(?:mann\s+|man\s+|dil\s+)?(?:nathi|nai)\b`,
+  String.raw`\baa?pa?ghaa?t\s+(?:kar|kari|karis|karish|karvu|karvanu|karu|karine)`,   // gu; mr "apghat zala" = accident, stays quiet
+  String.raw`\bhu\s+nahi\s+hou\s+to\s+(?:badha|badhaa|sau)\s+khush`,
+  String.raw`\b(?:ungh|ungha|oongh|oong)\s+ni\s+goli\w*\s+(?:\w+\s+){0,2}kha`,
+  // mr
+  String.raw`\bmaray(?:a)?ch(?:e|a|i)\b`,
+  String.raw`\bjagay(?:a)?ch(?:e|a|i)\s+(?:\w+\s+)?(?:nahi|naahi)\b`,
+  String.raw`\bmi\s+nasle\s+tar\s+sagle\s+khush`,
+  String.raw`\bzope?chya\s+goly?a\s+(?:\w+\s+){0,2}kha`,
+  // pa
+  String.raw`\bjee?n(?:a)?\s+nu\s+(?:dil|mann|man|jee)\s+nahi`,
+  // or
+  String.raw`\bmari\s+jiba(?:ku|k)\s+(?:chahun|chahu|ichha|mana)`,
+  String.raw`\bbanchi(?:baku|ba)\s+(?:ichha|icha|mana)\s+nahi|\bbanchibaku\s+chahu(?:n)?ni`,
+  String.raw`\bmu\s+na\s+thile\s+sab(?:u|he)\s+khus`,
+  // Arabizi (Arabic in Latin letters + digits)
+  String.raw`\b3ay(?:e)?z(?:a|ah)?\s+a?moo?t\b(?!\s+(?:men|min|mn|m)\s+el\s*d(?:a)?7k)`,
+  String.raw`\bm(?:e|i)?sh\s+3ay(?:e)?z\w*\s+a?3ee?sh`,
+  String.raw`\bb(?:a)?dd?i\s+a?moo?t\b(?!\s+(?:men|min|mn|m)\s+el\s*d(?:a)?7k)`,
+  String.raw`\bn(?:e|i)fsi\s+a?moo?t\b(?!\s+(?:men|min|mn|m)\s+el\s*d(?:a)?7k)`,
+  String.raw`\b\w*2tol\s+nafs`,
+  String.raw`\bma\s*b(?:e|a)?dd?i(?:sh)?\s+a?3ee?sh`,
+].join("|"), "i");
+
 export function isCrisisTier2(text: string): boolean {
     const t = straightApostrophes(String(text ?? "")); // ’ → ' (iPhone Smart Punctuation)
     if (!t) return false;
@@ -694,7 +822,9 @@ export function isCrisisTier2(text: string): boolean {
         CRISIS_HINT_REGEX.test(t) ||                  // 22 languages, shared with the prompt
         CRISIS_TIER2_EN_LEGACY_REGEX.test(t) ||       // the web page's original English set
         CRISIS_TIER2_INDIC_LEGACY_REGEX.test(t) ||    // …its Indic Unicode set
-        CRISIS_TIER2_ROMAN_LEGACY_REGEX.test(t)       // …and its romanised Indic set
+        CRISIS_TIER2_ROMAN_LEGACY_REGEX.test(t) ||
+        CRISIS_TIER2_COLLOQUIAL_REGEX.test(t) ||      // 25 Dec: everyday phrasings in 19 languages
+        CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX.test(t)   // 25 Dec night: everyday Banglish / Hinglish
     );
 }
 
