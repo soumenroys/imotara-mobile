@@ -156,3 +156,20 @@ describe("chat → Your stars carries the topic (never in the address)", () => {
         expect(src).not.toMatch(/starsPageUrl\([^)]*draft/i);
     });
 });
+
+// Owner 27 Dec 2026 — privacy: a different person on the phone gets a brand-new Your stars page.
+describe("Your stars — one page per person", () => {
+    const { tokenPerson } = require("../screens/stars/StarsScreen");
+    const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const jwt = (sub: string, iat = 1) => `${enc({ alg: "HS256" })}.${enc({ sub, iat })}.x`;
+    it("reads who the token belongs to; a renewal keeps the same person", () => {
+        expect(tokenPerson(jwt("a", 1))).toBe("a");
+        expect(tokenPerson(jwt("a", 2))).toBe(tokenPerson(jwt("a", 1)));
+        expect(tokenPerson(jwt("b"))).not.toBe(tokenPerson(jwt("a")));
+        expect(tokenPerson("junk")).toBe("");
+    });
+    it("the page is keyed by the person", () => {
+        const src = require("fs").readFileSync(require("path").join(__dirname, "../screens/stars/StarsScreen.tsx"), "utf8");
+        expect(src).toMatch(/<StarsForOnePerson key=\{person\} \/>/);
+    });
+});

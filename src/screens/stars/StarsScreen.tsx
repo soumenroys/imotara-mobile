@@ -81,7 +81,32 @@ export function starsDraftScript(text: string): string {
     return `try{sessionStorage.setItem("imotara.starsDraft.v1",${JSON.stringify(t).replace(/</g, "\\u003c")})}catch(e){};true;`;
 }
 
+/** The account id inside a sign-in token (JWT "sub"), or "" — only to tell one person from another; the server verifies. */
+export function tokenPerson(token: string | null | undefined): string {
+    try {
+        const part = String(token ?? "").split(".")[1];
+        if (!part) return "";
+        const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+        const sub = JSON.parse(globalThis.atob ? globalThis.atob(b64) : "")?.sub;
+        return typeof sub === "string" ? sub : "";
+    } catch {
+        return "";
+    }
+}
+
+/**
+ * Owner 27 Dec 2026 — privacy: Your stars belongs to ONE sign-in. A different person on this phone (sign-out ⇒
+ * fresh guest, or another account) gets a brand-new page (keyed by the person), opened with THEIR token —
+ * never the previous person's page, and never a reload that reuses the previous person's token.
+ */
 export default function StarsScreen() {
+    const { accessToken, anonymousAccessToken } = useAuth() as any;
+    const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
+    const person = tokenPerson(token) || (token ? "unknown" : "none");
+    return <StarsForOnePerson key={person} />;
+}
+
+function StarsForOnePerson() {
     const navigation = useNavigation<any>();
     const insets = useSafeAreaInsets();
     const { accessToken, anonymousAccessToken } = useAuth() as any;
