@@ -173,6 +173,7 @@ import { detectAdultContent, buildAdultSafetyRefusal } from "../lib/safety/adult
 import { speakMessage, stopSpeaking, currentSpeakingId, startStreamingSpeech, speechGeneration, type StreamingSpeech } from "../lib/tts/mobileTTS";
 import { type ChatNextStep, contentWithOffer, fetchNextStep, lastUserText, nextStepEnabled, withinMs } from "../lib/nextStep";
 import { nextStepStrings } from "../lib/nextStepStrings";
+import { isStopPhrase, voiceStopStrings } from "../lib/voiceStop";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
@@ -2335,6 +2336,19 @@ export default function ChatScreen() {
   // every timer tick (setDurationMs fires every 500 ms → re-render).
   const onTranscript = useCallback((text: string) => {
       emptyTurnsRef.current = 0; // a turn produced words — start the count over
+      // #334 (owner 26 Dec 2026, same as the website): in a SPOKEN conversation (hands-free, or voice mode where
+      // speaking is sending) saying "stop" / "that's all for today" / "থামো" … — the WHOLE short sentence, clear
+      // stop words only ("chat" list: never "I'm done"/"enough", which can mean despair and must get a reply)
+      // ends it: nothing is sent (no cost), any voice stops, the mic is not reopened, a one-line goodbye.
+      // Hands-free stays switched on (paused): the next mic tap carries on. ⇒ lib/voiceStop.ts
+      if ((handsfreeRef.current || inputModeRef.current === "voice") && isStopPhrase(text, "chat")) {
+        stopSpeaking();
+        setSpeakingMessageId(null);
+        setPreparingSpeechId(null);
+        if (handsfreeRef.current) setHandsfreeNeedsTap(true);
+        toastRef.current?.show(voiceStopStrings(voiceUiLangRef.current).bye, "info");
+        return;
+      }
       if (handsfreeRef.current) {
         setTimeout(() => { pendingSpokenRef.current = true; handleSendRef.current(text); }, 80);
         return;
