@@ -176,6 +176,7 @@ import { nextStepStrings } from "../lib/nextStepStrings";
 import { isStopPhrase, voiceStopStrings } from "../lib/voiceStop";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useScreenTopInset } from "../navigation/TopSwitchBar";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
 
 // Message-action touch target.
@@ -1869,6 +1870,7 @@ export default function ChatScreen() {
   const colors = useColors();
   const { isDark, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const screenTopInset = useScreenTopInset();
   // Wide screens (iPad, Android tablets, an opened foldable): the chat sits in a centred 700-wide column.
   const { width: winWidth } = useWindowDimensions();
 
@@ -6406,7 +6408,9 @@ export default function ChatScreen() {
     >
     {/* #290 Mode C: the chat column is not drawn (and so not reachable by the remote) while the voice-first
         screen is up; popups (Modal) still open over it. TV only — on phones tvVoiceOn is always false. */}
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: iPadKeyboardLift, display: tvVoiceOn ? "none" : "flex" }} {...edgeSwipeResponder.panHandlers}>
+    {/* #354: the top bar already covers the status bar on phones (screenTopInset = 0 there); with no bottom bar,
+        keep the message box above the home indicator / nav bar while the keyboard is closed. */}
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: screenTopInset, paddingBottom: iPadKeyboardLift || (keyboardVisible || Platform.isTV ? 0 : insets.bottom), display: tvVoiceOn ? "none" : "flex" }} {...edgeSwipeResponder.panHandlers}>
       {/* TV (#290, layout "B" chosen by the owner 20 Dec): the right third is a
           calm picture with one big Talk button that holds the remote's focus.
           It is absolutely placed, so the chat column below is untouched. */}

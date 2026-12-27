@@ -12,6 +12,7 @@ import {
     KeyboardAvoidingView, Image, RefreshControl, BackHandler, AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useScreenTopInset } from "../../navigation/TopSwitchBar";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useColors, useTheme } from "../../theme/ThemeContext";
@@ -302,7 +303,10 @@ type ConnectView =
 export default function ConnectScreen() {
     const colors = useColors();
     const { isDark } = useTheme();
-    const insets = useSafeAreaInsets();
+    const safeInsets = useSafeAreaInsets();
+    // #354: the phone top bar already covers the status bar ⇒ screens start at 0 there (popups keep the real inset).
+    const screenTop = useScreenTopInset();
+    const insets = { ...safeInsets, top: screenTop };
     const { accessToken, user } = useAuth();
     const { toneContext } = useSettings();
     const route = useRoute<any>();

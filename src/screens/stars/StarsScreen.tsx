@@ -12,7 +12,7 @@ import { ActivityIndicator, Linking, Platform, Text, TouchableOpacity, View } fr
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useScreenTopInset } from "../../navigation/TopSwitchBar";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../auth/AuthContext";
 import { buildApiUrl } from "../../config/api";
@@ -108,7 +108,7 @@ export default function StarsScreen() {
 
 function StarsForOnePerson() {
     const navigation = useNavigation<any>();
-    const insets = useSafeAreaInsets();
+    const topInset = useScreenTopInset();
     const { accessToken, anonymousAccessToken } = useAuth() as any;
     const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
     const webRef = useRef<WebHandle | null>(null);
@@ -170,7 +170,7 @@ function StarsForOnePerson() {
 
     const first = firstToken.current;
     return (
-        <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
+        <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: topInset }}>
             {!Platform.isTV && <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
                 <Text style={{ flex: 1, color: "#f4f4f5", fontSize: 16, fontWeight: "600" }}>✨ Your stars</Text>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reload" onPress={() => { setFailed(false); webRef.current?.reload(); }} style={{ padding: 4 }}>

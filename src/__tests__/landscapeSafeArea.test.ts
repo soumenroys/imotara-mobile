@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 const NAV = readFileSync(join(__dirname, "..", "navigation/RootNavigator.tsx"), "utf8");
 it("every tab keeps clear of the left/right safe-area edges (landscape notch / island)", () => {
-  expect(NAV).toContain("sceneStyle: { backgroundColor: colors.surfaceSoft, paddingLeft: insets.left, paddingRight: insets.right },");
+  expect(NAV).toMatch(/sceneStyle: \{\s*backgroundColor: colors\.surfaceSoft, paddingLeft: insets\.left, paddingRight: insets\.right,/);
 });
 
 const CHAT = readFileSync(join(__dirname, "..", "screens/ChatScreen.tsx"), "utf8");

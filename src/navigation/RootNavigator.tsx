@@ -15,6 +15,7 @@ import HistoryScreen from "../screens/HistoryScreen";
 import SettingsScreen from "../screens/SettingsScreen";
 import TrendsScreen from "../screens/TrendsScreen";
 import StarsScreen, { starsToken } from "../screens/stars/StarsScreen";
+import TopSwitchBar, { TopBarContext } from "./TopSwitchBar";
 import { useStarsAllowed } from "../screens/stars/useStarsAllowed";
 import ConnectScreen from "../screens/connect/ConnectScreen";
 // lifecycle hook + history store
@@ -170,6 +171,8 @@ export default function RootNavigator() {
     const { toneContext, setToneContext, setAnalysisMode, showConnect } = useSettings() as any;
     const { accessToken: starsAccess, anonymousAccessToken: starsGuest } = useAuth() as any;
     const starsAllowed = useStarsAllowed(starsToken(starsAccess ?? null, starsGuest ?? null));
+    // #354: phones use the top bar; TV keeps its bottom bar exactly as before.
+    const phoneTopBar = !Platform.isTV;
     const { accessToken } = useAuth();
 
     const fgSyncInFlightRef = useRef(false);
@@ -342,14 +345,26 @@ export default function RootNavigator() {
 
     return (
         <View style={{ flex: 1, backgroundColor: colors.surfaceSoft }}>
+            <TopBarContext.Provider value={phoneTopBar}>
             <NavigationContainer linking={linking} ref={navRef}
                 onReady={() => { if (pendingFamilyCall) { const id = pendingFamilyCall; pendingFamilyCall = null; openFamilyCall(id); } }}>
                 <Tab.Navigator
                     backBehavior="history"
+                    // #354 (owner 28 Dec 2026, design C): phones — no bottom bar; ☰ · Chat | Stars · person at the top.
+                    tabBar={phoneTopBar ? (p) => (
+                        <TopSwitchBar {...p} colors={colors} isDark={isDark} starsAllowed={starsAllowed}
+                            showConnect={!!showConnect} trendsBadge={trendsBadge} />
+                    ) : undefined}
                     screenOptions={({ route }) => ({
+                        ...(phoneTopBar ? { tabBarPosition: "top" as const, headerStatusBarHeight: 0 } : {}),
                         // Landscape on notched / Dynamic Island phones: keep every tab clear of the left and right edges
                         // (29 Nov 2026 — on an iPhone Pro Max in landscape the mood chips sat under the island).
-                        sceneStyle: { backgroundColor: colors.surfaceSoft, paddingLeft: insets.left, paddingRight: insets.right },
+                        sceneStyle: {
+                            backgroundColor: colors.surfaceSoft, paddingLeft: insets.left, paddingRight: insets.right,
+                            // #354: no bottom bar on phones any more ⇒ keep these clear of the home indicator / nav bar.
+                            // (Chat and Connect handle the bottom edge themselves.)
+                            ...(phoneTopBar && ["History", "Trends", "Settings", "Stars"].includes(route.name) ? { paddingBottom: insets.bottom } : {}),
+                        },
                         headerStyle: {
                             backgroundColor: colors.background,
                         },
@@ -457,6 +472,7 @@ export default function RootNavigator() {
                     />
                 </Tab.Navigator>
             </NavigationContainer>
+            </TopBarContext.Provider>
 
             <OnboardingModal
                 visible={onboardingVisible}
