@@ -1873,7 +1873,7 @@ function HistoryScreenContent() {
             )}
 
             {/* ── Conflict Resolution Modal ─────────────────────────────────────── */}
-            <Modal
+            <Modal supportedOrientations={["portrait", "landscape"]}
                 visible={showConflictModal}
                 transparent
                 animationType="slide"

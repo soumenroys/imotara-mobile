@@ -194,7 +194,7 @@ export function SignInPrompt({ ready }: Props) {
     if (!visible) return null;
 
     return (
-        <Modal
+        <Modal supportedOrientations={["portrait", "landscape"]}
             transparent
             visible={visible}
             animationType="none"

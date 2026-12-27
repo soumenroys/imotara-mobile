@@ -142,7 +142,7 @@ export default function EmailSignInSheet() {
     );
 
     return (
-        <Modal transparent visible animationType="slide" onRequestClose={close}>
+        <Modal supportedOrientations={["portrait", "landscape"]} transparent visible animationType="slide" onRequestClose={close}>
             {/* Android: "padding", never "height". "height" shrinks this view, the Modal window re-measures,
                 the keyboard frame is re-derived and the view shrinks again — the sheet bounced up and down
                 forever once a box had focus (live 1.7.9 on the emulator, 19 Dec: nobody could type).

@@ -327,7 +327,7 @@ export function BreathingModal({ visible, onClose }: Props) {
   const currentPhase = pattern.phases[phaseIndex];
 
   return (
-    <Modal
+    <Modal supportedOrientations={["portrait", "landscape"]}
       visible={visible}
       transparent
       animationType="fade"

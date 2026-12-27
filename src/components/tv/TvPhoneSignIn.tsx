@@ -125,7 +125,7 @@ export default function TvPhoneSignIn() {
 
     const host = view.kind === "code" ? view.code.verifyUrl.replace(/^https?:\/\//, "").replace(/^www\./, "") : "";
     return (
-        <Modal transparent visible animationType="fade" onRequestClose={close}>
+        <Modal supportedOrientations={["portrait", "landscape"]} transparent visible animationType="fade" onRequestClose={close}>
             <View style={{ flex: 1, backgroundColor: "rgba(10,8,20,0.94)", alignItems: "center", justifyContent: "center", padding: 32 }}>
                 <Text style={{ fontSize: 34, fontWeight: "700", color: "#ffffff", marginBottom: 24, textAlign: "center" }}>📱 {w.title}</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 48 }}>

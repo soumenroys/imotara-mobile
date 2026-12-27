@@ -469,7 +469,7 @@ function JournalSection({ colors, topEmotion, notify }: {
       })}
 
       {/* Full-entry modal */}
-      <Modal
+      <Modal supportedOrientations={["portrait", "landscape"]}
         visible={expandedEntry !== null}
         transparent
         animationType="fade"

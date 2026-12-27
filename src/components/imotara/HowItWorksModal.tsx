@@ -59,7 +59,7 @@ export function HowItWorksModal({ visible, onClose }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
+    <Modal supportedOrientations={["portrait", "landscape"]}
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"

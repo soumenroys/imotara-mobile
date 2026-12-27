@@ -2078,7 +2078,7 @@ function ProfileView({ consultant: c, colors, insets, accessToken, userId, onBac
             />
 
             {/* Schedule session modal — keyboard-aware bottom sheet */}
-            <Modal visible={scheduleVisible} transparent animationType="slide" onRequestClose={scheduleLoading ? undefined : () => setScheduleVisible(false)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={scheduleVisible} transparent animationType="slide" onRequestClose={scheduleLoading ? undefined : () => setScheduleVisible(false)}>
                 <KeyboardAvoidingView
                     behavior={Platform.OS === "ios" ? "padding" : "height"}
                     style={{ flex: 1 }}
@@ -2394,7 +2394,7 @@ function SessionRechargeModal({ visible, accessToken, consultantId, consultantNa
     }
 
     return (
-        <Modal visible={visible} transparent animationType="slide" onRequestClose={loading ? undefined : onClose}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="slide" onRequestClose={loading ? undefined : onClose}>
             <View style={s.modalBackdrop}>
                 <View style={[s.modalSheet, { backgroundColor: colors.surface }]}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
@@ -3631,7 +3631,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             )}
 
             {/* Language picker modal */}
-            <Modal visible={showLangPicker} transparent animationType="slide" onRequestClose={() => setShowLangPicker(false)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={showLangPicker} transparent animationType="slide" onRequestClose={() => setShowLangPicker(false)}>
                 <View style={s.modalBackdrop}>
                     <View style={[s.modalSheet, { backgroundColor: colors.surface, maxHeight: "80%" }]}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -3703,7 +3703,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
             )}
 
             {/* Review modal */}
-            <Modal visible={showReview} transparent animationType="fade" onRequestClose={() => setShowReview(false)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={showReview} transparent animationType="fade" onRequestClose={() => setShowReview(false)}>
                 {/* Own window, so the Activity-level ime() inset padding
                     (plugins/withAndroidImeInsets.js) does not reach it. This is a
                     flex-end bottom sheet with a comment field, so without this the
@@ -3772,7 +3772,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
 function EmergencyModal({ visible, onClose, colors }: { visible: boolean; onClose: () => void; colors: any }) {
     const s = styles(colors);
     return (
-        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="fade" onRequestClose={onClose}>
             <View style={s.modalBackdrop}>
                 <View style={[s.modalSheet, { backgroundColor: colors.surface }]}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 16 }}>
@@ -4964,7 +4964,7 @@ function LangDropdown({ value, onChange, colors, style }: {
                 <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
             </TouchableOpacity>
 
-            <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
                 <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} activeOpacity={1} onPress={() => setOpen(false)} />
                 <View style={{
                     position: "absolute", bottom: 0, left: 0, right: 0,
@@ -6273,7 +6273,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
             </ScrollView>
 
             {/* #310 licence / registration country picker */}
-            <Modal visible={countryPickerOpen} transparent animationType="slide" onRequestClose={()=>setCountryPickerOpen(false)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={countryPickerOpen} transparent animationType="slide" onRequestClose={()=>setCountryPickerOpen(false)}>
                 <View style={{ flex:1, justifyContent:"flex-end", backgroundColor:"rgba(0,0,0,0.5)" }}>
                     <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:20, borderTopRightRadius:20, maxHeight:"70%", padding:16 }}>
                         <View style={{ flexDirection:"row", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
@@ -6297,7 +6297,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
             </Modal>
 
             {/* Country code picker */}
-            <Modal visible={dialPickerOpen} transparent animationType="slide" onRequestClose={()=>setDialPickerOpen(false)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={dialPickerOpen} transparent animationType="slide" onRequestClose={()=>setDialPickerOpen(false)}>
                 <View style={{ flex:1, justifyContent:"flex-end", backgroundColor:"rgba(0,0,0,0.5)" }}>
                     <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:20, borderTopRightRadius:20, maxHeight:"70%", padding:16 }}>
                         <View style={{ flexDirection:"row", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
@@ -6322,7 +6322,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
             </Modal>
 
             {/* Timezone picker */}
-            <Modal visible={tzPickerIdx!==null} transparent animationType="slide" onRequestClose={()=>setTzPickerIdx(null)}>
+            <Modal supportedOrientations={["portrait", "landscape"]} visible={tzPickerIdx!==null} transparent animationType="slide" onRequestClose={()=>setTzPickerIdx(null)}>
                 <View style={{ flex:1, justifyContent:"flex-end", backgroundColor:"rgba(0,0,0,0.5)" }}>
                     <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:20, borderTopRightRadius:20, maxHeight:"60%", padding:16 }}>
                         <View style={{ flexDirection:"row", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>

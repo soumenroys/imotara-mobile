@@ -123,7 +123,7 @@ export function OnboardingModal({ visible, onComplete }: Props) {
   ];
 
   return (
-    <Modal
+    <Modal supportedOrientations={["portrait", "landscape"]}
       visible={visible}
       animationType="slide"
       statusBarTranslucent

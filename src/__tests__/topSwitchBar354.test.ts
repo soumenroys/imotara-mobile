@@ -102,4 +102,35 @@ describe("#354 top bar", () => {
     expect(bar).toMatch(/const hidden = e\.route === "Stars" && !starsAllowed;/);
     expect(bar).toMatch(/hidden \? \{ display: "none" as const \}/);
   });
+
+  it("matches the approved mock-up (acct354 A + chat option 2)", () => {
+    const bar = read("navigation/TopSwitchBar.tsx");
+    // filled indigo letter circle, green ring Free / gold ring paid; FREE / PLUS tag colours
+    expect(bar).toContain('AVATAR_FILL = "#4f46e5"');
+    expect(bar).toContain('RING_FREE = "#22c55e"');
+    expect(bar).toContain('GOLD = "#fbbf24"');
+    // 💬 / ✨ icons always in the pills (also on small phones)
+    expect(bar).not.toMatch(/narrow \? null : <Ionicons/);
+    // Sign in has its icon; ⋯ is horizontal with a tips dot
+    expect(bar).toContain('name="log-in-outline"');
+    expect(bar).toContain('name="ellipsis-horizontal"');
+    expect(bar).toContain('testID="topbar-more-dot"');
+    // ☰: Plan row with Upgrade on top
+    expect(bar).toContain('testID="topbar-menu-plan"');
+    expect(bar).toContain('testID="topbar-menu-upgrade"');
+    // card: plan box, Switch account, Sign out; guest: Google / Apple (iOS) / email buttons
+    for (const id of ["topbar-card-plan", "topbar-card-switch", "topbar-card-signout", "topbar-card-google", "topbar-card-email"]) expect(bar).toContain(`testID="${id}"`);
+  });
+
+  it("chat ⋯ order: New · All · Tips · … · Share … · Clear · status · Why last (phones)", () => {
+    const chat = read("screens/ChatScreen.tsx");
+    const at = (k: string) => chat.indexOf(k);
+    expect(at('testID="chatmenu-new"')).toBeLessThan(at('testID="chatmenu-threads"'));
+    expect(at('testID="chatmenu-threads"')).toBeLessThan(at('testID="chatmenu-tips"'));
+    expect(at('testID="chatmenu-tips"')).toBeLessThan(at("{/* Search */}"));
+    expect(at("{/* Unsent Letter */}")).toBeLessThan(at("{/* #196 (owner, 1 Dec 2026): Share Imotara"));
+    expect(at("{/* Clear chat */}")).toBeLessThan(at('testID="chatmenu-why"'));
+    expect(chat).toMatch(/openUpgrade: \(\) => setShowUpgradeSheet\(true\)/);
+    expect(chat).toMatch(/setChatTipsWaiting\(phoneTopBar \? bellItems\.length : 0\)/);
+  });
 });

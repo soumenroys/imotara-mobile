@@ -932,7 +932,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
     const iosLoading = Platform.OS === "ios" && !connected;
 
     return (
-        <Modal visible={visible && !hiddenForEmail} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <Modal visible={visible && !hiddenForEmail} supportedOrientations={["portrait", "landscape"]} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={{ flex: 1, backgroundColor: colors.background }}>
                 {/* Header */}
                 <View style={{

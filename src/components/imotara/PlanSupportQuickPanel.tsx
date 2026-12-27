@@ -140,7 +140,7 @@ export function PlanSupportQuickPanel({
   const isFree = String(licenseTier ?? "FREE").toUpperCase() === "FREE";
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="none" onRequestClose={onClose}>
       {/* Backdrop */}
       <TouchableOpacity
         {...tvNotFocusable}

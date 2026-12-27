@@ -22,7 +22,7 @@ export default function TvAlertHost() {
         else if (cur.options?.cancelable) { close(); cur.options.onDismiss?.(); }
     };
     return (
-        <Modal key={cur.id} visible transparent animationType="fade" onRequestClose={onBack}>
+        <Modal supportedOrientations={["portrait", "landscape"]} key={cur.id} visible transparent animationType="fade" onRequestClose={onBack}>
             <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
                 <View accessibilityRole="alert" style={{ width: "60%", maxWidth: 720, backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 28, gap: 14 }}>
                     <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "600" }}>{cur.title}</Text>

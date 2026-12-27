@@ -177,7 +177,7 @@ import { isStopPhrase, voiceStopStrings } from "../lib/voiceStop";
 import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../licensing/featureGates";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { topBarBottom, useScreenTopInset } from "../navigation/topBarModel";
-import { registerChatActions } from "../navigation/chatBridge";
+import { registerChatActions, setChatTipsWaiting } from "../navigation/chatBridge";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
 
 // Message-action touch target.
@@ -2033,6 +2033,7 @@ export default function ChatScreen() {
     return registerChatActions({
       openMenu: () => setShowHeaderMenu(true),
       openCompanion: () => setCompanionPanelVisible(true),
+      openUpgrade: () => setShowUpgradeSheet(true),
     });
   }, [phoneTopBar]);
 
@@ -6374,6 +6375,9 @@ export default function ChatScreen() {
     ["shareLine", shareLineMsg ? renderShareLine(shareLineMsg, true) : null, true],
     ["feelingHint", feelingHintMsg ? renderFeelingHint(feelingHintMsg, true) : null, true],
   ] as [string, React.ReactNode, boolean][]).filter(([n, el]) => Boolean(el) && !capsuleGone.has(n));
+  // #354: green dot on the top bar's ⋯ when a tip is waiting (mock-up).
+  useEffect(() => { setChatTipsWaiting(phoneTopBar ? bellItems.length : 0); }, [phoneTopBar, bellItems.length]);
+  useEffect(() => () => setChatTipsWaiting(0), []);
 
   return (
     <KeyboardAvoidingView
@@ -7683,7 +7687,7 @@ export default function ChatScreen() {
           question is its own window — focus stays inside, starts on the screen's language, Back closes.
           Same choices as phones, "Mixed / not sure" included. */}
       {Platform.isTV && (
-        <Modal visible={askVoiceLang} transparent animationType="fade" onRequestClose={() => setAskVoiceLang(false)}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={askVoiceLang} transparent animationType="fade" onRequestClose={() => setAskVoiceLang(false)}>
           <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
             <View style={{ width: "80%", borderRadius: 24, backgroundColor: colors.surface, paddingHorizontal: 32, paddingVertical: 28 }}>
               <Text style={{ fontSize: 26, fontWeight: "700", color: colors.textPrimary, marginBottom: 20, textAlign: "center", writingDirection: isRtlLang(voiceUiLang) ? "rtl" : "ltr" }}>{voiceUi.whichLang}</Text>
@@ -7748,7 +7752,7 @@ export default function ChatScreen() {
       {renderActionSheet()}
 
       {/* ── Thread Panel Modal ───────────────────────────────────────── */}
-      <Modal
+      <Modal supportedOrientations={["portrait", "landscape"]}
         visible={showThreadPanel}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -7886,6 +7890,7 @@ export default function ChatScreen() {
       <Modal
         visible={showHeaderMenu}
         transparent
+        supportedOrientations={["portrait", "landscape"]}
         animationType="fade"
         onRequestClose={() => setShowHeaderMenu(false)}
       >
@@ -7898,7 +7903,8 @@ export default function ChatScreen() {
           <View
             style={{
               marginTop: insets.top + 52,
-              marginRight: 12,
+              // #354: side insets too (iPhone Duo keeps its clock in a strip on the right; landscape notches).
+              marginRight: 12 + insets.right,
               backgroundColor: colors.surface,
               borderRadius: 14,
               borderWidth: 0.5,
@@ -7941,16 +7947,8 @@ export default function ChatScreen() {
                   <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{`Tips & updates (${bellItems.length})`}</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity
-                testID="chatmenu-why"
-                onPress={() => { setShowHeaderMenu(false); haptic.tap(); setWhyOpen(true); }}
-                accessibilityRole="button"
-                style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
-              >
-                <Ionicons name="information-circle-outline" size={17} color={colors.textSecondary} />
-                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>Why Imotara is different</Text>
-              </TouchableOpacity>
             </>) : null}
+            {!phoneTopBar ? (<>
             {/* AI mode status (read-only, moved from header) */}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
               <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: analysisMode === "local" ? "#a78bfa" : "#60a5fa" }} />
@@ -7959,6 +7957,7 @@ export default function ChatScreen() {
               </Text>
             </View>
 
+            </>) : null}
             {/* #354: phones sign in / out from the account button in the top bar (no second copy here). */}
             {!phoneTopBar ? (<>
             {/* Sign in / Sign out.
@@ -8002,25 +8001,6 @@ export default function ChatScreen() {
               </Text>
             </TouchableOpacity>
             </>) : null}
-
-            {/* #196 (owner, 1 Dec 2026): Share Imotara — always here, share without being asked */}
-            <TouchableOpacity
-              onPress={() => {
-                setShowHeaderMenu(false);
-                haptic.tap();
-                void tallyFunnel("share_menu_click");
-                const pref = toneContext?.user?.preferredLang;
-                // ⚠️ iOS drops a share sheet asked for while this menu (a Modal) is still fading out —
-                // simulator 3 Dec: the menu closed and nothing opened, twice. Ask after the fade.
-                setTimeout(() => { void shareImotara(pref && pref !== "auto" ? pref : "en"); }, 450);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={shareCopy("en").menu}
-              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
-            >
-              <Ionicons name="share-social-outline" size={17} color={colors.textSecondary} />
-              <Text style={{ color: colors.textPrimary, fontSize: 14 }} numberOfLines={1}>{shareCopy("en").menu}</Text>
-            </TouchableOpacity>
 
             {/* Search */}
             {messages.length > 0 && (
@@ -8078,6 +8058,25 @@ export default function ChatScreen() {
               <Text style={{ color: unsentLetterSetup ? "#a78bfa" : colors.textPrimary, fontSize: 14 }}>Unsent letter</Text>
             </TouchableOpacity>
 
+            {/* #196 (owner, 1 Dec 2026): Share Imotara — always here, share without being asked */}
+            <TouchableOpacity
+              onPress={() => {
+                setShowHeaderMenu(false);
+                haptic.tap();
+                void tallyFunnel("share_menu_click");
+                const pref = toneContext?.user?.preferredLang;
+                // ⚠️ iOS drops a share sheet asked for while this menu (a Modal) is still fading out —
+                // simulator 3 Dec: the menu closed and nothing opened, twice. Ask after the fade.
+                setTimeout(() => { void shareImotara(pref && pref !== "auto" ? pref : "en"); }, 450);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={shareCopy("en").menu}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+            >
+              <Ionicons name="share-social-outline" size={17} color={colors.textSecondary} />
+              <Text style={{ color: colors.textPrimary, fontSize: 14 }} numberOfLines={1}>{shareCopy("en").menu}</Text>
+            </TouchableOpacity>
+
             {/* NF-2 — Grief & Loss space */}
             <TouchableOpacity
               onPress={() => {
@@ -8109,6 +8108,26 @@ export default function ChatScreen() {
                 <Text style={{ color: colors.danger, fontSize: 14 }}>Clear chat</Text>
               </TouchableOpacity>
             )}
+            {/* #354 mock-up: cloud/on-device line, then "Why Imotara is different" last */}
+            {phoneTopBar ? (<>
+            {/* AI mode status (read-only, moved from header) */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 0.5, borderTopColor: colors.border, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
+              <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: analysisMode === "local" ? "#a78bfa" : "#60a5fa" }} />
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                {analysisMode === "local" ? "On-device replies — made on your phone" : "Cloud mode active"}
+              </Text>
+            </View>
+
+              <TouchableOpacity
+                testID="chatmenu-why"
+                onPress={() => { setShowHeaderMenu(false); haptic.tap(); setWhyOpen(true); }}
+                accessibilityRole="button"
+                style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
+              >
+                <Ionicons name="information-circle-outline" size={17} color={colors.textSecondary} />
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>Why Imotara is different</Text>
+              </TouchableOpacity>
+            </>) : null}
           </ScrollView>
           </View>
         </TouchableOpacity>
@@ -8205,7 +8224,7 @@ export default function ChatScreen() {
       ) : null}
       {/* 🔔 the sheet (owner 18 Dec 2026, E) — the tucked-away capsules, each with its own buttons */}
       {/* #214b ③ card */}
-      <Modal visible={whyOpen} transparent animationType="fade" onRequestClose={() => setWhyOpen(false)}>
+      <Modal supportedOrientations={["portrait", "landscape"]} visible={whyOpen} transparent animationType="fade" onRequestClose={() => setWhyOpen(false)}>
         {(() => {
           const t = getDifferentStrings(chatSurface);
           const rtl = isRtlLang(chatSurface);
@@ -8238,7 +8257,7 @@ export default function ChatScreen() {
         })()}
       </Modal>
 
-      <Modal visible={bellOpen && bellItems.length > 0} transparent animationType="fade" onRequestClose={() => setBellOpen(false)}>
+      <Modal supportedOrientations={["portrait", "landscape"]} visible={bellOpen && bellItems.length > 0} transparent animationType="fade" onRequestClose={() => setBellOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setBellOpen(false)} accessibilityRole="button" accessibilityLabel={capsuleUi.close} {...tvNotFocusable}>
           <Pressable
             {...tvNotFocusable}

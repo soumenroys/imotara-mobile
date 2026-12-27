@@ -252,7 +252,7 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
     const onCall = isCallPage(pageUrl);
 
     return (
-        <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (tvAsk ? setTvAsk(null) : goBack())}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (tvAsk ? setTvAsk(null) : goBack())}>
             <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
                     <TouchableOpacity

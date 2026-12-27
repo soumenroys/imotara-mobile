@@ -50,7 +50,7 @@ export default function DoctorGateModal({
 
     const where = countryLabel(licenceCountry);
     return (
-        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="fade" onRequestClose={onClose}>
             <View style={{ flex: 1, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)", padding: 20 }}>
                 <View style={{ backgroundColor: colors.surface, borderRadius: 20, padding: 20, maxHeight: "85%" }}>
                     <ScrollView>

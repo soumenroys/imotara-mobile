@@ -4962,7 +4962,7 @@ function SettingsScreenContent() {
                         </Text>
                         <Text style={{ fontSize: 13, color: colors.textSecondary }}>›</Text>
                     </TouchableOpacity>
-                    <Modal
+                    <Modal supportedOrientations={["portrait", "landscape"]}
                         visible={showCrisisCountryModal}
                         transparent
                         animationType="slide"

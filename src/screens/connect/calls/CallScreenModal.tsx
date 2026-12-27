@@ -197,7 +197,7 @@ export default function CallScreenModal({
     const token = firstToken.current;
 
     return (
-        <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={confirmLeave}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={confirmLeave}>
             <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top }}>
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
                     <TouchableOpacity

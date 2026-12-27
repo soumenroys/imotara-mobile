@@ -52,7 +52,7 @@ export function UnsentLetterModal({ visible, colors, onStart, onCancel }: Props)
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
+    <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
