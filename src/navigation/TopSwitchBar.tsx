@@ -8,6 +8,7 @@
 import React, { useState } from "react";
 import { Modal, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useAuth } from "../auth/AuthContext";
@@ -27,6 +28,7 @@ type Colors = { background: string; surfaceSoft: string; border: string; primary
 export const AVATAR_FILL = "#4f46e5";
 export const RING_FREE = "#22c55e";
 export const GOLD = "#fbbf24";
+export const CRISIS_PROTOCOL_URL = "https://www.imotara.com/crisis-protocol";
 
 function Avatar({ letter, paid, size }: { letter: string; paid: boolean; size: number }) {
     return (
@@ -173,6 +175,13 @@ export default function TopSwitchBar({
                                 </Pressable>
                             );
                         })}
+                        {/* #344 ③ (owner 28 Dec, WA ESHB 2225 §5): the published crisis & self-harm protocol, opened inside the app */}
+                        <Pressable onPress={() => { setMenuOpen(false); void WebBrowser.openBrowserAsync(CRISIS_PROTOCOL_URL); }}
+                            accessibilityRole="link" accessibilityLabel={t.crisis} testID="topbar-menu-crisis-protocol"
+                            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderTopWidth: 0.5, borderTopColor: colors.border, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                            <Text style={{ fontSize: 20, width: 22, textAlign: "center" }}>🛟</Text>
+                            <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: colors.textPrimary }}>{t.crisis}</Text>
+                        </Pressable>
                     </Pressable>
                 </Pressable>
             </Modal>
