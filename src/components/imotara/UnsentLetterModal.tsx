@@ -85,7 +85,7 @@ export function UnsentLetterModal({ visible, colors, onStart, onCancel }: Props)
             </View>
             <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 20, lineHeight: 17 }}>
               Write to someone you can't or won't send to. Imotara will respond in their voice.{"\n"}
-              Stored locally — never synced unless you choose to.
+              Your letter stays on this device. It goes securely to our service only to write the reply, and is backed up only if you choose.
             </Text>
 
             {/* Recipient name */}

@@ -4370,7 +4370,7 @@ function SettingsScreenContent() {
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 6 }}>
                         Auto: tries cloud, falls back to local. Cloud: always uses cloud.
                         Local: device-only, nothing is sent externally.{"\n"}
-                        When cloud is used, your message text is sent to Imotara's servers to generate a reply. No account info, device ID, or personal data is attached. Local mode keeps everything on-device — nothing is sent externally.
+                        In cloud mode, your message goes securely to Imotara's servers to write the reply, with your sign-in and the name and age range you chose (if any) so the reply fits you. It is never used for ads or sold. Local mode keeps everything on your device.
                     </Text>
 
                     {!canUseCloudReplies ? (

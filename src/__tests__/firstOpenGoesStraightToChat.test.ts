@@ -50,6 +50,8 @@ describe("wiring", () => {
     it("the privacy tip says what is counted, and never claims 'zero analytics'", () => {
         const tips = readFileSync("src/data/featureTips.ts", "utf8");
         expect(tips).not.toMatch(/collects zero analytics/);
-        expect(tips).toMatch(/We only count how many replies you use, to apply your daily limit — never what you write\./);
+        // #340 (owner 28 Dec): the anonymous visit totals are named too — 'only replies' was incomplete.
+        expect(tips).toMatch(/We count your replies for the daily limit and keep anonymous visit totals — never what you write\./);
+        expect(tips).not.toMatch(/We only count/);
     });
 });
