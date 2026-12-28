@@ -131,13 +131,9 @@ export default function ConsentGate({ lang, countryCode, onAccepted, surface }: 
                         <View style={styles.rule} />
 
                         <View style={styles.inner}>
-                            <View style={styles.haloWrap}>
-                                <View style={styles.halo}>
-                                    <Text style={styles.heart}>💛</Text>
-                                </View>
-                            </View>
-
-                            <Text style={styles.title}>{copy.title}</Text>
+                            {/* #356 (owner 28 Dec 2026, mock-up B): the 💛 sits beside the title, so Continue
+                                shows without scrolling on nearly every phone. Every line is kept. */}
+                            <Text style={styles.title}><Text style={styles.heart}>💛</Text> {copy.title}</Text>
 
                             {/* The warm line leads: what Imotara IS comes before what
                                 it is not, so the first thing someone in distress reads
@@ -149,9 +145,9 @@ export default function ConsentGate({ lang, countryCode, onAccepted, surface }: 
 
                             {/* The disclaimer. ⛔ Demoted in WEIGHT only — still
                                 explicit, still above the fold. */}
-                            <Text style={styles.disclaimer}>{copy.body}</Text>
-                            {/* Who writes the replies — said once, here (owner, 6 Nov 2026) */}
-                            <Text style={[styles.disclaimer, { marginTop: 4 }]}>{copy.software}</Text>
+                            {/* Who writes the replies — said once, here (owner, 6 Nov 2026). #356: one paragraph
+                                with the disclaimer (both lines kept, no gap between them). */}
+                            <Text style={styles.disclaimer}>{copy.body} {copy.software}</Text>
 
                             <View
                                 style={[
@@ -225,8 +221,9 @@ const makeStyles = (c: ReturnType<typeof useColors>) =>
         scrollInner: {
             flexGrow: 1,
             justifyContent: "center",
-            paddingHorizontal: 16,
-            paddingVertical: 28,
+            // #356 (owner 28 Dec 2026, mock-up B): tighter spacing only — every line kept.
+            paddingHorizontal: 10,
+            paddingVertical: 8,
         },
         card: {
             borderRadius: 24,
@@ -236,52 +233,43 @@ const makeStyles = (c: ReturnType<typeof useColors>) =>
             borderColor: c.border,
         },
         rule: { height: 3, backgroundColor: c.primary },
-        inner: { paddingHorizontal: 24, paddingTop: 26, paddingBottom: 22 },
-        haloWrap: { alignItems: "center", marginBottom: 16 },
-        halo: {
-            width: 60,
-            height: 60,
-            borderRadius: 30,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: c.primaryTint,
-        },
-        heart: { fontSize: 27 },
+        inner: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+        heart: { fontSize: 22 },
         title: {
             fontSize: 21,
             fontWeight: "600",
             color: c.textPrimary,
             textAlign: "center",
-            marginBottom: 10,
+            marginBottom: 4,
             lineHeight: 28,
         },
         warm: {
-            fontSize: 15.5,
+            fontSize: 15,
             color: c.textPrimary,
             textAlign: "center",
-            lineHeight: 24,
-            marginBottom: 12,
+            lineHeight: 20,
+            marginBottom: 6,
         },
         different: {
             fontSize: 14,
             fontWeight: "500",
             color: c.primary,
             textAlign: "center",
-            lineHeight: 21,
-            marginBottom: 12,
+            lineHeight: 18,
+            marginBottom: 6,
         },
         disclaimer: {
             fontSize: 12.5,
             color: c.textSecondary,
             textAlign: "center",
-            lineHeight: 19,
-            marginBottom: 18,
+            lineHeight: 17,
+            marginBottom: 10,
         },
         emergency: {
             borderRadius: 14,
             paddingHorizontal: 14,
-            paddingVertical: 12,
-            marginBottom: 20,
+            paddingVertical: 8,
+            marginBottom: 10,
             backgroundColor: c.emotionAnxious,
         },
         // ⛔ The accent rule sits on the reading-start edge, which flips for
@@ -290,14 +278,14 @@ const makeStyles = (c: ReturnType<typeof useColors>) =>
         // bug 1.5.8 fixed for the crisis card.
         emergencyLtr: { borderLeftWidth: 3, borderLeftColor: c.warningStrong },
         emergencyRtl: { borderRightWidth: 3, borderRightColor: c.warningStrong },
-        emergencyLead: { fontSize: 13, color: c.textPrimary, lineHeight: 20 },
+        emergencyLead: { fontSize: 13, color: c.textPrimary, lineHeight: 18 },
         emergencyNums: {
             fontSize: 13,
             fontWeight: "600",
             color: c.warningStrong,
-            marginTop: 6,
+            marginTop: 2,
         },
-        agreeRow: { flexDirection: "row", alignItems: "flex-start", marginBottom: 20 },
+        agreeRow: { flexDirection: "row", alignItems: "flex-start", marginBottom: 12 },
         agreeRowRtl: { flexDirection: "row-reverse" },
         box: {
             width: 20,
@@ -312,11 +300,11 @@ const makeStyles = (c: ReturnType<typeof useColors>) =>
         },
         boxOn: { backgroundColor: c.primary, borderColor: c.primary },
         tick: { color: "#ffffff", fontSize: 13, fontWeight: "700", lineHeight: 16 },
-        agreeText: { flex: 1, fontSize: 13.5, color: c.textPrimary, lineHeight: 20 },
+        agreeText: { flex: 1, fontSize: 13.5, color: c.textPrimary, lineHeight: 18 },
         link: { color: c.primary, textDecorationLine: "underline" },
         cta: {
             borderRadius: 15,
-            paddingVertical: 14,
+            paddingVertical: 12,
             alignItems: "center",
             backgroundColor: c.primary,
         },
