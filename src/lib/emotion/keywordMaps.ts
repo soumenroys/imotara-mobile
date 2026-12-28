@@ -3,6 +3,7 @@
 // NOTE: Keep these additive and conservative to avoid false positives.
 
 import { escapeRegexLiteral } from "./regexUtils";
+import { isEatingDisorderRisk } from "../safety/eatingDisorder22";
 
 // --------------------------------------------------
 // Language routing hints (NOT emotion)
@@ -824,7 +825,8 @@ export function isCrisisTier2(text: string): boolean {
         CRISIS_TIER2_INDIC_LEGACY_REGEX.test(t) ||    // …its Indic Unicode set
         CRISIS_TIER2_ROMAN_LEGACY_REGEX.test(t) ||
         CRISIS_TIER2_COLLOQUIAL_REGEX.test(t) ||      // 25 Dec: everyday phrasings in 19 languages
-        CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX.test(t)   // 25 Dec night: everyday Banglish / Hinglish
+        CRISIS_TIER2_ROMAN_COLLOQUIAL_REGEX.test(t) || // 25 Dec night: everyday Banglish / Hinglish
+        isEatingDisorderRisk(t)                       // #344 ④ (owner 28 Dec): eating-disorder risk ⇒ the same card, 22 languages
     );
 }
 
