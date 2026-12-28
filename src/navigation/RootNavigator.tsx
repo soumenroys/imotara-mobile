@@ -18,6 +18,8 @@ import StarsScreen, { starsToken } from "../screens/stars/StarsScreen";
 import TopSwitchBar from "./TopSwitchBar";
 import { TopBarContext } from "./topBarModel";
 import { useStarsAllowed } from "../screens/stars/useStarsAllowed";
+import YogaScreen from "../screens/yoga/YogaScreen";
+import { useYogaAllowed } from "../screens/yoga/useYogaAllowed";
 import ConnectScreen from "../screens/connect/ConnectScreen";
 // lifecycle hook + history store
 import { useAppLifecycle } from "../hooks/useAppLifecycle";
@@ -172,6 +174,7 @@ export default function RootNavigator() {
     const { toneContext, setToneContext, setAnalysisMode, showConnect } = useSettings() as any;
     const { accessToken: starsAccess, anonymousAccessToken: starsGuest } = useAuth() as any;
     const starsAllowed = useStarsAllowed(starsToken(starsAccess ?? null, starsGuest ?? null));
+    const yogaAllowed = useYogaAllowed();
     // #354: phones use the top bar; TV keeps its bottom bar exactly as before.
     const phoneTopBar = !Platform.isTV;
     const { accessToken } = useAuth();
@@ -354,7 +357,7 @@ export default function RootNavigator() {
                     // #354 (owner 28 Dec 2026, design C): phones — no bottom bar; ☰ · Chat | Stars · person at the top.
                     tabBar={phoneTopBar ? (p) => (
                         <TopSwitchBar {...p} colors={colors} isDark={isDark} starsAllowed={starsAllowed}
-                            showConnect={!!showConnect} trendsBadge={trendsBadge} />
+                            showConnect={!!showConnect} trendsBadge={trendsBadge} showYoga={yogaAllowed} />
                     ) : undefined}
                     screenOptions={({ route }) => ({
                         ...(phoneTopBar ? { tabBarPosition: "top" as const, headerStatusBarHeight: 0 } : {}),
@@ -364,7 +367,7 @@ export default function RootNavigator() {
                             backgroundColor: colors.surfaceSoft, paddingLeft: insets.left, paddingRight: insets.right,
                             // #354: no bottom bar on phones any more ⇒ keep these clear of the home indicator / nav bar.
                             // (Chat and Connect handle the bottom edge themselves.)
-                            ...(phoneTopBar && ["History", "Trends", "Settings", "Stars"].includes(route.name) ? { paddingBottom: insets.bottom } : {}),
+                            ...(phoneTopBar && ["History", "Trends", "Settings", "Stars", "Yoga"].includes(route.name) ? { paddingBottom: insets.bottom } : {}),
                         },
                         headerStyle: {
                             backgroundColor: colors.background,
@@ -453,6 +456,12 @@ export default function RootNavigator() {
                             title: "Stars",
                             ...(starsAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
                         }}
+                    />
+                    {/* #358 (owner 28 Dec 2026): "Yoga & mudras" — reached from the phone ☰ menu only (never a tab button). */}
+                    <Tab.Screen
+                        name="Yoga"
+                        component={YogaScreen}
+                        options={{ headerShown: false, title: "Yoga", tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }}
                     />
                     <Tab.Screen
                         name="Connect"

@@ -23,11 +23,13 @@ export function topBarBottom(insetTop: number): number {
 
 export type MenuEntry = { route: string; label: string; icon: keyof typeof Ionicons.glyphMap; badge?: number };
 
-export function menuEntries(opts: { showConnect: boolean; trendsBadge: number; t?: TopBarStrings }): MenuEntry[] {
+/** #358: "Yoga & mudras" sits after Trends, only when the website says it is on (showYoga). */
+export function menuEntries(opts: { showConnect: boolean; trendsBadge: number; t?: TopBarStrings; showYoga?: boolean }): MenuEntry[] {
     const t = opts.t ?? topBarStrings("en");
     return [
         { route: "History", label: t.history, icon: "time-outline" },
         { route: "Trends", label: t.trends, icon: "bar-chart-outline", badge: opts.trendsBadge > 0 ? opts.trendsBadge : undefined },
+        ...(opts.showYoga ? [{ route: "Yoga", label: t.yoga, icon: "leaf-outline" as const }] : []),
         ...(opts.showConnect ? [{ route: "Connect", label: t.connect, icon: "people-outline" as const }] : []),
         { route: "Settings", label: t.settings, icon: "settings-outline" },
     ];

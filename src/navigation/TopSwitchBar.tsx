@@ -39,8 +39,8 @@ function Avatar({ letter, paid, size }: { letter: string; paid: boolean; size: n
 }
 
 export default function TopSwitchBar({
-    state, navigation, colors, isDark, starsAllowed, showConnect, trendsBadge,
-}: BottomTabBarProps & { colors: Colors; isDark: boolean; starsAllowed: boolean; showConnect: boolean; trendsBadge: number }) {
+    state, navigation, colors, isDark, starsAllowed, showConnect, trendsBadge, showYoga = false,
+}: BottomTabBarProps & { colors: Colors; isDark: boolean; starsAllowed: boolean; showConnect: boolean; trendsBadge: number; showYoga?: boolean }) {
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
     const narrow = width < 380;
@@ -55,7 +55,7 @@ export default function TopSwitchBar({
     const companionName = String(toneContext?.companion?.name ?? "").trim() || "Imotara";
     const current = state.routes[state.index]?.name;
     const go = (route: string) => { setMenuOpen(false); setCardOpen(false); if (route !== current) navigation.navigate(route as never); };
-    const entries = menuEntries({ showConnect, trendsBadge, t });
+    const entries = menuEntries({ showConnect, trendsBadge, t, showYoga });
     const menuActive = entries.some((e) => e.route === current);
     const iconBtn = { width: 40, height: 40, borderRadius: 20, alignItems: "center" as const, justifyContent: "center" as const };
     const signedIn = !!user;
