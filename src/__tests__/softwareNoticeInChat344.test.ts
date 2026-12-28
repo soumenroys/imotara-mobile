@@ -1,5 +1,5 @@
 // #344 (owner 28 Dec 2026, mock-up A; Washington ESHB 2225 from 1 Jan 2027): a quiet grey line in the
-// chat — "ⓘ You're talking with software, not a person." — at the start of each visit and again after
+// chat — "ⓘ Imotara is software, not a person." (or the person's own name for their companion) — at the start of each visit and again after
 // 3 hours of continued chat (1 hour if the person said 13–17). Phone, tablet and TV share ChatScreen.
 import fs from "fs";
 import path from "path";
@@ -28,5 +28,6 @@ describe("#344 software line in the app's chat", () => {
         expect(CHAT).toContain("isMinorAgeRange(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange)");
         expect(CHAT).toContain("softwareNoticeAt.has(index) && row ? <View>{renderSoftwareNotice()}{row}</View>");
         expect(CHAT).toContain('testID="software-notice"');
+        expect(CHAT).toContain("softwareNoticeText(softwareNoticeLang, effectiveCompanionName)");
     });
 });

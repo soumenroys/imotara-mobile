@@ -6059,7 +6059,7 @@ export default function ChatScreen() {
     const rtl = softwareNoticeIsRtl(softwareNoticeLang);
     return (
       <Text testID="software-notice" accessibilityRole="text" style={{ fontSize: Platform.isTV ? 18 : 12, lineHeight: Platform.isTV ? 26 : 17, color: colors.textSecondary, textAlign: "center", marginHorizontal: 24, marginTop: 6, marginBottom: 6, writingDirection: rtl ? "rtl" : "ltr" }}>
-        {"ⓘ "}{softwareNoticeText(softwareNoticeLang)}
+        {"ⓘ "}{softwareNoticeText(softwareNoticeLang, effectiveCompanionName)}
       </Text>
     );
   };
