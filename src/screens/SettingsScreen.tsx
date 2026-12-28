@@ -2535,7 +2535,7 @@ function SettingsScreenContent() {
                         Upgrade your plan
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                        Unlock unlimited replies, unlimited history, natural-sounding voices, and more.
+                        Unlock unlimited replies, unlimited history, your choice of voice, and more.
                     </Text>
                     <TouchableOpacity
                         onPress={() => setShowUpgradeSheet(true)}

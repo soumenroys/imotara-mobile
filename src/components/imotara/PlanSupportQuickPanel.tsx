@@ -223,7 +223,7 @@ export function PlanSupportQuickPanel({
               </Text>
             ) : isFree ? (
               <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                Upgrade for unlimited replies, unlimited history and natural-sounding voices.
+                Upgrade for unlimited replies, unlimited history and your choice of voice.
               </Text>
             ) : null}
           </Card>
@@ -237,7 +237,7 @@ export function PlanSupportQuickPanel({
                   Upgrade your plan
                 </Text>
                 <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                  Unlock unlimited replies, unlimited history, natural-sounding voices, and more.
+                  Unlock unlimited replies, unlimited history, your choice of voice, and more.
                 </Text>
                 <TouchableOpacity
                   onPress={() => setShowUpgrade(true)}

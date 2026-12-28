@@ -1254,9 +1254,9 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                                         "History search across dates",
                                         "Semantic history search",
                                         "Data export (JSON, CSV, PDF)",
-                                        "Advanced TTS — voice, speed & pitch",
-                                        "HD natural voices",
-                                        "Language-matched TTS voices",
+                                        // #357 (owner 28 Dec 2026): the natural HD voice and language-matched voices are
+                                        // free for everyone (VOICE_QUALITY_IS_TIER_BLIND) — Plus adds only the CHOICE.
+                                        "Choose your voice, speed & pitch",
                                         "Emotion trends & mood graphs",
                                         "Conversation insights",
                                         "Weekly emotional summary",
