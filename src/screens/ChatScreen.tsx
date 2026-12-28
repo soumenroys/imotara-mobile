@@ -179,6 +179,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { topBarBottom, useScreenTopInset } from "../navigation/topBarModel";
 import { registerChatActions, setChatTipsWaiting } from "../navigation/chatBridge";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
+import { isMinorAgeRange, softwareNoticeBefore, softwareNoticeIsRtl, softwareNoticeText } from "../lib/legal/softwareNotice";
 
 // Message-action touch target.
 //
@@ -6040,6 +6041,28 @@ export default function ChatScreen() {
     drafting,
   }), [welcomeBack, pastFirstDay, messages, drafting]);
   const listMessages = useMemo(() => phoneVisibleMessages(displayMessages, chatCard), [displayMessages, chatCard]);
+  // #344 (owner 28 Dec 2026, mock-up A; Washington ESHB 2225 from 1 Jan 2027): a quiet grey line —
+  // "ⓘ You're talking with software, not a person." — above the first message of each visit and again
+  // after 3 hours of continued chat (1 hour if the person said 13–17). Phone, tablet and TV alike.
+  const softwareNoticeMinor = isMinorAgeRange(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange);
+  const softwareNoticeAt = useMemo(
+    () => softwareNoticeBefore(listMessages.map((m) => m.timestamp), softwareNoticeMinor),
+    [listMessages, softwareNoticeMinor],
+  );
+  const softwareNoticeLang = useMemo(() => {
+    const pref = toneContext?.user?.preferredLang;
+    if (pref && pref !== "auto") return String(pref);
+    const lastUser = [...listMessages].reverse().find((m) => m.from === "user")?.text ?? "";
+    return lastUser ? detectLangFromScript(lastUser) : "en";
+  }, [listMessages, toneContext?.user?.preferredLang]);
+  const renderSoftwareNotice = (): React.ReactNode => {
+    const rtl = softwareNoticeIsRtl(softwareNoticeLang);
+    return (
+      <Text testID="software-notice" accessibilityRole="text" style={{ fontSize: Platform.isTV ? 18 : 12, lineHeight: Platform.isTV ? 26 : 17, color: colors.textSecondary, textAlign: "center", marginHorizontal: 24, marginTop: 6, marginBottom: 6, writingDirection: rtl ? "rtl" : "ltr" }}>
+        {"ⓘ "}{softwareNoticeText(softwareNoticeLang)}
+      </Text>
+    );
+  };
 
   // #335: the step under the newest reply appears seconds AFTER the reply (its own request, and only once the
   // reply's voice is done) — past the reply's scroll. TV test (27 Dec): drawn below the visible list, unseen.
@@ -6833,6 +6856,7 @@ export default function ChatScreen() {
           data={listMessages}
           keyExtractor={(item) => item.id}
           renderItem={({ item: message, index }) => {
+            const row = ((): React.ReactNode => {
             const prevMsg = index > 0 ? listMessages[index - 1] ?? null : null;
             const prevPrevMsg = index > 1 ? listMessages[index - 2] ?? null : null;
             if (message.isExitQuestion) {
@@ -6952,7 +6976,10 @@ export default function ChatScreen() {
               )}
               isDarkTheme={isDark}
             />
-          );}}
+          );})();
+            // #344: the software line sits above the first row of a visit and again after 3 h (1 h if 13–17).
+            return softwareNoticeAt.has(index) && row ? <View>{renderSoftwareNotice()}{row}</View> : <>{row}</>;
+          }}
           initialNumToRender={15}
           maxToRenderPerBatch={8}
           windowSize={10}
@@ -6985,6 +7012,8 @@ export default function ChatScreen() {
           )}
           {messages.length === 0 && initialLoadDone && (
             <View style={{ paddingTop: 24, paddingBottom: 16 }}>
+              {/* #344: an empty chat is the start of a conversation ⇒ the software line shows here too. */}
+              {renderSoftwareNotice()}
               {/* 👋 The companion speaks first — one warm question in the person's own
                   language, instead of grey English text ⇒ lib/welcome/warmWelcome.
                   ⛔ Display only: never saved to History, never sent to the model. */}
