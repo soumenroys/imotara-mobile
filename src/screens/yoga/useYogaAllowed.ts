@@ -1,12 +1,14 @@
 // #358 (owner 28 Dec 2026: free, ☰ menu, voice guided): "Yoga & mudras" shows in the phone ☰ menu only when
 // the website says it is switched on (/api/yoga/on → { on: true }), exactly like the website's ☰ row.
-// Asking sends no personal data and never makes a guest account (#352). Phones only: TV keeps its bottom bar.
+// Asking sends no personal data and never makes a guest account (#352).
+// Owner 29 Dec 2026 (option A): TV too — there it is a "Yoga" tab in the TV bottom bar (next to Stars).
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { buildApiUrl } from "../../config/api";
 
-export function yogaMenuPossible(isTV: boolean = Platform.isTV === true): boolean {
-    return !isTV;
+/** Phones and iPad: the ☰ row. TV: a tab in the bottom bar. Both follow the website's switch. */
+export function yogaMenuPossible(_isTV: boolean = Platform.isTV === true): boolean {
+    return true;
 }
 
 export function isYogaOnReply(body: unknown): boolean {

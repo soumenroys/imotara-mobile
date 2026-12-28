@@ -46,9 +46,20 @@ describe("the Yoga page", () => {
         expect(isYogaOnReply({ on: "true" })).toBe(false);
         expect(isYogaOnReply(null)).toBe(false);
     });
-    it("is a phone ☰ row only (TV keeps its bottom bar)", () => {
+    it("phones/iPad (☰ row) and TV (bottom-bar tab, owner 29 Dec option A) both follow the switch", () => {
         expect(yogaMenuPossible(false)).toBe(true);
-        expect(yogaMenuPossible(true)).toBe(false);
+        expect(yogaMenuPossible(true)).toBe(true);
+    });
+    it("TV opens the TV layout of the page (tv=1), phones never do", () => {
+        expect(yogaPageUrl("bn", true)).toBe(`${ORIGIN}/embed/yoga?lang=bn&tv=1`);
+        expect(yogaPageUrl(undefined, true)).toBe(`${ORIGIN}/embed/yoga?tv=1`);
+        expect(yogaPageUrl("bn", false)).toBe(`${ORIGIN}/embed/yoga?lang=bn`);
+    });
+    it("accepts the TV mic and leave events, with a safe language code", () => {
+        expect(parseYogaEvent('{"type":"voice","lang":"BN"}')).toEqual({ type: "voice", lang: "bn" });
+        expect(parseYogaEvent('{"type":"voice","lang":"<x>"}')).toEqual({ type: "voice", lang: "en" });
+        expect(parseYogaEvent('{"type":"voiceStop"}')).toEqual({ type: "voiceStop" });
+        expect(parseYogaEvent('{"type":"leave"}')).toEqual({ type: "leave" });
     });
 });
 
@@ -80,9 +91,14 @@ describe("the ☰ row", () => {
 describe("wiring", () => {
     const nav = strip(read("navigation/RootNavigator.tsx"));
     const screen = strip(read("screens/yoga/YogaScreen.tsx"));
-    it("the Yoga screen is registered but never a tab button", () => {
-        expect(nav).toMatch(/name="Yoga"[\s\S]{0,80}component=\{YogaScreen\}[\s\S]{0,200}tabBarButton: \(\) => null/);
+    it("the Yoga screen is a tab button only on TV (when on); phones use the ☰ row", () => {
+        expect(nav).toMatch(/name="Yoga"[\s\S]{0,80}component=\{YogaScreen\}[\s\S]{0,200}Platform\.isTV && yogaAllowed \? \{\} : \{ tabBarButton: \(\) => null/);
         expect(nav).toMatch(/showYoga=\{yogaAllowed\}/);
+        expect(nav).toMatch(/route\.name === "Yoga"[\s\S]{0,80}leaf/);
+    });
+    it("TV: the remote's Back key goes to the page, and the mic is only used on TV", () => {
+        expect(screen).toMatch(/Platform\.isTV[\s\S]{0,40}\n[\s\S]{0,120}hardwareBackPress[\s\S]{0,60}type: "back"/);
+        expect(screen).toMatch(/e\.type === "voice" && Platform\.isTV/);
     });
     it("only our own /embed/ pages load inside, with the app's token injected (not in the address)", () => {
         expect(screen).toMatch(/isAllowedStarsUrl\(req\.url, origin\)/);

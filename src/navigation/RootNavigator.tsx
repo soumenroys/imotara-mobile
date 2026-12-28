@@ -140,6 +140,7 @@ const linking = {
             Trends: "trends",
             Settings: "settings",
             Connect: "connect",
+            Yoga: "yoga", // #358: the website has /yoga too (imotara://yoga · www.imotara.com/open/yoga)
         },
     },
 };
@@ -416,6 +417,8 @@ export default function RootNavigator() {
                                 iconName = focused ? "bar-chart" : "bar-chart-outline";
                             } else if (route.name === "Stars") {
                                 iconName = focused ? "sparkles" : "sparkles-outline";
+                            } else if (route.name === "Yoga") {
+                                iconName = focused ? "leaf" : "leaf-outline";
                             } else if (route.name === "Connect") {
                                 iconName = focused ? "people" : "people-outline";
                             } else {
@@ -457,11 +460,16 @@ export default function RootNavigator() {
                             ...(starsAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
                         }}
                     />
-                    {/* #358 (owner 28 Dec 2026): "Yoga & mudras" — reached from the phone ☰ menu only (never a tab button). */}
+                    {/* #358 (owner 28 Dec 2026): "Yoga & mudras" — phones/iPad reach it from the ☰ menu (never a tab button there).
+                        Owner 29 Dec 2026 (option A): on TV it is a tab in the bottom bar, after Stars, when the website switch is on. */}
                     <Tab.Screen
                         name="Yoga"
                         component={YogaScreen}
-                        options={{ headerShown: false, title: "Yoga", tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }}
+                        options={{
+                            headerShown: false,
+                            title: "Yoga",
+                            ...(Platform.isTV && yogaAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
+                        }}
                     />
                     <Tab.Screen
                         name="Connect"
