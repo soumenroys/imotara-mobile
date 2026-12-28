@@ -100,9 +100,14 @@ export function tokenPerson(token: string | null | undefined): string {
  * never the previous person's page, and never a reload that reuses the previous person's token.
  */
 export default function StarsScreen() {
-    const { accessToken, anonymousAccessToken } = useAuth() as any;
+    const { accessToken, anonymousAccessToken, ensureGuestToken } = useAuth() as any;
     const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
     const person = tokenPerson(token) || (token ? "unknown" : "none");
+    // #354 (owner 28 Dec): Stars shows for a first-time visitor too (no session yet). Opening Stars is a
+    // first use, like the first message or the mic: the guest identity is made HERE, never on app open (#352).
+    useFocusEffect(useCallback(() => {
+        if (!token && typeof ensureGuestToken === "function") ensureGuestToken().catch(() => {});
+    }, [token, ensureGuestToken]));
     return <StarsForOnePerson key={person} />;
 }
 

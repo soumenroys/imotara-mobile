@@ -13,9 +13,11 @@ export function starsTabPossible(_isTV: boolean = Platform.isTV === true): boole
 export function useStarsAllowed(token: string | null): boolean {
     const [ok, setOk] = useState(false);
     useEffect(() => {
-        if (!token || !starsTabPossible()) { setOk(false); return; }
+        if (!starsTabPossible()) { setOk(false); return; }
         let live = true;
-        fetch(buildApiUrl("/api/astro/access"), { headers: { Authorization: `Bearer ${token}` } })
+        // #354 (owner 28 Dec): asked with no session too (first-time visitor) — the server answers "on ⇒
+        // everyone" without one, exactly like the website; asking never makes a guest account (#352).
+        fetch(buildApiUrl("/api/astro/access"), token ? { headers: { Authorization: `Bearer ${token}` } } : {})
             .then((r) => { if (live) setOk(r.ok); })
             .catch(() => { if (live) setOk(false); });
         return () => { live = false; };
