@@ -77,7 +77,7 @@ import { appendOnce } from "../lib/chat/appendOnce";
 import { nextSpokenState, spokenFields, type SpokenState } from "../lib/chat/spokenTurn";
 import { syncDotState } from "../lib/chat/syncDot";
 import { chatSurfaceLang, moodGlimpseDisplay } from "../lib/chat/moodGlimpseText";
-import { isCheckInReminderEnabled, isSnoozed } from "../notifications/checkInReminder";
+import { isCheckInReminderEnabled, isSnoozed, setReminderAgeRange } from "../notifications/checkInReminder";
 import { useAuth } from "../auth/AuthContext";
 import { SignInPrompt } from "../auth/SignInPrompt";
 import { shouldOfferSignIn } from "../auth/signInTiming";
@@ -5211,7 +5211,8 @@ export default function ChatScreen() {
           //    A card under the reply; the reply itself is untouched ⇒ checkInInvite.
           const trailing: ChatMessage[] = [];
           // Owner 18 Dec 2026 (C): no card on the first day — the invite and the survey wait for day two.
-          if (!cloudQuotaHit && !inviteOfferedRef.current && pastFirstDayRef.current) {
+          // #344 ⑤ (WA ESHB 2225): no come-back invitation to anyone under 18.
+          if (!cloudQuotaHit && !inviteOfferedRef.current && pastFirstDayRef.current && !isMinorAgeRange(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange)) {
             try {
               const userTexts = [...messages.filter((m) => m.from === "user").map((m) => m.text ?? ""), trimmed];
               const offer = shouldOfferInvite({
@@ -6045,6 +6046,9 @@ export default function ChatScreen() {
   // "ⓘ You're talking with software, not a person." — above the first message of each visit and again
   // after 3 hours of continued chat (1 hour if the person said 13–17). Phone, tablet and TV alike.
   const softwareNoticeMinor = isMinorAgeRange(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange);
+  // #344 ⑤ (WA ESHB 2225): keep the reminders' under-18 flag in step with the age setting (cancels any scheduled
+  // reminder the moment someone says they are under 18).
+  useEffect(() => { void setReminderAgeRange(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange); }, [toneContext?.user?.ageTone, toneContext?.user?.ageRange]);
   const softwareNoticeAt = useMemo(
     () => softwareNoticeBefore(listMessages.map((m) => m.timestamp), softwareNoticeMinor),
     [listMessages, softwareNoticeMinor],

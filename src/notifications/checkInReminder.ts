@@ -122,6 +122,31 @@ export async function requestNotificationPermission(): Promise<boolean> {
  * investigation at device settings for an hour, while POST_NOTIFICATIONS had
  * been granted the whole time.
  */
+// #344 ⑤ (Washington ESHB 2225, owner 28 Dec 2026): no come-back reminders of any kind to anyone under 18 —
+// not the daily check-in, not the "we miss you" nudge. The chat keeps this flag in step with the age setting;
+// turning it on cancels anything already scheduled. (The website and the server push skip under-18s too.)
+const REMINDER_MINOR_KEY = "imotara.reminders.minor.v1";
+
+export function isMinorAgeForReminders(ageRange: unknown): boolean {
+    return ageRange === "13_17" || ageRange === "under_13" || ageRange === "under13";
+}
+
+export async function isReminderMinor(): Promise<boolean> {
+    try { return (await AsyncStorage.getItem(REMINDER_MINOR_KEY)) === "1"; } catch { return false; }
+}
+
+export async function setReminderAgeRange(ageRange: unknown): Promise<void> {
+    const minor = isMinorAgeForReminders(ageRange);
+    try {
+        if (minor) await AsyncStorage.setItem(REMINDER_MINOR_KEY, "1");
+        else await AsyncStorage.removeItem(REMINDER_MINOR_KEY);
+    } catch { /* non-critical */ }
+    if (minor) {
+        await cancelCheckInReminder().catch(() => {});
+        await cancelInactivityReminder().catch(() => {});
+    }
+}
+
 export type ReminderFailureReason = "unavailable" | "permission" | "failed";
 export type ReminderScheduleResult = { ok: true } | { ok: false; reason: ReminderFailureReason };
 
@@ -131,6 +156,8 @@ export async function scheduleCheckInReminderWithReason(
     sound = false,
     badge = false,
 ): Promise<ReminderScheduleResult> {
+    // #344 ⑤: never for someone under 18.
+    if (await isReminderMinor()) return { ok: false, reason: "unavailable" };
     const Notifications = getNotifications();
     if (!Notifications || Platform.OS === "web") return { ok: false, reason: "unavailable" };
 
@@ -657,6 +684,8 @@ export async function scheduleInactivityReminder(lastActivityTs: number, lang?: 
 
     const enabled = await isCheckInReminderEnabled();
     if (!enabled) return;
+    // #344 ⑤: no "we miss you" for someone under 18.
+    if (await isReminderMinor()) return;
     // Paused reminders mean NO nudges — this one included.
     if (await isSnoozed()) return;
 

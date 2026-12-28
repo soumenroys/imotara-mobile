@@ -54,6 +54,7 @@ import {
     cancelCheckInReminder,
     cancelInactivityReminder,
     setCompanionNameForReminders,
+    isMinorAgeForReminders,
     isCheckInReminderEnabled,
     getSnoozedUntil,
     snoozeCheckInReminder,
@@ -2727,7 +2728,8 @@ function SettingsScreenContent() {
                     </View>
                 </AppSurface>
 
-                {/* Daily check-in reminder */}
+                {/* Daily check-in reminder — #344 ⑤ (WA ESHB 2225): hidden under 18; no come-back reminders are sent to them */}
+                {!isMinorAgeForReminders(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange) && (
                 <View ref={itemRef("checkin_reminder")} collapsable={false}>
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: reminderEnabled ? 12 : 0 }}>
@@ -2906,6 +2908,7 @@ function SettingsScreenContent() {
                     )}
                 </AppSurface>
                 </View>
+                )}
 
 
                 {/* V-1 + V-2 + V-3 + M-1 + M-3: Voice & memory settings */}

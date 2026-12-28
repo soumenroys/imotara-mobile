@@ -51,7 +51,7 @@ describe("the rules (same as the website)", () => {
 
 describe("the chat screen", () => {
     it("C — the invite and the survey are not offered on day one", () => {
-        expect(chat).toMatch(/if \(!cloudQuotaHit && !inviteOfferedRef\.current && pastFirstDayRef\.current\) \{/);
+        expect(chat).toMatch(/if \(!cloudQuotaHit && !inviteOfferedRef\.current && pastFirstDayRef\.current(?: && [^{]+)?\) \{/);
         expect(chat).toMatch(/!handsfreeRef\.current && !exitAskedRef\.current && pastFirstDayRef\.current\) \{/);
     });
     it("A · B — one card; the welcome card only as that card; invite/survey removed on send", () => {
