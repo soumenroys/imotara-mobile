@@ -1,5 +1,5 @@
 // #344 (owner 28 Dec 2026, mock-up A): a quiet grey line inside the chat —
-// "ⓘ Imotara is software, not a person." — at the start of each conversation and again
+// "ⓘ Just so you know: Imotara isn't a person. …" (option B, 29 Dec) — at the start of each conversation and again
 // after 3 hours of continued chat (1 hour when the person said they are 13–17).
 //
 // Why: Washington ESHB 2225 (ch. 168, Laws of 2026, in force 1 Jan 2027) requires a clear notice that a
@@ -16,33 +16,36 @@ export const ADULT_REPEAT_MS = 3 * 60 * 60 * 1000;
 /** At least this often for a person who said they are 13–17. */
 export const MINOR_REPEAT_MS = 60 * 60 * 1000;
 
-// 🔑 Owner 28 Dec 2026: "Imotara is software, not a person." — names the companion AND says it is software
-// (the law asks for both: "artificially generated" and "not human"). {name} = the person's own name for
-// their companion when they set one, else Imotara in the language's own script. Every template keeps the
-// name in the plain (nominative) form so any name fits; Hebrew avoids a gendered verb.
+// 🔑 Owner 28 Dec 2026 chose "Imotara is software, not a person."; 🔑 29 Dec 2026 changed it to the gentler
+// option B (mock-up of 4): "Just so you know: Imotara isn't a person. It's a companion made of software, built
+// with care to listen to you." Both facts the law asks for stay in plain words — not a person ("not human") and
+// made of software ("artificially generated"). {name} = the person's own name for their companion when they
+// set one, else Imotara in the language's own script. Every template keeps the name in the plain (nominative)
+// form so any name fits, and avoids a second-person pronoun where the language has tú/usted-type forms (the
+// replies mirror the person's own form; this fixed line stays neutral). Hebrew avoids a gendered verb.
 export const SOFTWARE_NOTICE_BY_LANG: Record<string, string> = {
-    en: "{name} is software, not a person.",
-    hi: "{name} एक सॉफ़्टवेयर है, कोई इंसान नहीं।",
-    mr: "{name} हे सॉफ्टवेअर आहे, माणूस नाही.",
-    bn: "{name} একটি সফটওয়্যার, কোনো মানুষ নয়।",
-    ta: "{name} ஒரு மென்பொருள், மனிதர் அல்ல.",
-    te: "{name} ఒక సాఫ్ట్‌వేర్, మనిషి కాదు.",
-    kn: "{name} ಒಂದು ಸಾಫ್ಟ್‌ವೇರ್, ಮನುಷ್ಯರಲ್ಲ.",
-    ml: "{name} ഒരു സോഫ്റ്റ്‌വെയറാണ്, മനുഷ്യനല്ല.",
-    gu: "{name} એક સોફ્ટવેર છે, કોઈ માણસ નહીં.",
-    pa: "{name} ਇੱਕ ਸਾਫ਼ਟਵੇਅਰ ਹੈ, ਕੋਈ ਇਨਸਾਨ ਨਹੀਂ।",
-    or: "{name} ଏକ ସଫ୍ଟୱେୟାର, କୌଣସି ମଣିଷ ନୁହେଁ।",
-    he: "{name} — תוכנה, לא בן אדם.",
-    ar: "{name} برنامج حاسوبي، وليس إنسانًا.",
-    de: "{name} ist eine Software, kein Mensch.",
-    ja: "{name}はソフトウェアで、人間ではありません。",
-    ur: "{name} ایک سافٹ ویئر ہے، کوئی انسان نہیں۔",
-    es: "{name} es un software, no una persona.",
-    fr: "{name} est un logiciel, pas une personne.",
-    pt: "{name} é um software, não uma pessoa.",
-    ru: "{name} — это программа, а не человек.",
-    zh: "{name}是软件，不是真人。",
-    id: "{name} adalah perangkat lunak, bukan manusia.",
+    en: "Just so you know: {name} isn't a person. It's a companion made of software, built with care to listen to you.",
+    hi: "बस इतना बता दें: {name} इंसान नहीं है — यह ध्यान से बनाया गया एक सॉफ़्टवेयर साथी है, सुनने के लिए।",
+    mr: "एवढंच सांगायचं: {name} माणूस नाही — काळजीपूर्वक बनवलेला हा एक सॉफ्टवेअर सोबती आहे, ऐकण्यासाठीच.",
+    bn: "জানিয়ে রাখি: {name} মানুষ নয় — যত্ন নিয়ে তৈরি একটি সফটওয়্যার সঙ্গী, শোনার জন্যই।",
+    ta: "ஒன்று சொல்லிவிடுகிறோம்: {name} மனிதர் அல்ல — கேட்பதற்காகவே அக்கறையுடன் உருவாக்கப்பட்ட ஒரு மென்பொருள் துணை.",
+    te: "ఒక్క మాట: {name} మనిషి కాదు — వినడానికే శ్రద్ధగా తయారుచేసిన ఒక సాఫ్ట్‌వేర్ తోడు.",
+    kn: "ಒಂದು ಮಾತು: {name} ಮನುಷ್ಯರಲ್ಲ — ಕೇಳಿಸಿಕೊಳ್ಳಲೆಂದೇ ಕಾಳಜಿಯಿಂದ ರೂಪಿಸಿದ ಒಂದು ಸಾಫ್ಟ್‌ವೇರ್ ಜೊತೆಗಾರ.",
+    ml: "ഒരു കാര്യം അറിയിക്കട്ടെ: {name} മനുഷ്യനല്ല — കേൾക്കാൻ വേണ്ടി ശ്രദ്ധയോടെ ഉണ്ടാക്കിയ ഒരു സോഫ്റ്റ്‌വെയർ കൂട്ടാണ്.",
+    gu: "બસ એટલું જણાવી દઈએ: {name} માણસ નથી — સાંભળવા માટે કાળજીથી બનાવેલો એક સોફ્ટવેર સાથી છે.",
+    pa: "ਬੱਸ ਇੰਨਾ ਦੱਸ ਦੇਈਏ: {name} ਇਨਸਾਨ ਨਹੀਂ ਹੈ — ਇਹ ਧਿਆਨ ਨਾਲ ਬਣਾਇਆ ਗਿਆ ਇੱਕ ਸਾਫ਼ਟਵੇਅਰ ਸਾਥੀ ਹੈ, ਸੁਣਨ ਲਈ।",
+    or: "ଜଣାଇ ରଖୁଛୁ: {name} ମଣିଷ ନୁହେଁ — ଶୁଣିବା ପାଇଁ ଯତ୍ନର ସହ ତିଆରି ଏକ ସଫ୍ଟୱେୟାର ସାଥୀ।",
+    he: "רק לידיעתכם: {name} — לא בן אדם, אלא תוכנה מלווה שנוצרה בקפידה כדי להקשיב.",
+    ar: "للعلم فقط: {name} ليس إنسانًا — بل رفيق مصنوع من البرمجيات، صُمّم بعناية ليُصغي.",
+    de: "Kurz zur Info: {name} ist kein Mensch, sondern ein Begleiter aus Software – mit Sorgfalt gemacht, um zuzuhören.",
+    ja: "お伝えしておきます：{name}は人間ではありません。話を聴くために心を込めてつくられた、ソフトウェアの相棒です。",
+    ur: "بس اتنا بتا دیں: {name} انسان نہیں ہے — یہ توجہ سے بنایا گیا ایک سافٹ ویئر ساتھی ہے، سننے کے لیے۔",
+    es: "Un aviso: {name} no es una persona. Es un compañero hecho de software, creado con cuidado para escuchar.",
+    fr: "Pour info : {name} n'est pas une personne. C'est un compagnon fait de logiciel, conçu avec soin pour écouter.",
+    pt: "Um aviso: {name} não é uma pessoa. É um companheiro feito de software, criado com cuidado para ouvir.",
+    ru: "Небольшое уточнение: {name} — не человек. Это программа-собеседник, бережно созданная, чтобы слушать.",
+    zh: "提醒一下：{name}不是真人，而是一个用心打造、专门倾听的软件伙伴。",
+    id: "Sekadar info: {name} bukan manusia. Ini teman dari perangkat lunak, dibuat dengan sepenuh hati untuk mendengarkan.",
 };
 
 /** "Imotara" as each language writes it (same spelling as the welcome screen's title). */

@@ -1,5 +1,5 @@
 // #344 (owner 28 Dec 2026, mock-up A; Washington ESHB 2225 from 1 Jan 2027): a quiet grey line in the
-// chat — "ⓘ Imotara is software, not a person." (or the person's own name for their companion) — at the start of each visit and again after
+// chat — "ⓘ Just so you know: Imotara isn't a person. …" (option B, 29 Dec) (or the person's own name for their companion) — at the start of each visit and again after
 // 3 hours of continued chat (1 hour if the person said 13–17). Phone, tablet and TV share ChatScreen.
 import fs from "fs";
 import path from "path";
