@@ -33,6 +33,7 @@ import {
 import type { Purchase, Product, ProductSubscription } from "expo-iap";
 import { readStorePricing, introNote, storePaidPrice, androidOfferToken, iosSubscriptionGroup } from "../../payments/storePricing";
 import { storeSkuFor } from "../../payments/upgradePlans";
+import { appleAccountTokenFor } from "../../payments/appleAccountToken";
 import {
     classifyAndroidVerifyResponse,
     isPendingPurchase,
@@ -212,6 +213,8 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
     // hot path — Supabase's lock manager blocks concurrent getSession/refreshSession
     // calls, which would cause the spinner to hang indefinitely.
     const accessTokenRef = useRef<string | null>(null);
+    // #361: the signed-in account's id, sent to Apple as appAccountToken (see appleAccountToken.ts).
+    const userIdRef = useRef<string | null>(null);
     // #44: the latest store-product lookup, for onPurchaseSuccess (captured inside useIAP).
     const storeProductRef = useRef<(sku: string) => unknown>(() => undefined);
     const purchaseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -266,6 +269,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             setIsSignedIn(isRealAccount(session));
             isSignedInRef.current = isRealAccount(session);
             accessTokenRef.current = isRealAccount(session) ? session!.access_token : null;
+            userIdRef.current = isRealAccount(session) ? session!.user?.id ?? null : null;
 
             // Read the freshest tier from AsyncStorage — avoids the stale React state
             // in HistoryContext when SettingsContext has already written a newer tier.
@@ -286,6 +290,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             setIsSignedIn(isRealAccount(session));
             isSignedInRef.current = isRealAccount(session);
             accessTokenRef.current = isRealAccount(session) ? session!.access_token : null;
+            userIdRef.current = isRealAccount(session) ? session!.user?.id ?? null : null;
             setUserEmail(session?.user?.email);
         });
         return () => subscription.unsubscribe();
@@ -721,7 +726,8 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             );
         }, PURCHASE_TIMEOUT_MS);
         try {
-            await requestPurchase({ type, request: { apple: { sku } } });
+            const appAccountToken = appleAccountTokenFor(userIdRef.current);
+            await requestPurchase({ type, request: { apple: { sku, ...(appAccountToken ? { appAccountToken } : {}) } } });
         } catch (err: any) {
             if (purchaseTimeoutRef.current) { clearTimeout(purchaseTimeoutRef.current); purchaseTimeoutRef.current = null; }
             setPurchasing(null);
