@@ -53,6 +53,8 @@ yarn-error.*
 # Imotara: credentials & service accounts (NEVER COMMIT)
 # --------------------------------------------------
 *.json
+# #364 screen words (translations, no secrets) are repo content
+!src/lib/lang/screenText/**/*.json
 imotara-play-*.json
 *.keystore
 
