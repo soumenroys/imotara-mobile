@@ -45,6 +45,7 @@ import { useColors, useTheme } from "../theme/ThemeContext";
 import type { ColorPalette } from "../theme/colors";
 import { chatBackdrop } from "../theme/chatBackdrop";
 import { concreteLang, transcriptionLangHint, resolveReplyLang, callImotaraAI, streamChatReply, detectLangFromScript } from "../api/aiClient";
+import { newMessageId } from "../lib/chat/messageId";
 import { getInviteState, shouldOfferInvite } from "../notifications/checkInInvite";
 import { askForRating, getRatingState, shouldAskForRating } from "../feedback/ratingPrompt";
 import { warmWelcomeText } from "../lib/welcome/warmWelcome";
@@ -4711,7 +4712,11 @@ export default function ChatScreen() {
           const sendToken = wantsCloud && !isDefinitelyOffline() ? await guestTokenNow() : currentGuestToken();
 
           // Build shared payload for both streaming and non-streaming paths
+          // #361 tokens: ONE id for this message — the stream, the retry and the /api/respond fallback
+          // all send it, so the server charges this message once.
+          const sendMessageId = newMessageId();
           const cloudPayload: Record<string, unknown> = {
+            messageId: sendMessageId,
             messages: [
               ...(toneContext?.user?.name?.trim()
                 ? [{ role: "system", content: `The user's preferred name is: ${toneContext.user.name.trim()}. Use it naturally — not every line.` }]
@@ -4870,6 +4875,7 @@ export default function ChatScreen() {
 
               // Fallback: full non-streaming call
               remote = await callImotaraAI(aiMessage, {
+                messageId: sendMessageId, // #361: same id as the stream above
                 toneContext: toneContext ? {
                   ...toneContext,
                   user: toneContext.user ? { ...toneContext.user, ageTone: toneContext.user.ageTone ?? toneContext.user.ageRange } : undefined,

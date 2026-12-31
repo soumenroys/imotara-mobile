@@ -4,6 +4,7 @@
 // Returns a plain replyText + basic error info so ChatScreen can decide
 // whether to fallback to local version.
 
+import { newMessageId } from "../lib/chat/messageId";
 import { IMOTARA_API_BASE_URL } from "../config/api";
 import { debugLog, debugWarn } from "../config/debug";
 import { DEVANAGARI_LETTERS, devanagariLang } from "../lib/lang/devanagariHint";
@@ -198,6 +199,10 @@ type CallAIOptions = {
   // #229 (5 Dec 2026): only for a message that came from the mic / hands-free — see
   // lib/chat/spokenTurn.ts. Missing ⇒ the server replies exactly as before.
   spoken?: { spoken?: true; spokenTurn?: number };
+
+  // #361 tokens (31 Dec 2026): ONE id per message — the same on the stream, this call and the
+  // /api/respond fallback, so the server charges a message once. Missing ⇒ made here.
+  messageId?: string;
 };
 
 function normalizeToneContext(
@@ -980,6 +985,8 @@ export async function callImotaraAI(
 
     // ✅ Unique per-call requestId (helps the server avoid accidental dedupe / repeats)
     const requestId = `m_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    // #361: chat-reply and the /api/respond fallback below get the SAME message id (charged once).
+    const messageId = opts?.messageId || newMessageId();
 
     debugLog("[imotara] outbound request", {
       requestId,
@@ -1057,6 +1064,7 @@ export async function callImotaraAI(
         ...(toneContext?.companion?.name?.trim() ? { companionName: toneContext.companion.name.trim() } : {}),
         // response style — how the user wants Imotara to respond (comfort / reflect / motivate / advise)
         ...(toneContext?.user?.responseStyle ? { responseStyle: toneContext.user.responseStyle } : {}),
+        messageId, // #361
         // #17 (26 Nov 2026): see CallAIOptions.connectVisible
         connectVisible: opts?.connectVisible === true,
         // #229: see CallAIOptions.spoken
@@ -1153,6 +1161,7 @@ export async function callImotaraAI(
         },
         body: JSON.stringify({
           requestId,
+          messageId, // #361: never charged twice for one message
           message,
 
           ...(opts?.analysisMode ? { analysisMode: opts.analysisMode } : {}),
