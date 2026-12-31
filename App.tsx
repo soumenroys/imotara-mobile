@@ -21,6 +21,7 @@ import { AuthProvider } from "./src/auth/AuthContext";
 import EmailSignInSheet from "./src/auth/EmailSignInSheet";
 import TvPhoneSignIn from "./src/components/tv/TvPhoneSignIn";
 import TvAlertHost from "./src/components/tv/TvAlertHost";
+import TvPageHost from "./src/components/tv/TvPageHost";
 import Constants from "expo-constants";
 import * as Sentry from "@sentry/react-native";
 
@@ -155,6 +156,8 @@ function AppShell() {
           {Platform.isTV ? <TvPhoneSignIn /> : null}
           {/* #325: TV only — app questions with the main button focused for the remote */}
           {Platform.isTV ? <TvAlertHost /> : null}
+          {/* #368: TV only — Imotara pages (crisis & safety, privacy, terms) inside the app; the TV has no browser */}
+          {Platform.isTV ? <TvPageHost /> : null}
 
           <ThemedStatusBar />
           <AgeSignalTeenSync />

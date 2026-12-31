@@ -46,7 +46,7 @@ export type StarsPageEvent =
  *  else ⇒ none, the page's own default) — without it the page opened in English inside a Bengali app. */
 export function starsPageUrl(isTV: boolean = Platform.isTV === true, theme?: "light" | "dark", lang?: string | null): string {
     const l = String(lang ?? "").trim().toLowerCase();
-    const q = [isTV ? "tv=1" : "", /^[a-z]{2}$/.test(l) ? `lang=${l}` : "", !isTV && theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
+    const q = [isTV ? "tv=1" : "", /^[a-z]{2}$/.test(l) ? `lang=${l}` : "", theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
     return buildApiUrl(q ? `/embed/stars?${q}` : "/embed/stars");
 }
 

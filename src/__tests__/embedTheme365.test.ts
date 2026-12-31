@@ -27,7 +27,7 @@ describe("pages inside the app follow the app's light/dark", () => {
         expect(starsPageUrl(false, "dark")).toBe(`${O}/embed/stars?theme=dark`);
         // #367 check (owner 31 Dec 2026): Stars opened in English inside a Bengali app ⇒ it gets the app's language too
         expect(starsPageUrl(false, "light", "bn")).toBe(`${O}/embed/stars?lang=bn&theme=light`);
-        expect(starsPageUrl(true, "dark", "hi")).toBe(`${O}/embed/stars?tv=1&lang=hi`);
+        expect(starsPageUrl(true, "dark", "hi")).toBe(`${O}/embed/stars?tv=1&lang=hi&theme=dark`);
         expect(starsPageUrl(false, "dark", "auto")).toBe(`${O}/embed/stars?theme=dark`);
         expect(read("screens/stars/StarsScreen.tsx")).toMatch(/starsPageUrl\(Platform\.isTV === true, dark \? "dark" : "light", lang\), \[dark, lang\]/);
         // and the app's own heading above the page is in the app's language too (was English "Your stars")
@@ -35,10 +35,11 @@ describe("pages inside the app follow the app's light/dark", () => {
         expect(yogaPageUrl("bn", false, "light")).toBe(`${O}/embed/yoga?lang=bn&theme=light`);
         expect(storiesPageUrl("hi", false, "dark")).toBe(`${O}/embed/stories?lang=hi&theme=dark`);
     });
-    it("the TV is always dark (no theme in the address)", () => {
-        expect(starsPageUrl(true, "light")).toBe(`${O}/embed/stars?tv=1`);
-        expect(yogaPageUrl("bn", true, "light")).toBe(`${O}/embed/yoga?lang=bn&tv=1`);
-        expect(storiesPageUrl("bn", true, "light")).toBe(`${O}/embed/stories?lang=bn&tv=1`);
+    it("#368 the TV follows the app's light/dark too (owner 31 Dec 2026: light = everything light)", () => {
+        expect(starsPageUrl(true, "light")).toBe(`${O}/embed/stars?tv=1&theme=light`);
+        expect(starsPageUrl(true, "dark")).toBe(`${O}/embed/stars?tv=1&theme=dark`);
+        expect(yogaPageUrl("bn", true, "light")).toBe(`${O}/embed/yoga?lang=bn&tv=1&theme=light`);
+        expect(storiesPageUrl("bn", true, "light")).toBe(`${O}/embed/stories?lang=bn&tv=1&theme=light`);
     });
     it("each screen reads the app theme and rebuilds the page when it changes", () => {
         for (const f of ["screens/stars/StarsScreen.tsx", "screens/yoga/YogaScreen.tsx", "screens/stories/StoriesScreen.tsx"]) {

@@ -84,6 +84,7 @@ import { shouldOfferSignIn } from "../auth/signInTiming";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { useTvMicInput } from "../hooks/useTvMicInput";
 import { TvSidePanel, tvTalkPhase } from "../components/tv/TvSidePanel";
+import TvMenuPanel from "../components/tv/TvMenuPanel";
 import { useTvIdleClear } from "../hooks/useTvIdleClear";
 import { useTvApplyUpdate } from "../hooks/useTvApplyUpdate";
 import { TvVoiceFirst, type TvCrisis } from "../components/tv/TvVoiceFirst";
@@ -7921,9 +7922,45 @@ export default function ChatScreen() {
       </Modal>
       {/* ─────────────────────────────────────────────────────────────── */}
 
+      {/* #368 (owner 31 Dec 2026, "A · Same as website"): on the TV the ••• opens the website-style panel
+          (🌐 language · Explore tiles · Your space · Help & safety). Phones keep the list below. */}
+      {Platform.isTV ? (
+        <TvMenuPanel
+          visible={showHeaderMenu}
+          onClose={() => setShowHeaderMenu(false)}
+          current="Chat"
+          onNavigate={(route) => { if (route !== "Chat") navigation.navigate(route); }}
+          onBreathing={() => setTimeout(() => setBreathingVisible(true), 300)}
+          onUnsent={() => {
+            setTimeout(() => setUnsentLetterVisible(true), 300);
+            AsyncStorage.setItem(UNSENT_TRIED_KEY, "1").catch(() => {});
+            setShowUnsentHint(false);
+          }}
+          onShare={() => {
+            void tallyFunnel("share_menu_click");
+            const pref = toneContext?.user?.preferredLang;
+            setTimeout(() => { void shareImotara(pref && pref !== "auto" ? pref : "en"); }, 450);
+          }}
+          griefMode={griefMode}
+          onGrief={() => setGriefMode((v) => !v)}
+          signedIn={!!user}
+          onSignIn={() => navigation.navigate("Settings", { focus: TV_SIGNIN_FOCUS })}
+          onSignOut={() => appAlert(
+            "Sign out?",
+            "Cloud backup switches off when you sign out.",
+            [
+              { text: "Cancel", style: "cancel" },
+              { text: "Sign out", style: "destructive", onPress: () => { signOut().catch(() => {}); } },
+            ],
+          )}
+          planName={prettyTier(displayLicenseTier ?? "FREE")}
+          paid={String(displayLicenseTier ?? "FREE").toUpperCase() !== "FREE"}
+          onUpgrade={() => setTimeout(() => setShowUpgradeSheet(true), 350)}
+        />
+      ) : null}
       {/* ── Header overflow menu ─────────────────────────────────────── */}
       <Modal
-        visible={showHeaderMenu}
+        visible={showHeaderMenu && !Platform.isTV}
         transparent
         supportedOrientations={["portrait", "landscape"]}
         animationType="fade"

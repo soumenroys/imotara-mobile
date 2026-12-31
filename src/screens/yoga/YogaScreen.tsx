@@ -38,7 +38,7 @@ export type YogaPageEvent =
 export function yogaPageUrl(lang: string | null | undefined, isTV: boolean = Platform.isTV === true, theme?: "light" | "dark"): string {
     const l = String(lang ?? "").trim().toLowerCase();
     // Owner 31 Dec 2026: the page follows the APP's light/dark (never mixed); TV is always dark.
-    const q = [/^[a-z]{2}$/.test(l) ? `lang=${l}` : "", isTV ? "tv=1" : "", !isTV && theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
+    const q = [/^[a-z]{2}$/.test(l) ? `lang=${l}` : "", isTV ? "tv=1" : "", theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
     return buildApiUrl(q ? `/embed/yoga?${q}` : "/embed/yoga");
 }
 

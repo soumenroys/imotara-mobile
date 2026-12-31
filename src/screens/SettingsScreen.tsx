@@ -12,6 +12,7 @@ import IOSTipJar from "../components/imotara/IOSTipJar";
 import UpgradeSheet from "../components/imotara/UpgradeSheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
+import { openPage } from "../lib/tv/openPage";
 import * as FileSystem from "expo-file-system/legacy";
 import { appAlert } from "../lib/tv/appAlert";
 // Dynamic require so DevLauncher builds (without expo-sharing linked) don't crash at import time
@@ -2365,7 +2366,7 @@ function SettingsScreenContent() {
                 {/* Privacy Policy & Terms links — required by App Store guideline 5.1.1 */}
                 <View style={{ flexDirection: "row", marginBottom: 24, gap: 20 }}>
                     <TouchableOpacity
-                        onPress={() => WebBrowser.openBrowserAsync("https://imotara.com/privacy")}
+                        onPress={() => openPage("https://www.imotara.com/privacy")}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
                         <Text style={{ fontSize: 13, color: colors.primary, textDecorationLine: "underline" }}>
@@ -2373,7 +2374,7 @@ function SettingsScreenContent() {
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        onPress={() => WebBrowser.openBrowserAsync("https://imotara.com/terms")}
+                        onPress={() => openPage("https://www.imotara.com/terms")}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
                         <Text style={{ fontSize: 13, color: colors.primary, textDecorationLine: "underline" }}>
@@ -2702,7 +2703,8 @@ function SettingsScreenContent() {
                 </AppSurface>
                 )}
 
-                {/* Quick panel swipe gestures */}
+                {/* Quick panel swipe gestures — #368: not on the TV (a remote cannot swipe) */}
+                {!Platform.isTV && (
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "600", marginBottom: 2 }}>
                         {t.panelsTitle}
@@ -2747,6 +2749,7 @@ function SettingsScreenContent() {
                         />
                     </View>
                 </AppSurface>
+                )}
 
                 {/* Daily check-in reminder — #344 ⑤ (WA ESHB 2225): hidden under 18; no come-back reminders are sent to them */}
                 {!isMinorAgeForReminders(toneContext?.user?.ageTone ?? toneContext?.user?.ageRange) && (

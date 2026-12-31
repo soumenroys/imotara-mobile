@@ -23,6 +23,7 @@ import { useYogaAllowed } from "../screens/yoga/useYogaAllowed";
 import StoriesScreen from "../screens/stories/StoriesScreen";
 import { useStoriesAllowed } from "../screens/stories/useStoriesAllowed";
 import { menuStrings } from "./menuStrings";
+import { TvMenuFlagsContext } from "./tvMenuFlags";
 import { topBarStrings } from "./topBarStrings";
 import ConnectScreen from "../screens/connect/ConnectScreen";
 // lifecycle hook + history store
@@ -359,6 +360,8 @@ export default function RootNavigator() {
     return (
         <View style={{ flex: 1, backgroundColor: colors.surfaceSoft }}>
             <TopBarContext.Provider value={phoneTopBar}>
+            {/* #368: the TV ••• panel (chat screen) needs the same tile switches as the phone ☰ menu */}
+            <TvMenuFlagsContext.Provider value={{ starsAllowed, showYoga: yogaAllowed, showStories: storiesAllowed, showConnect: !!showConnect, trendsBadge }}>
             <NavigationContainer linking={linking} ref={navRef}
                 onReady={() => { if (pendingFamilyCall) { const id = pendingFamilyCall; pendingFamilyCall = null; openFamilyCall(id); } }}>
                 <Tab.Navigator
@@ -511,6 +514,7 @@ export default function RootNavigator() {
                     />
                 </Tab.Navigator>
             </NavigationContainer>
+            </TvMenuFlagsContext.Provider>
             </TopBarContext.Provider>
 
             <OnboardingModal
