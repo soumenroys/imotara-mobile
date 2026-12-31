@@ -19,6 +19,8 @@ describe("#344 software line in the app's chat", () => {
         const steady = Array.from({ length: 25 }, (_, i) => i * 10 * MIN);
         expect([...softwareNoticeBefore(steady, false)]).toEqual([0, 18]);
         expect([...softwareNoticeBefore(steady, true)]).toEqual([0, 6, 12, 18, 24]);
+        // #370 (owner 31 Dec 2026, "Minimum"): only the latest visit carries the line
+        expect([...softwareNoticeBefore([0, 2 * 3600_000, 5 * 3600_000], false)]).toEqual([2]);
         expect(isMinorAgeRange("13_17")).toBe(true);
         expect(isMinorAgeRange("prefer_not")).toBe(false);
     });

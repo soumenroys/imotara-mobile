@@ -76,8 +76,10 @@ export function isMinorAgeRange(ageRange?: string | null): boolean {
 
 /**
  * Which messages get the line just above them. `times` = each shown message's time (ms), oldest first.
- * The first message always gets it; so does the first message after a quiet gap (a new visit), and the
- * first message once the repeat time has passed since the last line.
+ * A visit starts at the first message and at the first message after a quiet gap. The line goes above the
+ * first message of the CURRENT (latest) visit, and again once the repeat time has passed since the last
+ * line inside that visit. #370 (owner 31 Dec 2026, "Minimum"): lines from older visits are not drawn —
+ * WA ESHB 2225 asks for the notice at the start of an interaction and every 3 h (1 h for a minor), no more.
  */
 export function softwareNoticeBefore(times: readonly number[], minor: boolean): Set<number> {
     const repeat = minor ? MINOR_REPEAT_MS : ADULT_REPEAT_MS;
@@ -86,7 +88,11 @@ export function softwareNoticeBefore(times: readonly number[], minor: boolean): 
     let lastNotice = Number.NEGATIVE_INFINITY;
     times.forEach((raw, i) => {
         const t = Number.isFinite(raw) ? raw : prev;
-        if (i === 0 || t - prev >= NEW_INTERACTION_GAP_MS || t - lastNotice >= repeat) {
+        if (i === 0 || t - prev >= NEW_INTERACTION_GAP_MS) {
+            out.clear(); // a new visit: older visits' lines are not shown
+            out.add(i);
+            lastNotice = t;
+        } else if (t - lastNotice >= repeat) {
             out.add(i);
             lastNotice = t;
         }
