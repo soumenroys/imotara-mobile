@@ -24,7 +24,7 @@ import { langSheetStrings } from "./langSheetStrings";
 
 import { TOP_BAR_HEIGHT, exploreTiles, menuEntries, switchEntries, type ExploreTile } from "./topBarModel";
 
-type Colors = { background: string; surfaceSoft: string; border: string; primary: string; textPrimary: string; textSecondary: string };
+type Colors = { background: string; surfaceSoft: string; border: string; primary: string; onPrimary: string; textPrimary: string; textSecondary: string };
 
 // Colours from the approved mock-up (acct354 · A): filled indigo letter circle, green ring = Free, gold ring = paid.
 export const AVATAR_FILL = "#4f46e5";
@@ -134,8 +134,8 @@ export default function TopSwitchBar({
                                 accessibilityState={{ selected: on }} accessibilityLabel={e.label} testID={`topbar-${e.route.toLowerCase()}`}
                                 style={{ ...(hidden ? { display: "none" as const } : {}), flexShrink: 1, flexDirection: "row", alignItems: "center", gap: narrow ? 4 : 6, paddingVertical: 7, paddingHorizontal: narrow ? 10 : 14, borderRadius: 999, backgroundColor: on ? colors.primary : "transparent" }}>
                                 {/* mock-up: the small 💬 / ✨ icon is always there, also on small phones */}
-                                <Ionicons name={on ? e.icon : (`${e.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={narrow ? 14 : 15} color={on ? "#0b0b10" : colors.textSecondary} />
-                                <Text numberOfLines={1} style={{ fontSize: narrow ? 14 : 15, fontWeight: on ? "700" : "500", color: on ? "#0b0b10" : colors.textSecondary }}>{e.label}</Text>
+                                <Ionicons name={on ? e.icon : (`${e.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={narrow ? 14 : 15} color={on ? colors.onPrimary : colors.textSecondary} />
+                                <Text numberOfLines={1} style={{ fontSize: narrow ? 14 : 15, fontWeight: on ? "700" : "500", color: on ? colors.onPrimary : colors.textSecondary }}>{e.label}</Text>
                             </Pressable>
                         );
                     })}
@@ -219,7 +219,7 @@ export default function TopSwitchBar({
                                     <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? "700" : "500", color: on ? colors.primary : colors.textPrimary }}>{e.label}</Text>
                                     {e.badge ? (
                                         <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary }}>
-                                            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{e.badge}</Text>
+                                            <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: "700" }}>{e.badge}</Text>
                                         </View>
                                     ) : null}
                                 </Pressable>
@@ -251,7 +251,7 @@ export default function TopSwitchBar({
                                 return (
                                     <Pressable key={l.code} onPress={() => pickLang(l.code)} testID={`topbar-lang-${l.code}`} accessibilityRole="button" accessibilityState={{ selected: on }}
                                         style={({ pressed }) => ({ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
-                                        <Text style={{ fontSize: 15, fontWeight: on ? "700" : "500", color: on ? "#0b0b10" : colors.textPrimary }}>{l.native}</Text>
+                                        <Text style={{ fontSize: 15, fontWeight: on ? "700" : "500", color: on ? colors.onPrimary : colors.textPrimary }}>{l.native}</Text>
                                     </Pressable>
                                 );
                             })}

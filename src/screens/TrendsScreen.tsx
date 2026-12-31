@@ -184,7 +184,7 @@ function FeelSection({
             onPress={handleSave}
             style={{ borderRadius: 999, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: colors.primary, alignItems: "center" }}
           >
-            <Text style={{ fontSize: 14, fontWeight: "700", color: "#0f172a" }}>{t.feelLog}</Text>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.onPrimary }}>{t.feelLog}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -372,7 +372,7 @@ function JournalSection({ colors, topEmotion, notify }: {
           <TouchableOpacity
             onPress={() => { setEditingId(null); setBody(""); setShowForm(true); }}
             style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.primary }}>
-            <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.onPrimary }}>
               {hasEntryToday ? t.journalWriteAnother : t.journalWriteNow}
             </Text>
           </TouchableOpacity>
@@ -409,7 +409,7 @@ function JournalSection({ colors, topEmotion, notify }: {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity onPress={handleSave} disabled={!body.trim()}
               style={{ flex: 1, borderRadius: 999, paddingVertical: 9, backgroundColor: body.trim() ? colors.primary : "rgba(148,163,184,0.2)", alignItems: "center" }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: body.trim() ? "#fff" : colors.textSecondary }}>{t.save}</Text>
+              <Text style={{ fontSize: 13, fontWeight: "600", color: body.trim() ? colors.onPrimary : colors.textSecondary }}>{t.save}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => { setShowForm(false); setEditingId(null); setBody(""); }}
               style={{ flex: 1, borderRadius: 999, paddingVertical: 9, borderWidth: 1, borderColor: colors.border, alignItems: "center" }}>
@@ -643,7 +643,7 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
             disabled={!body.trim()}
             style={{ borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: body.trim() ? colors.primary : colors.surfaceSoft, alignSelf: "flex-end", opacity: body.trim() ? 1 : 0.5 }}
           >
-            <Text style={{ fontSize: 12, fontWeight: "700", color: body.trim() ? "#fff" : colors.textSecondary }}>{t.futureSeal}</Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: body.trim() ? colors.onPrimary : colors.textSecondary }}>{t.futureSeal}</Text>
           </TouchableOpacity>
         </View>
       )}

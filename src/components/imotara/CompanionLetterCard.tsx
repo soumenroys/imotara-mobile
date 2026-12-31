@@ -235,8 +235,8 @@ export default function CompanionLetterCard({
                 style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: replyText.trim() ? 1 : 0.4 }]}
               >
                 {savingReply
-                  ? <ActivityIndicator size="small" color="#fff" />
-                  : <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>{t.letterSaveReply}</Text>
+                  ? <ActivityIndicator size="small" color={colors.onPrimary} />
+                  : <Text style={{ fontSize: 13, fontWeight: "700", color: colors.onPrimary }}>{t.letterSaveReply}</Text>
                 }
               </TouchableOpacity>
               {replySaved && (

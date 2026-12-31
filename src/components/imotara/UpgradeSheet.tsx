@@ -972,7 +972,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                             onPress={() => { setPurchaseSuccess(null); onClose(); onBackToChat?.(); }}
                             style={{ paddingHorizontal: 28, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.primary }}
                         >
-                            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>Back to chat</Text>
+                            <Text style={{ color: colors.onPrimary, fontWeight: "700", fontSize: 15 }}>Back to chat</Text>
                         </TouchableOpacity>
                     </View>
                 ) : iosLoading ? (
@@ -1001,7 +1001,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                                 >
                                     <Text style={{
                                         fontSize: 13, fontWeight: "600",
-                                        color: period === p ? "#fff" : colors.textSecondary,
+                                        color: period === p ? colors.onPrimary : colors.textSecondary,
                                     }}>
                                         {p === "monthly" ? "Monthly" : "Annual  — Save 27%"}
                                     </Text>
@@ -1053,7 +1053,7 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
                                                 paddingHorizontal: 8, paddingVertical: 2,
                                                 alignSelf: "flex-start", marginBottom: 8,
                                             }}>
-                                                <Text style={{ fontSize: 10, fontWeight: "700", color: "#fff" }}>YOUR PLAN</Text>
+                                                <Text style={{ fontSize: 10, fontWeight: "700", color: colors.onPrimary }}>YOUR PLAN</Text>
                                             </View>
                                         ) : isPro && (
                                             <View style={{

@@ -5831,8 +5831,8 @@ function SettingsScreenContent() {
                                 accessibilityRole="link"
                                 accessibilityLabel={t.adminOpenA11y}
                             >
-                                <Ionicons name="open-outline" size={15} color="#fff" />
-                                <Text style={{ fontSize: 14, fontWeight: "700", color: "#fff" }}>{t.adminOpen}</Text>
+                                <Ionicons name="open-outline" size={15} color={colors.onPrimary} />
+                                <Text style={{ fontSize: 14, fontWeight: "700", color: colors.onPrimary }}>{t.adminOpen}</Text>
                             </TouchableOpacity>
                         </AppSurface>
                     );

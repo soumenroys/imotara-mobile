@@ -168,12 +168,12 @@ export function ChatInputBar({
               }}
             >
               {voiceState === "transcribing" ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
                 <Ionicons
                   name={voiceState === "recording" ? "stop-circle-outline" : "mic"}
                   size={26}
-                  color={voiceState === "recording" ? "rgba(239,68,68,0.95)" : "#fff"}
+                  color={voiceState === "recording" ? "rgba(239,68,68,0.95)" : colors.onPrimary}
                 />
               )}
             </TouchableOpacity>
@@ -312,7 +312,7 @@ export function ChatInputBar({
             accessibilityRole="button"
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, flexShrink: 0 }}
           >
-            <MaterialCommunityIcons name="waveform" size={22} color="#fff" />
+            <MaterialCommunityIcons name="waveform" size={22} color={colors.onPrimary} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -322,7 +322,7 @@ export function ChatInputBar({
             accessibilityRole="button"
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: isSendDisabled ? 0.4 : 1, flexShrink: 0 }}
           >
-            <Ionicons name="send" size={18} color="#fff" style={{ marginLeft: 2 }} />
+            <Ionicons name="send" size={18} color={colors.onPrimary} style={{ marginLeft: 2 }} />
           </TouchableOpacity>
         )}
       </View>

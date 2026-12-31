@@ -7526,7 +7526,7 @@ export default function ChatScreen() {
               elevation: 2,
             }}
           >
-            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>
+            <Text style={{ color: colors.onPrimary, fontWeight: "700", fontSize: 12 }}>
               New messages ↓
             </Text>
           </TouchableOpacity>

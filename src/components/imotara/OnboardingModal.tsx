@@ -271,7 +271,7 @@ function makeStyles(colors: ColorPalette) {
     buttonText: {
       fontSize: 16,
       fontWeight: "700" as const,
-      color: "#0f172a",
+      color: colors.onPrimary,
     },
   };
 }

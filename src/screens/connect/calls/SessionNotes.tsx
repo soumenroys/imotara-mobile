@@ -116,7 +116,7 @@ export function NotesConsentBar({
                     onPress={() => void set(!mine)}
                     disabled={busy}
                     style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: mine ? "rgba(255,255,255,0.1)" : colors.primary, opacity: busy ? 0.5 : 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: "700", color: mine ? colors.textPrimary : "#fff" }}>{mine ? "Turn off" : "Yes, turn on"}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: mine ? colors.textPrimary : colors.onPrimary }}>{mine ? "Turn off" : "Yes, turn on"}</Text>
                 </TouchableOpacity>
             </View>
             {isUser && !mine && est != null && (

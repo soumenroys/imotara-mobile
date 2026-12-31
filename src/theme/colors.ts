@@ -14,6 +14,9 @@ export const DARK = {
     primary: "rgba(56, 189, 248, 1)",
     primaryTint: "rgba(56, 189, 248, 0.15)",
     primaryBorder: "rgba(56, 189, 248, 0.27)",
+    // #366: text/icons drawn ON a colors.primary fill (pills, chips, buttons).
+    // ThemeContext picks ink or white per accent, whichever reads better.
+    onPrimary: "#0b0b10",
 
     emotionSad: "rgba(37, 99, 235, 0.20)",
     emotionAnxious: "rgba(234, 179, 8, 0.22)",
@@ -61,9 +64,12 @@ export const LIGHT: ColorPalette = {
     border: "rgba(100, 116, 139, 0.20)",
     textPrimary: "rgba(15, 23, 42, 1)",
     textSecondary: "rgba(71, 85, 105, 0.9)",
-    primary: "rgba(14, 165, 233, 1)",
-    primaryTint: "rgba(14, 165, 233, 0.12)",
-    primaryBorder: "rgba(14, 165, 233, 0.25)",
+    // #366 (owner 31 Dec 2026): the light accent must be readable AS TEXT on
+    // the light page (sky-500 was 2.0:1). sky-700 is ≥4.5:1, and white on it too.
+    primary: "rgba(3, 105, 161, 1)",
+    primaryTint: "rgba(3, 105, 161, 0.12)",
+    primaryBorder: "rgba(3, 105, 161, 0.25)",
+    onPrimary: "#ffffff",
 
     emotionSad: "rgba(37, 99, 235, 0.14)",
     emotionAnxious: "rgba(202, 138, 4, 0.16)",

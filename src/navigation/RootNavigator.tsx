@@ -457,7 +457,7 @@ export default function RootNavigator() {
                         options={{
                             title: topBarStrings(toneContext?.user?.preferredLang).trends,
                             tabBarBadge: trendsBadge > 0 ? trendsBadge : undefined,
-                            tabBarBadgeStyle: { backgroundColor: colors.primary, color: "#fff", fontSize: 10, minWidth: 16, height: 16 },
+                            tabBarBadgeStyle: { backgroundColor: colors.primary, color: colors.onPrimary, fontSize: 10, minWidth: 16, height: 16 },
                         }}
                     />
                     {/* #334 (owner 26 Dec 2026, option A): "✨ Stars" after Trends — only for accounts allowed to see Your stars. */}

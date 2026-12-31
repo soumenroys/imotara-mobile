@@ -32,12 +32,53 @@ export type FontSize = "sm" | "md" | "lg";
 // Maps accent key → primary colour hex used for `colors.primary`
 export const ACCENT_COLORS: Record<Accent, string> = {
     twilight: "rgba(56, 189, 248, 1)",   // default sky-blue
-    indigo:   "rgba(99, 102, 241, 1)",
+    indigo:   "rgba(129, 140, 248, 1)", // #366: was 99,102,241 (4.3:1 as text on the dark screen)
     teal:     "rgba(20, 184, 166, 1)",
     rose:     "rgba(244, 63, 94, 1)",
     amber:    "rgba(245, 158, 11, 1)",
     emerald:  "rgba(16, 185, 129, 1)",
 };
+
+// #366 (owner 31 Dec 2026: highlighted menu text must be readable in light AND
+// dark). The bright accents above are for the dark screen; on the light screen
+// they measured 2.0–4.3:1 as text (WCAG wants 4.5). Light mode uses these
+// deeper shades of the same colours — each ≥4.5:1 as text on the light page
+// and surfaces, and with white text on top (checked in accentContrast366.test.ts).
+export const ACCENT_COLORS_LIGHT: Record<Accent, string> = {
+    twilight: "rgba(3, 105, 161, 1)",    // sky-700
+    indigo:   "rgba(67, 56, 202, 1)",    // indigo-700
+    teal:     "rgba(15, 118, 110, 1)",   // teal-700
+    rose:     "rgba(190, 18, 60, 1)",    // rose-700
+    amber:    "rgba(146, 64, 14, 1)",    // amber-800
+    emerald:  "rgba(4, 120, 87, 1)",     // emerald-700
+};
+
+const INK = "#0b0b10";
+const WHITE = "#ffffff";
+function channels(c: string): [number, number, number] {
+    const m = c.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (m) return [+m[1], +m[2], +m[3]];
+    const h = c.replace("#", "");
+    const x = h.length === 3 ? h.split("").map((d) => d + d).join("") : h;
+    return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16)];
+}
+export function luminance(c: string): number {
+    const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const [r, g, b] = channels(c);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+export function contrastRatio(a: string, b: string): number {
+    const x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+/** Text colour for anything drawn on a `primary` fill: ink or white, whichever reads better. */
+export function onPrimaryFor(primary: string): string {
+    return contrastRatio(INK, primary) >= contrastRatio(WHITE, primary) ? INK : WHITE;
+}
+/** The accent colour as used in one theme. */
+export function accentFor(accent: Accent, mode: "dark" | "light"): string {
+    return (mode === "dark" ? ACCENT_COLORS : ACCENT_COLORS_LIGHT)[accent];
+}
 
 // fontScale multiplier applied wherever components respect it
 export const FONT_SCALE: Record<FontSize, number> = {
@@ -192,10 +233,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Build the effective palette with the accent's primary colour overriding the default
     const colors = useMemo<ColorPalette>(() => {
         const base = themeMode === "dark" ? DARK : LIGHT;
-        const primary = ACCENT_COLORS[accent];
+        const primary = accentFor(accent, themeMode);
         const primaryTint = primary.replace(", 1)", ", 0.15)");
         const primaryBorder = primary.replace(", 1)", ", 0.27)");
-        return { ...base, primary, primaryTint, primaryBorder };
+        return { ...base, primary, primaryTint, primaryBorder, onPrimary: onPrimaryFor(primary) };
     }, [themeMode, accent]);
 
     return (

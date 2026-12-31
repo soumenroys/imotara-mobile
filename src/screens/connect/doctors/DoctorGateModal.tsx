@@ -87,7 +87,7 @@ export default function DoctorGateModal({
                         </TouchableOpacity>
                         <TouchableOpacity onPress={handleContinue} disabled={agreed === null || saving} accessibilityRole="button"
                             style={{ backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10, opacity: agreed === null || saving ? 0.5 : 1 }}>
-                            {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700" }}>Continue</Text>}
+                            {saving ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "700" }}>Continue</Text>}
                         </TouchableOpacity>
                     </View>
                 </View>

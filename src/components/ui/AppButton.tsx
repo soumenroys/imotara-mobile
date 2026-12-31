@@ -106,7 +106,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
         : { backgroundColor: "rgba(34,197,94,0.14)", borderColor: "rgba(34,197,94,0.55)" };
 
     const textVariantColor = variant === "primary"
-        ? "#ffffff"
+        ? colors.onPrimary
         : variant === "destructive"
         ? "#fecaca"
         : variant === "success"

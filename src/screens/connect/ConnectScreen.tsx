@@ -3357,8 +3357,8 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                     accessibilityLabel={sx.mode === "video" ? "Join the video call" : "Join the audio call"}
                     onPress={() => setCallOpen(true)}
                     style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginHorizontal: 12, marginTop: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.primary }}>
-                    <Ionicons name={sx.mode === "video" ? "videocam" : "call"} size={16} color="#fff" />
-                    <Text style={{ color: "#fff", fontSize: 14, fontWeight: "700" }}>
+                    <Ionicons name={sx.mode === "video" ? "videocam" : "call"} size={16} color={colors.onPrimary} />
+                    <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "700" }}>
                         {sx.mode === "video" ? "Join video call" : "Join audio call"}
                     </Text>
                 </TouchableOpacity>
@@ -3462,7 +3462,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                                     borderBottomLeftRadius: isMe ? 16 : 4,
                                     paddingHorizontal: 14, paddingVertical: 10,
                                 }}>
-                                    <Text style={{ color: isMe ? "#fff" : colors.textPrimary, fontSize: 14, lineHeight: 20 }}>{primaryText}</Text>
+                                    <Text style={{ color: isMe ? colors.onPrimary : colors.textPrimary, fontSize: 14, lineHeight: 20 }}>{primaryText}</Text>
                                     {secondaryText && secondaryText !== primaryText && (
                                         <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: isMe ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)" }}>
                                             <Text style={{ fontSize: 10, color: isMe ? "rgba(255,255,255,0.45)" : colors.textSecondary, marginBottom: 2 }}>
@@ -3496,7 +3496,7 @@ function ChatView({ session, colors, insets, accessToken, userId, onBack }: {
                                 borderBottomLeftRadius: isMe ? 16 : 4,
                                 paddingHorizontal: 14, paddingVertical: 10,
                             }}>
-                                <Text style={{ color: isMe ? "#fff" : colors.textPrimary, fontSize: 14, lineHeight: 20 }}>
+                                <Text style={{ color: isMe ? colors.onPrimary : colors.textPrimary, fontSize: 14, lineHeight: 20 }}>
                                     {m.content}
                                 </Text>
 
@@ -5074,7 +5074,7 @@ function RegCheckbox({ value, onPress, label, colors }: { value: boolean; onPres
                 backgroundColor: value ? colors.primary : "transparent",
                 alignItems: "center", justifyContent: "center",
             }}>
-                {value && <Ionicons name="checkmark" size={14} color="#fff" />}
+                {value && <Ionicons name="checkmark" size={14} color={colors.onPrimary} />}
             </View>
             <Text style={{ color: colors.textPrimary, fontSize: 13, flex: 1, lineHeight: 20 }}>{label}</Text>
         </TouchableOpacity>
@@ -6032,7 +6032,7 @@ function RegisterView({ colors, insets, accessToken, userEmail, onBack, onSucces
                                                 backgroundColor: selfieFromProfile ? colors.primary : "transparent",
                                                 alignItems: "center", justifyContent: "center",
                                             }}>
-                                                {selfieFromProfile && <Ionicons name="checkmark" size={12} color="#fff" />}
+                                                {selfieFromProfile && <Ionicons name="checkmark" size={12} color={colors.onPrimary} />}
                                             </View>
                                             <Text style={{ fontSize: 12, color: colors.textPrimary }}>Use my profile photo as selfie</Text>
                                         </TouchableOpacity>
@@ -6432,7 +6432,7 @@ function styles(colors: any) {
             backgroundColor: colors.primary, borderRadius: 12,
             paddingVertical: 14, alignItems: "center",
         },
-        primaryBtnText: { color: "#0f172a", fontWeight: "700", fontSize: 15 },
+        primaryBtnText: { color: colors.onPrimary, fontWeight: "700", fontSize: 15 },
         inputRow: {
             flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 8,
             borderTopWidth: 1, borderTopColor: colors.border,
