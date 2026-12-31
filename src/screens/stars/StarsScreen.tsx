@@ -19,6 +19,7 @@ import { buildApiUrl } from "../../config/api";
 import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
 import { setPendingChatDraft, takePendingStarsDraft } from "../../lib/chatDraft";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
+import { useTheme } from "../../theme/ThemeContext";
 import { useTvMicInput } from "../../hooks/useTvMicInput";
 
 // #334 TV (owner 26 Dec 2026, mock-up option A): on a TV the page shows its remote-friendly layout and asks
@@ -38,8 +39,10 @@ export type StarsPageEvent =
     | { type: "voice"; lang: string }
     | { type: "voiceStop" };
 
-export function starsPageUrl(isTV: boolean = Platform.isTV === true): string {
-    return buildApiUrl(isTV ? "/embed/stars?tv=1" : "/embed/stars");
+/** Owner 31 Dec 2026: the page follows the APP's light/dark choice (never mixed). TV is always dark. */
+export function starsPageUrl(isTV: boolean = Platform.isTV === true, theme?: "light" | "dark"): string {
+    if (isTV) return buildApiUrl("/embed/stars?tv=1");
+    return buildApiUrl(theme ? `/embed/stars?theme=${theme}` : "/embed/stars");
 }
 
 /** The sign-in to use: a real account first, else the guest identity. */
@@ -117,7 +120,10 @@ function StarsForOnePerson() {
     const { accessToken, anonymousAccessToken } = useAuth() as any;
     const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
     const webRef = useRef<WebHandle | null>(null);
-    const startUrl = useMemo(() => starsPageUrl(), []);
+    const { isDark } = useTheme() as any;
+    const dark = Platform.isTV || isDark !== false;
+    const startUrl = useMemo(() => starsPageUrl(Platform.isTV === true, dark ? "dark" : "light"), [dark]);
+    const bg = dark ? "#0b0b10" : "#f8fafc";
     const origin = useMemo(() => originOf(startUrl), [startUrl]);
     const [failed, setFailed] = useState(false);
     // The token at the moment the page opens; later ones are sent as messages.
@@ -175,16 +181,17 @@ function StarsForOnePerson() {
 
     const first = firstToken.current;
     return (
-        <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: topInset }}>
+        <View style={{ flex: 1, backgroundColor: bg, paddingTop: topInset }}>
             {!Platform.isTV && <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
-                <Text style={{ flex: 1, color: "#f4f4f5", fontSize: 16, fontWeight: "600" }}>✨ Your stars</Text>
+                <Text style={{ flex: 1, color: dark ? "#f4f4f5" : "#18181b", fontSize: 16, fontWeight: "600" }}>✨ Your stars</Text>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reload" onPress={() => { setFailed(false); webRef.current?.reload(); }} style={{ padding: 4 }}>
-                    <Ionicons name="refresh" size={18} color="#a1a1aa" />
+                    <Ionicons name="refresh" size={18} color={dark ? "#a1a1aa" : "#52525b"} />
                 </TouchableOpacity>
             </View>}
             {first && !failed ? (
                 <Web
                     ref={webRef}
+                    key={startUrl}
                     source={{ uri: startUrl }}
                     originWhitelist={["*"]}
                     onShouldStartLoadWithRequest={onRequest}
@@ -200,10 +207,10 @@ function StarsForOnePerson() {
                     allowsBackForwardNavigationGestures={false}
                     setSupportMultipleWindows={false}
                     incognito
-                    style={{ flex: 1, backgroundColor: "#0b0b10" }}
+                    style={{ flex: 1, backgroundColor: bg }}
                     startInLoadingState
                     renderLoading={() => (
-                        <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "#0b0b10" } as any}>
+                        <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: bg } as any}>
                             <ActivityIndicator color="#a78bfa" />
                         </View>
                     )}
@@ -212,7 +219,7 @@ function StarsForOnePerson() {
             ) : (
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
                     {failed
-                        ? <Text style={{ color: "#d4d4d8", textAlign: "center" }}>Your stars could not load. Please check your connection and tap ↻.</Text>
+                        ? <Text style={{ color: dark ? "#d4d4d8" : "#3f3f46", textAlign: "center" }}>Your stars could not load. Please check your connection and tap ↻.</Text>
                         : <ActivityIndicator color="#a78bfa" />}
                 </View>
             )}

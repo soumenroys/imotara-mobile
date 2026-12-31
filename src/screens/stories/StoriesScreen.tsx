@@ -17,7 +17,7 @@ import { topBarStrings } from "../../navigation/topBarStrings";
 import { menuStrings } from "../../navigation/menuStrings";
 import { useAuth } from "../../auth/AuthContext";
 import { useSettings } from "../../state/SettingsContext";
-import { useColors } from "../../theme/ThemeContext";
+import { useColors, useTheme } from "../../theme/ThemeContext";
 import { buildApiUrl } from "../../config/api";
 import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
 import { setPendingChatDraft } from "../../lib/chatDraft";
@@ -37,9 +37,10 @@ export type StoriesPageEvent =
     | { type: "voice"; lang: string } | { type: "voiceStop" } | { type: "leave" };
 
 /** The page in the person's language (two-letter code only; anything else ⇒ English). TV adds tv=1. */
-export function storiesPageUrl(lang: string | null | undefined, isTV: boolean = Platform.isTV === true): string {
+export function storiesPageUrl(lang: string | null | undefined, isTV: boolean = Platform.isTV === true, theme?: "light" | "dark"): string {
     const l = String(lang ?? "").trim().toLowerCase();
-    const q = [/^[a-z]{2}$/.test(l) ? `lang=${l}` : "", isTV ? "tv=1" : ""].filter(Boolean).join("&");
+    // Owner 31 Dec 2026: the page follows the APP's light/dark (never mixed); TV is always dark.
+    const q = [/^[a-z]{2}$/.test(l) ? `lang=${l}` : "", isTV ? "tv=1" : "", !isTV && theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
     return buildApiUrl(q ? `/embed/stories?${q}` : "/embed/stories");
 }
 
@@ -80,7 +81,9 @@ function StoriesForOnePerson() {
     const t = topBarStrings(lang);
     const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
     const webRef = useRef<WebHandle | null>(null);
-    const startUrl = useMemo(() => storiesPageUrl(lang), [lang]);
+    const { isDark } = useTheme() as any;
+    const theme = isDark === false ? "light" : "dark";
+    const startUrl = useMemo(() => storiesPageUrl(lang, Platform.isTV === true, theme), [lang, theme]);
     const origin = useMemo(() => originOf(startUrl), [startUrl]);
     const [failed, setFailed] = useState(false);
     const firstToken = useRef<string | null>(null);
