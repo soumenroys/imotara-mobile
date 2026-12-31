@@ -18,6 +18,8 @@ import { buildApiUrl } from "../../config/api";
 import { fetchWithTimeout } from "../../lib/fetchWithTimeout";
 import { useAuth } from "../../auth/AuthContext";
 import { createLatestOnly } from "../../lib/latestOnly";
+import { fmt, useScreenText } from "../../lib/lang/screenText";
+import EN_SETTINGS from "../../lib/lang/screenText/settings/en.json";
 
 type Props = {
   onResultSelect: (sectionKey: string, settingId: string) => void;
@@ -25,6 +27,7 @@ type Props = {
 
 export default function SettingsSearch({ onResultSelect }: Props) {
   const colors = useColors();
+  const { t } = useScreenText("settings", EN_SETTINGS);
   const { accessToken, anonymousAccessToken } = useAuth();
   const guestAccessToken = accessToken ?? anonymousAccessToken ?? undefined;
   const [query, setQuery] = useState("");
@@ -123,7 +126,7 @@ export default function SettingsSearch({ onResultSelect }: Props) {
         <TextInput
           value={query}
           onChangeText={handleChange}
-          placeholder="Search settings or describe what you need..."
+          placeholder={t.searchPlaceholder}
           placeholderTextColor={colors.textSecondary}
           style={{ flex: 1, fontSize: 14, color: colors.textPrimary, paddingVertical: 0 }}
           returnKeyType="search"
@@ -180,7 +183,7 @@ export default function SettingsSearch({ onResultSelect }: Props) {
       {query.length > 1 && results.length === 0 && !loading && (
         <View style={{ paddingVertical: 10, alignItems: "center" }}>
           <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-            No settings found for "{query}"
+            {fmt(t.searchNoResults, { query })}
           </Text>
         </View>
       )}

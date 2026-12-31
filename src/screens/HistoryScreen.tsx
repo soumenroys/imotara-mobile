@@ -35,6 +35,45 @@ import {
     isStressText,
 } from "../lib/emotion/keywordMaps";
 import { appAlert } from "../lib/tv/appAlert";
+// #364: the screen's words in the person's Imotara language (English = en.json, the source of truth).
+import EN_HISTORY from "../lib/lang/screenText/history/en.json";
+import { useScreenText, fmt } from "../lib/lang/screenText";
+
+type HistoryWords = typeof EN_HISTORY;
+
+/** Locale for dates and times: English keeps the device's default formatting (as before #364). */
+function dateLocale(lang: string): string | undefined {
+    return lang === "en" ? undefined : lang;
+}
+
+function localeDateString(ts: number | Date, lang: string, opts?: Intl.DateTimeFormatOptions): string {
+    try { return new Date(ts).toLocaleDateString(dateLocale(lang), opts); }
+    catch { return new Date(ts).toLocaleDateString(undefined, opts); }
+}
+
+function localeString(ts: number | Date, lang: string, opts?: Intl.DateTimeFormatOptions): string {
+    try { return new Date(ts).toLocaleString(dateLocale(lang), opts); }
+    catch { return new Date(ts).toLocaleString(undefined, opts); }
+}
+
+function localeTimeString(ts: number | Date, lang: string, opts?: Intl.DateTimeFormatOptions): string {
+    try { return new Date(ts).toLocaleTimeString(dateLocale(lang), opts); }
+    catch { return new Date(ts).toLocaleTimeString(undefined, opts); }
+}
+
+/** Stored emotion id (internal, unchanged) ⇒ the word shown to the person; unknown ids show as stored. */
+function emotionName(id: string, t: HistoryWords): string {
+    const key = "emotion" + id.charAt(0).toUpperCase() + id.slice(1);
+    return (t as Record<string, string>)[key] ?? id;
+}
+
+/** computeMindset keeps "Intense" / "Moderate" / "Calm" as internal values; this is what is shown. */
+function intensityName(label: string, t: HistoryWords): string {
+    if (label === "Intense") return t.intensityIntense;
+    if (label === "Moderate") return t.intensityModerate;
+    if (label === "Calm") return t.intensityCalm;
+    return label;
+}
 
 const USER_BUBBLE_BG = "rgba(56, 189, 248, 0.35)";
 const SESSION_GAP_MS = 45 * 60 * 1000;
@@ -96,23 +135,23 @@ function getMoodIconName(emoji: string): string {
     }
 }
 
-function getEmotionSectionLabel(emoji: string): string {
+function getEmotionSectionLabel(emoji: string, t: HistoryWords): string {
     switch (emoji) {
         case "💙":
-            return "Low / Sad moments";
+            return t.sectionSad;
         case "💛":
-            return "Worried / Anxious moments";
+            return t.sectionAnxious;
         case "❤️":
-            return "Upset / Angry moments";
+            return t.sectionAngry;
         case "🟣":
-            return "Stuck / Confused moments";
+            return t.sectionConfused;
         case "💚":
-            return "Hopeful moments";
+            return t.sectionHopeful;
         case "💜":
-            return "Happy / Joyful moments";
+            return t.sectionHappy;
         case "⚪️":
         default:
-            return "Neutral / Mixed moments";
+            return t.sectionNeutral;
     }
 }
 
@@ -216,7 +255,7 @@ function getBaseTextForMood(items: HistoryRecord[], index: number): string {
     return item.text;
 }
 
-function formatDateLabel(timestamp: number): string {
+function formatDateLabel(timestamp: number, t: HistoryWords, lang: string): string {
     const d = new Date(timestamp);
     const today = new Date();
     const yesterday = new Date();
@@ -227,16 +266,16 @@ function formatDateLabel(timestamp: number): string {
         a.getMonth() === b.getMonth() &&
         a.getDate() === b.getDate();
 
-    if (sameDay(d, today)) return "Today";
-    if (sameDay(d, yesterday)) return "Yesterday";
+    if (sameDay(d, today)) return t.dateToday;
+    if (sameDay(d, yesterday)) return t.dateYesterday;
 
-    return d.toLocaleDateString();
+    return localeDateString(d, lang);
 }
 
 // RN/Android can be picky about locale options; this keeps it safe.
-function formatTimeLabelSafe(timestamp: number): string {
+function formatTimeLabelSafe(timestamp: number, lang: string): string {
     try {
-        return new Date(timestamp).toLocaleTimeString([], {
+        return new Date(timestamp).toLocaleTimeString(lang === "en" ? [] : lang, {
             hour: "2-digit",
             minute: "2-digit",
         } as any);
@@ -255,6 +294,7 @@ function SwipeableRow({
     children: React.ReactNode;
     onDelete: () => void;
 }) {
+    const { t } = useScreenText("history", EN_HISTORY);
     const translateX = React.useRef(new Animated.Value(0)).current;
     const isOpen = React.useRef(false);
 
@@ -299,12 +339,12 @@ function SwipeableRow({
                     style={{ flex: 1, width: "100%", alignItems: "center", justifyContent: "center" }}
                 >
                     <Text style={{ fontSize: 18 }}>🗑</Text>
-                    <Text style={{ fontSize: 10, color: "#ef4444", fontWeight: "600", marginTop: 2 }}>Delete</Text>
+                    <Text style={{ fontSize: 10, color: "#ef4444", fontWeight: "600", marginTop: 2 }}>{t.delete}</Text>
                 </TouchableOpacity>
             </Animated.View>
             <Animated.View
                 style={{ transform: [{ translateX }] }}
-                accessibilityHint="Swipe left to reveal delete"
+                accessibilityHint={t.swipeHint}
                 {...panResponder.panHandlers}
             >
                 {children}
@@ -368,6 +408,7 @@ function HistoryScreenContent() {
     // request 401'd and the handler below rendered the error body as an empty
     // success — "Psychological Insight" was 100% dead and said nothing.
     const { accessToken } = useAuth();
+    const { t, lang } = useScreenText("history", EN_HISTORY);
 
     const {
         history,
@@ -558,13 +599,13 @@ function HistoryScreenContent() {
         setIsRefreshing(true);
         try {
             await pushHistoryToRemote?.();
-            if (mountedRef.current) toastRef.current?.show("Synced ✓", "success");
+            if (mountedRef.current) toastRef.current?.show(t.toastSynced, "success");
         } catch {
-            if (mountedRef.current) toastRef.current?.show("Couldn't save — data saved locally", "error");
+            if (mountedRef.current) toastRef.current?.show(t.toastSaveFailed, "error");
         } finally {
             if (mountedRef.current) setIsRefreshing(false);
         }
-    }, [isRefreshing, pushHistoryToRemote]);
+    }, [isRefreshing, pushHistoryToRemote, t]);
 
     const handleExportJSON = React.useCallback(async () => {
         try {
@@ -578,10 +619,10 @@ function HistoryScreenContent() {
             }));
             await Share.share({
                 message: JSON.stringify(exportable, null, 2),
-                title: "Imotara history export",
+                title: t.exportTitle,
             });
         } catch { /* user cancelled */ }
-    }, [history]);
+    }, [history, t]);
 
     // ✅ Avoid re-render churn on scroll by only setting state when value actually changes
     const showTopRef = React.useRef(false);
@@ -598,7 +639,7 @@ function HistoryScreenContent() {
     const effectiveLastSyncAt = lastSyncAt || historyLastSyncAt || null;
 
     const formattedLastSync = effectiveLastSyncAt
-        ? new Date(effectiveLastSyncAt).toLocaleString()
+        ? localeString(effectiveLastSyncAt, lang)
         : null;
 
     // --- Emotion summary (lightweight, non-diagnostic) ---
@@ -643,21 +684,21 @@ function HistoryScreenContent() {
 
         let note = "";
         if (ratio >= 0.6) {
-            note = "This shows up the most lately.";
+            note = t.moodNoteMost;
         } else if (ratio >= 0.4) {
-            note = "This shows up often lately.";
+            note = t.moodNoteOften;
         } else {
-            note = "Your recent mood looks mixed.";
+            note = t.moodNoteMixed;
         }
 
         return {
             emoji: dominantEmoji,
             iconName: getMoodIconName(dominantEmoji),
-            label: getEmotionSectionLabel(dominantEmoji),
+            label: getEmotionSectionLabel(dominantEmoji, t),
             note,
             total,
         };
-    }, [history]);
+    }, [history, t]);
 
 
 
@@ -691,7 +732,7 @@ function HistoryScreenContent() {
         // #94: backup off (the default) is a choice — never show it as an error
         if (!canCloudSync) {
             return {
-                label: "On this device · cloud backup is off",
+                label: t.chipBackupOff,
                 variant: "neutral" as const,
                 iconName: "phone-portrait-outline",
             };
@@ -699,7 +740,7 @@ function HistoryScreenContent() {
 
         if (!effectiveLastSyncAt) {
             return {
-                label: "Not yet saved to account",
+                label: t.chipNotYetSaved,
                 variant: "neutral" as const,
                 iconName: "cloud-outline",
             };
@@ -709,7 +750,7 @@ function HistoryScreenContent() {
 
         if (hasSyncError) {
             return {
-                label: "Connection issue · history is only on this device",
+                label: t.chipConnectionIssue,
                 variant: "danger" as const,
                 iconName: "warning-outline",
             };
@@ -721,28 +762,28 @@ function HistoryScreenContent() {
             lower.includes("synced")
         ) {
             return {
-                label: "Synced · recent history backed up",
+                label: t.chipSynced,
                 variant: "primary" as const,
                 icon: "✓",
             };
         }
 
         return {
-            label: "Account connection checked recently",
+            label: t.chipChecked,
             variant: "neutral" as const,
             iconName: "cloud-outline",
         };
-    }, [effectiveLastSyncAt, lastSyncStatus, hasSyncError, canCloudSync]);
+    }, [effectiveLastSyncAt, lastSyncStatus, hasSyncError, canCloudSync, t]);
 
     const showBackupOffAlert = React.useCallback(() => {
         appAlert(
-            "Cloud backup is off",
+            t.backupOffTitle,
             accessToken
-                ? "Your history stays on this phone. To back it up, switch on Cloud backup in Settings."
-                : "Your history stays on this phone. To back it up, sign in and switch on Cloud backup in Settings.",
-            [{ text: "OK" }]
+                ? t.backupOffSignedIn
+                : t.backupOffSignedOut,
+            [{ text: t.ok }]
         );
-    }, [accessToken]);
+    }, [accessToken, t]);
 
     const handleLoadRemote = React.useCallback(async () => {
         // debug button is already gated, but keep this safe if called elsewhere
@@ -824,23 +865,23 @@ function HistoryScreenContent() {
                 const pushedCount =
                     typeof result.pushed === "number" ? result.pushed : 0;
                 appAlert(
-                    "Backup complete",
+                    t.backupCompleteTitle,
                     pushedCount > 0
-                        ? `Pushed ${pushedCount} item(s) to your account.`
-                        : "Everything is already saved."
+                        ? fmt(t.backupPushed, { n: pushedCount })
+                        : t.backupNothing
                 );
             } else {
                 appAlert(
-                    "Connection issue",
+                    t.connectionIssueTitle,
                     result.errorMessage ||
-                    "Couldn't connect right now. Please try again."
+                    t.connectionIssueBody
                 );
             }
         } catch (error) {
             console.warn("handleRetryConnection issue:", error);
             appAlert(
-                "Connection issue",
-                "Couldn't connect right now. Please try again."
+                t.connectionIssueTitle,
+                t.connectionIssueBody
             );
         }
     }, [
@@ -850,6 +891,7 @@ function HistoryScreenContent() {
         syncNow,
         canCloudSync,
         showBackupOffAlert,
+        t,
     ]);
 
     const handleGoToChat = React.useCallback(() => {
@@ -883,14 +925,14 @@ function HistoryScreenContent() {
 
     // Emotion filter
     const EMOTION_FILTER_OPTIONS = [
-        { emoji: "all", label: "All" },
-        { emoji: "💙", label: "Sad" },
-        { emoji: "💛", label: "Stressed" },
-        { emoji: "❤️", label: "Angry" },
-        { emoji: "🟣", label: "Confused" },
-        { emoji: "💚", label: "Hopeful" },
-        { emoji: "💜", label: "Happy" },
-        { emoji: "⚪️", label: "Neutral" },
+        { emoji: "all", label: t.filterAll },
+        { emoji: "💙", label: t.filterSad },
+        { emoji: "💛", label: t.filterStressed },
+        { emoji: "❤️", label: t.filterAngry },
+        { emoji: "🟣", label: t.filterConfused },
+        { emoji: "💚", label: t.filterHopeful },
+        { emoji: "💜", label: t.filterHappy },
+        { emoji: "⚪️", label: t.filterNeutral },
     ];
     const [selectedEmotionFilter, setSelectedEmotionFilter] = React.useState<string>("all");
 
@@ -951,7 +993,7 @@ function HistoryScreenContent() {
         let currentItems: HistoryRecord[] = [];
 
         emotionFilteredHistory.forEach((item) => {
-            const label = formatDateLabel(item.timestamp);
+            const label = formatDateLabel(item.timestamp, t, lang);
 
             if (label !== currentLabel) {
                 if (currentItems.length > 0 && currentLabel) {
@@ -969,7 +1011,7 @@ function HistoryScreenContent() {
         }
 
         return groups;
-    }, [emotionFilteredHistory]);
+    }, [emotionFilteredHistory, t, lang]);
 
     // Flat list data — list-header (stats/controls) + date headers + message items
     type FlatItem =
@@ -1002,14 +1044,14 @@ function HistoryScreenContent() {
     }, [groupedHistory, viewMode, historyTab, page]);
 
     const retryLabel = isSyncing
-        ? "Syncing…"
+        ? t.retrySyncing
         : !canCloudSync
-            ? "Cloud backup off"
+            ? t.retryBackupOff
             : !hasUnsyncedChanges && !hasSyncError
-                ? "Up to date"
+                ? t.retryUpToDate
                 : hasSyncError
-                    ? "Try again"
-                    : "Back up now";
+                    ? t.retryTryAgain
+                    : t.retryBackUpNow;
 
     const isEmpty = visibleHistory.length === 0;
 
@@ -1035,7 +1077,7 @@ function HistoryScreenContent() {
                         <Text style={{ fontSize: 11, color: chipColor }}>{topChip.label}</Text>
                         {unsyncedCount > 0 && (
                             <Text style={{ fontSize: 11, color: colors.warning, marginLeft: 8 }}>
-                                · {unsyncedCount} message{unsyncedCount !== 1 ? "s" : ""} not yet backed up
+                                {fmt(unsyncedCount !== 1 ? t.bannerUnsynced : t.bannerUnsyncedOne, { n: unsyncedCount })}
                             </Text>
                         )}
                     </View>
@@ -1059,7 +1101,7 @@ function HistoryScreenContent() {
                                     }}
                                 >
                                     <Text style={{ fontSize: 11, color: isAllActive ? "#38bdf8" : colors.textSecondary, fontWeight: isAllActive ? "600" : "400" }}>
-                                        All
+                                        {t.filterAll}
                                     </Text>
                                 </TouchableOpacity>
                             );
@@ -1142,10 +1184,10 @@ function HistoryScreenContent() {
                             <Ionicons name="chatbubble-ellipses-outline" size={36} color={colors.textSecondary} />
                         </View>
                         <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary, textAlign: "center", marginBottom: 8 }}>
-                            Nothing here yet
+                            {t.emptyTitle}
                         </Text>
                         <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center" }}>
-                            Start chatting and your history will appear here.
+                            {t.emptyBody}
                         </Text>
                     </View>
                 ) : undefined}
@@ -1154,7 +1196,7 @@ function HistoryScreenContent() {
                         return (
                             <View style={{ marginBottom: 8 }}>
                                 <Text style={{ fontSize: 22, fontWeight: "700", marginBottom: 4, color: colors.textPrimary }}>
-                                    History
+                                    {t.title}
                                 </Text>
 
                                 {/* Tab toggle: Conversations | Emotion History */}
@@ -1177,7 +1219,7 @@ function HistoryScreenContent() {
                                                 color={historyTab === tab ? "#818cf8" : colors.textSecondary}
                                             />
                                             <Text style={{ fontSize: 12, color: historyTab === tab ? "#818cf8" : colors.textSecondary, fontWeight: historyTab === tab ? "600" : "400" }}>
-                                                {tab === "conversations" ? "Conversations" : "Emotion History"}
+                                                {tab === "conversations" ? t.tabConversations : t.tabEmotionHistory}
                                             </Text>
                                         </TouchableOpacity>
                                     ))}
@@ -1194,11 +1236,11 @@ function HistoryScreenContent() {
                                                 style={{ flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderColor: "rgba(99,102,241,0.4)", backgroundColor: "rgba(99,102,241,0.10)", padding: 12, marginBottom: 12 }}
                                             >
                                                 <Ionicons name="add-circle-outline" size={20} color={colors.indigo} />
-                                                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.indigo }}>Start new conversation</Text>
+                                                <Text style={{ fontSize: 14, fontWeight: "600", color: colors.indigo }}>{t.newConversation}</Text>
                                             </TouchableOpacity>
 
                                             {threadList.length === 0 && (
-                                                <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center", paddingVertical: 16, fontStyle: "italic" }}>When you{"'"}re ready to talk, I{"'"}m here.</Text>
+                                                <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center", paddingVertical: 16, fontStyle: "italic" }}>{t.noThreads}</Text>
                                             )}
 
                                             {[...threadList].reverse().map((thread: any) => {
@@ -1237,31 +1279,31 @@ function HistoryScreenContent() {
                                                             )}
                                                             {isActive && (
                                                                 <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: "rgba(99,102,241,0.25)" }}>
-                                                                    <Text style={{ fontSize: 10, color: colors.indigo, fontWeight: "600" }}>Active</Text>
+                                                                    <Text style={{ fontSize: 10, color: colors.indigo, fontWeight: "600" }}>{t.threadActive}</Text>
                                                                 </View>
                                                             )}
                                                         </View>
                                                         {lastMsg && (
                                                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4, marginLeft: 24 }} numberOfLines={1}>
-                                                                {lastMsg.from === "user" ? "You: " : "Imotara: "}{lastMsg.text}
+                                                                {fmt(lastMsg.from === "user" ? t.lastFromYou : t.lastFromImotara, { text: lastMsg.text })}
                                                             </Text>
                                                         )}
                                                         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, marginLeft: 24 }}>
                                                             <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                                                                {threadMessages.length} message{threadMessages.length !== 1 ? "s" : ""} · {lastMsg ? new Date(lastMsg.timestamp).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : new Date(thread.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                                                                {fmt(threadMessages.length !== 1 ? t.threadMeta : t.threadMetaOne, { n: threadMessages.length, when: lastMsg ? localeString(lastMsg.timestamp, lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : localeDateString(thread.createdAt, lang, { month: "short", day: "numeric" }) })}
                                                             </Text>
                                                             <View style={{ flexDirection: "row", gap: 8 }}>
                                                                 <TouchableOpacity onPress={() => { setRenamingThreadId(thread.id); setRenameText(thread.title); }}>
-                                                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Rename</Text>
+                                                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.rename}</Text>
                                                                 </TouchableOpacity>
                                                                 {thread.id !== "default" && (
                                                                     <TouchableOpacity onPress={() => {
-                                                                        appAlert("Delete conversation", "This will delete all messages in this conversation. Cannot be undone.", [
-                                                                            { text: "Cancel", style: "cancel" },
-                                                                            { text: "Delete", style: "destructive", onPress: () => deleteThread(thread.id) },
+                                                                        appAlert(t.deleteConvTitle, t.deleteConvBody, [
+                                                                            { text: t.cancel, style: "cancel" },
+                                                                            { text: t.delete, style: "destructive", onPress: () => deleteThread(thread.id) },
                                                                         ]);
                                                                     }}>
-                                                                        <Text style={{ fontSize: 11, color: colors.danger }}>Delete</Text>
+                                                                        <Text style={{ fontSize: 11, color: colors.danger }}>{t.delete}</Text>
                                                                     </TouchableOpacity>
                                                                 )}
                                                             </View>
@@ -1275,7 +1317,7 @@ function HistoryScreenContent() {
 
                                 {historyTab === "messages" && (
                                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 6 }}>
-                                        Your recent conversations with Imotara on this device.
+                                        {t.messagesIntro}
                                     </Text>
                                 )}
                                 <View style={{ marginTop: 4, marginBottom: 6 }}>
@@ -1283,21 +1325,21 @@ function HistoryScreenContent() {
                                 </View>
                                 {moodSummary ? (
                                     <View style={{ marginBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
-                                        <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Quick mood summary</Text>
+                                        <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>{t.moodSummaryTitle}</Text>
                                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 3 }}>
                                             <Ionicons name={moodSummary.iconName as any} size={14} color={colors.textPrimary} />
                                             <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>{moodSummary.label}</Text>
                                         </View>
-                                        <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 16 }}>{moodSummary.note} (Based on your last {moodSummary.total} messages.)</Text>
+                                        <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 16 }}>{fmt(t.moodSummaryNote, { note: moodSummary.note, n: moodSummary.total })}</Text>
                                     </View>
                                 ) : (
                                     <View style={{ marginBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
-                                        <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Quick mood summary</Text>
+                                        <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>{t.moodSummaryTitle}</Text>
                                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 3 }}>
                                             <Ionicons name="remove-circle-outline" size={14} color={colors.textSecondary} />
-                                            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>Not enough recent mood data yet</Text>
+                                            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.textPrimary }}>{t.moodSummaryEmpty}</Text>
                                         </View>
-                                        <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 16 }}>This appears after a few messages are captured with mood hints.</Text>
+                                        <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 16 }}>{t.moodSummaryEmptyBody}</Text>
                                     </View>
                                 )}
                                 {/* G-W3: Emotion trends link — opens TrendsScreen radar/chart */}
@@ -1306,14 +1348,14 @@ function HistoryScreenContent() {
                                     style={{ marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: "rgba(99,102,241,0.25)", backgroundColor: "rgba(99,102,241,0.06)", padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
                                 >
                                     <View>
-                                        <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>Emotion trends</Text>
-                                        <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>Radar chart · 30-day line · mood heatmap</Text>
+                                        <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>{t.trendsTitle}</Text>
+                                        <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>{t.trendsSub}</Text>
                                     </View>
                                     <Ionicons name="chevron-forward" size={16} color="rgba(165,180,252,0.7)" />
                                 </TouchableOpacity>
                                 {otdShow && onThisDay.length > 0 && (
                                     <View style={{ marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
-                                        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 6 }}>On This Day</Text>
+                                        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 6 }}>{t.onThisDay}</Text>
                                         {onThisDay.map((item: HistoryRecord) => {
                                             const d = new Date(item.timestamp ?? 0);
                                             const year = d.getFullYear();
@@ -1335,17 +1377,17 @@ function HistoryScreenContent() {
                                         <Text style={{ fontSize: 18 }}>⚠</Text>
                                         <View style={{ flex: 1 }}>
                                             <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}>
-                                                {activeDuplicates.length} possible duplicate{activeDuplicates.length !== 1 ? "s" : ""} found
+                                                {fmt(activeDuplicates.length !== 1 ? t.duplicatesFound : t.duplicatesFoundOne, { n: activeDuplicates.length })}
                                             </Text>
                                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                                                Tap to review and resolve
+                                                {t.duplicatesTap}
                                             </Text>
                                         </View>
-                                        <Text style={{ fontSize: 12, color: colors.warning, fontWeight: "600" }}>Review →</Text>
+                                        <Text style={{ fontSize: 12, color: colors.warning, fontWeight: "600" }}>{t.duplicatesReview}</Text>
                                     </TouchableOpacity>
                                 )}
                                 {formattedLastSync && (
-                                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Last sync: {formattedLastSync}</Text>
+                                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>{fmt(t.lastSync, { when: formattedLastSync })}</Text>
                                 )}
                                 {(unsyncedCount > 0 || hasUnsyncedChanges) && (
                                     <View style={{ marginBottom: 8 }}>
@@ -1353,18 +1395,18 @@ function HistoryScreenContent() {
                                             countdown ("Will save in ~8s") and an "unsynced" count were untrue. */}
                                         {!cloudBackupOn ? (
                                             <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                                                Cloud backup is off — your chats stay on this phone. Turn on “Back up my chats to Imotara's cloud” in Settings to keep a copy.
+                                                {t.backupOffNote}
                                             </Text>
                                         ) : (<>
                                         <Text style={{ fontSize: 11, color: hasSyncError ? "#fecaca" : colors.textSecondary, fontWeight: hasSyncError ? "600" : "400" }}>
-                                            Unsynced messages on this device: {unsyncedCount}
+                                            {fmt(t.unsyncedCount, { n: unsyncedCount })}
                                         </Text>
                                         <Text style={{ marginTop: 2, fontSize: 11, color: hasSyncError ? "#fecaca" : colors.textSecondary }}>
                                             {hasSyncError
-                                                ? "Couldn't reach your account recently. Messages are safe and will sync when connection recovers."
+                                                ? t.syncErrorNote
                                                 : autoSyncDelaySeconds > 0
-                                                    ? `Will save in ~${autoSyncDelaySeconds}s when online.`
-                                                    : "Tap to back up now."}
+                                                    ? fmt(t.willSaveIn, { n: autoSyncDelaySeconds })
+                                                    : t.tapToBackUp}
                                         </Text>
                                         </>)}
                                         {cloudBackupOn && <AppButton title={retryLabel} onPress={handleRetrySync}
@@ -1375,11 +1417,11 @@ function HistoryScreenContent() {
                                         />}
                                         <TouchableOpacity onPress={() => setShowAssistantReplies(!showAssistantReplies)}
                                             style={{ marginTop: 10, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", backgroundColor: showAssistantReplies ? "rgba(56,189,248,0.14)" : "rgba(148,163,184,0.10)" }}>
-                                            <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showAssistantReplies ? "Hide assistant replies" : "Show assistant replies"}</Text>
+                                            <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showAssistantReplies ? t.hideReplies : t.showReplies}</Text>
                                         </TouchableOpacity>
                                         {!canCloudSync && (
                                             <Text style={{ marginTop: 6, fontSize: 11, color: colors.textSecondary }}>
-                                                Cloud backup is off — switch it on in Settings to back up your history.
+                                                {t.backupOffSettings}
                                             </Text>
                                         )}
                                     </View>
@@ -1405,7 +1447,7 @@ function HistoryScreenContent() {
                                                 color={viewMode === mode ? "#818cf8" : colors.textSecondary}
                                             />
                                             <Text style={{ fontSize: 12, color: viewMode === mode ? "#818cf8" : colors.textSecondary, fontWeight: viewMode === mode ? "600" : "400" }}>
-                                                {mode === "list" ? "List" : "Timeline"}
+                                                {mode === "list" ? t.viewList : t.viewTimeline}
                                             </Text>
                                         </TouchableOpacity>
                                     ))}
@@ -1420,17 +1462,17 @@ function HistoryScreenContent() {
                                             else setTimeout(() => searchInputRef.current?.focus(), 120);
                                         }}
                                         style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", backgroundColor: showSearch ? "rgba(99,102,241,0.18)" : "rgba(148,163,184,0.10)" }}>
-                                        <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showSearch ? "Close search" : "Search history"}</Text>
+                                        <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showSearch ? t.searchClose : t.searchOpen}</Text>
                                     </TouchableOpacity>
                                     {showSearch && searchQuery.trim().length > 0 && (
                                         <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                                            {searchFilteredHistory.length > 0 ? `${searchFilteredHistory.length} result(s)` : "No results"}
+                                            {searchFilteredHistory.length > 0 ? fmt(t.searchResults, { n: searchFilteredHistory.length }) : t.searchNoResults}
                                         </Text>
                                     )}
                                     <TouchableOpacity
                                         onPress={handleExportJSON}
                                         style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", backgroundColor: "rgba(148,163,184,0.10)" }}>
-                                        <Text style={{ fontSize: 12, color: colors.textPrimary }}>Export JSON</Text>
+                                        <Text style={{ fontSize: 12, color: colors.textPrimary }}>{t.exportJson}</Text>
                                     </TouchableOpacity>
                                 </View>
                                 {showSearch && (
@@ -1438,7 +1480,7 @@ function HistoryScreenContent() {
                                         ref={searchInputRef}
                                         value={searchQuery}
                                         onChangeText={setSearchQuery}
-                                        placeholder="Search messages…"
+                                        placeholder={t.searchPlaceholder}
                                         placeholderTextColor={colors.textSecondary}
                                         style={{
                                             marginTop: 8,
@@ -1466,13 +1508,13 @@ function HistoryScreenContent() {
                                 {(mindsetPrefs.today || mindsetPrefs.week7 || mindsetPrefs.days30 || mindsetPrefs.allTime) && (
                                     <View style={{ marginTop: 12, marginBottom: 4 }}>
                                         <Text style={{ fontSize: 10, fontWeight: "600", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>
-                                            Mindset Analysis
+                                            {t.mindsetTitle}
                                         </Text>
                                         {([
-                                            { key: "today",   label: "Today's Mindset",  icon: "🌅" },
-                                            { key: "week7",   label: "Last 7 Days",      icon: "📅" },
-                                            { key: "days30",  label: "Last 30 Days",     icon: "🗓️" },
-                                            { key: "allTime", label: "All Time",         icon: "✦" },
+                                            { key: "today",   label: t.mindsetToday,   icon: "🌅" },
+                                            { key: "week7",   label: t.mindsetWeek7,   icon: "📅" },
+                                            { key: "days30",  label: t.mindsetDays30,  icon: "🗓️" },
+                                            { key: "allTime", label: t.mindsetAllTime, icon: "✦" },
                                         ] as { key: keyof MindsetPrefs; label: string; icon: string }[])
                                             .filter(({ key }) => mindsetPrefs[key] && !mindsetDismissedSession.has(key))
                                             .map(({ key, label, icon }) => {
@@ -1493,26 +1535,26 @@ function HistoryScreenContent() {
                                                                     <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>{label}</Text>
                                                                     {analysis ? (
                                                                         <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }} numberOfLines={1}>
-                                                                            {dominantEmoji} {analysis.dominant}  ·  {analysis.total} moment{analysis.total !== 1 ? "s" : ""}  ·  {analysis.intensityLabel}
+                                                                            {fmt(analysis.total !== 1 ? t.mindsetLine : t.mindsetLineOne, { emoji: dominantEmoji ?? "", emotion: emotionName(analysis.dominant, t), n: analysis.total, intensity: intensityName(analysis.intensityLabel, t) })}
                                                                         </Text>
                                                                     ) : (
-                                                                        <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>No conversations in this period</Text>
+                                                                        <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>{t.mindsetNone}</Text>
                                                                     )}
                                                                 </View>
                                                             </View>
                                                             <Text style={{ fontSize: 14, color: colors.textSecondary, marginRight: 6, transform: [{ rotate: isExpanded ? "180deg" : "0deg" }] }}>▾</Text>
                                                         </TouchableOpacity>
-                                                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="More options for this insight"
-                                                            onPress={() => appAlert(label, "What would you like to do?", [
-                                                                { text: "Dismiss forever", style: "destructive", onPress: async () => {
+                                                        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.mindsetMoreOptions}
+                                                            onPress={() => appAlert(label, t.mindsetAsk, [
+                                                                { text: t.dismissForever, style: "destructive", onPress: async () => {
                                                                     const next = { ...mindsetPrefs, [key]: false };
                                                                     setMindsetPrefs(next);
                                                                     await AsyncStorage.setItem(MINDSET_PREFS_KEY, JSON.stringify(next)).catch(() => {});
                                                                 }},
-                                                                { text: "Dismiss for now", onPress: () => {
+                                                                { text: t.dismissForNow, onPress: () => {
                                                                     setMindsetDismissedSession(prev => new Set([...prev, key]));
                                                                 }},
-                                                                { text: "Cancel", style: "cancel" },
+                                                                { text: t.cancel, style: "cancel" },
                                                             ])}
                                                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                             style={{ paddingLeft: 6, paddingRight: 14, paddingVertical: 12 }}
@@ -1527,8 +1569,8 @@ function HistoryScreenContent() {
                                                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
                                                                     <Text style={{ fontSize: 28 }}>{dominantEmoji}</Text>
                                                                     <View>
-                                                                        <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary, textTransform: "capitalize" }}>Mostly {analysis.dominant}</Text>
-                                                                        <Text style={{ fontSize: 11, color: colors.textSecondary }}>Dominant emotional state</Text>
+                                                                        <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary, textTransform: "capitalize" }}>{fmt(t.mindsetMostly, { emotion: emotionName(analysis.dominant, t) })}</Text>
+                                                                        <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.mindsetDominant}</Text>
                                                                     </View>
                                                                 </View>
                                                                 {/* Breakdown bars */}
@@ -1538,7 +1580,7 @@ function HistoryScreenContent() {
                                                                         const emojiIcon = MINDSET_EMOTION_ICON[emotion] ?? "💭";
                                                                         return (
                                                                             <View key={emotion} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                                                                                <Text style={{ fontSize: 11, color: colors.textSecondary, width: 80, textTransform: "capitalize" }} numberOfLines={1}>{emojiIcon} {emotion}</Text>
+                                                                                <Text style={{ fontSize: 11, color: colors.textSecondary, width: 80, textTransform: "capitalize" }} numberOfLines={1}>{emojiIcon} {emotionName(emotion, t)}</Text>
                                                                                 <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: "rgba(148,163,184,0.15)", overflow: "hidden" }}>
                                                                                     <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: "rgba(124,58,237,0.6)" }} />
                                                                                 </View>
@@ -1549,9 +1591,9 @@ function HistoryScreenContent() {
                                                                 </View>
                                                                 {/* Footer */}
                                                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, borderTopWidth: 0.5, borderTopColor: colors.border, paddingTop: 10 }}>
-                                                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{analysis.total} moment{analysis.total !== 1 ? "s" : ""} analysed</Text>
+                                                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{fmt(analysis.total !== 1 ? t.mindsetAnalysed : t.mindsetAnalysedOne, { n: analysis.total })}</Text>
                                                                     <Text style={{ fontSize: 11, color: colors.textSecondary }}>·</Text>
-                                                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Avg intensity: {analysis.intensityLabel}</Text>
+                                                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{fmt(t.mindsetAvg, { level: intensityName(analysis.intensityLabel, t) })}</Text>
                                                                 </View>
                                                                 {/* Psychological Insight */}
                                                                 {(() => {
@@ -1559,21 +1601,21 @@ function HistoryScreenContent() {
                                                                     if (insight === "loading") return (
                                                                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 0.5, borderTopColor: colors.border, paddingTop: 10, marginTop: 4 }}>
                                                                             <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: "rgba(124,58,237,0.6)", borderTopColor: "rgba(124,58,237,0.2)" }} />
-                                                                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Generating insight…</Text>
+                                                                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.insightLoading}</Text>
                                                                         </View>
                                                                     );
                                                                     if (insight === "error") return (
-                                                                        <Text style={{ fontSize: 11, color: colors.textSecondary, borderTopWidth: 0.5, borderTopColor: colors.border, paddingTop: 10, marginTop: 4 }}>Could not generate insight right now.</Text>
+                                                                        <Text style={{ fontSize: 11, color: colors.textSecondary, borderTopWidth: 0.5, borderTopColor: colors.border, paddingTop: 10, marginTop: 4 }}>{t.insightError}</Text>
                                                                     );
                                                                     if (insight && (insight.analysis || insight.advice)) return (
                                                                         <View style={{ borderTopWidth: 0.5, borderTopColor: colors.border, paddingTop: 12, marginTop: 4, gap: 8 }}>
-                                                                            <Text style={{ fontSize: 10, fontWeight: "600", color: colors.accent, textTransform: "uppercase", letterSpacing: 1 }}>Psychological Insight</Text>
+                                                                            <Text style={{ fontSize: 10, fontWeight: "600", color: colors.accent, textTransform: "uppercase", letterSpacing: 1 }}>{t.insightTitle}</Text>
                                                                             {!!insight.analysis && (
                                                                                 <Text style={{ fontSize: 13, color: colors.textPrimary, lineHeight: 19 }}>{insight.analysis}</Text>
                                                                             )}
                                                                             {!!insight.advice && (
                                                                                 <View style={{ borderRadius: 12, backgroundColor: "rgba(124,58,237,0.1)", borderWidth: 0.5, borderColor: "rgba(167,139,250,0.25)", padding: 12, gap: 4 }}>
-                                                                                    <Text style={{ fontSize: 10, fontWeight: "600", color: colors.accent, textTransform: "uppercase", letterSpacing: 1 }}>Guidance</Text>
+                                                                                    <Text style={{ fontSize: 10, fontWeight: "600", color: colors.accent, textTransform: "uppercase", letterSpacing: 1 }}>{t.insightGuidance}</Text>
                                                                                     <Text style={{ fontSize: 13, color: colors.textPrimary, lineHeight: 19 }}>{insight.advice}</Text>
                                                                                 </View>
                                                                             )}
@@ -1591,12 +1633,12 @@ function HistoryScreenContent() {
 
                                 {isEmpty && (
                                     <View style={{ marginTop: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, padding: 16 }}>
-                                        <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary, marginBottom: 6 }}>Your story starts here ✨</Text>
+                                        <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary, marginBottom: 6 }}>{t.storyTitle}</Text>
                                         <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 18, marginBottom: 12 }}>
-                                            When you chat with Imotara, your conversation appears here as an "Emotion History" so you can notice patterns, moods, and growth over time.
+                                            {t.storyBody}
                                         </Text>
-                                        <AppButton title="Start in Chat" onPress={handleGoToChat} variant="primary" style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 16 }} />
-                                        <Text style={{ marginTop: 10, fontSize: 12, color: colors.textSecondary }}>Tip: long-press a message to see the timestamp.</Text>
+                                        <AppButton title={t.storyStart} onPress={handleGoToChat} variant="primary" style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 16 }} />
+                                        <Text style={{ marginTop: 10, fontSize: 12, color: colors.textSecondary }}>{t.storyTip}</Text>
                                     </View>
                                 )}
                             </View>
@@ -1627,7 +1669,7 @@ function HistoryScreenContent() {
                         if (days.length === 0) {
                             return (
                                 <View style={{ paddingVertical: 24, alignItems: "center" }}>
-                                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>No entries match the current filter.</Text>
+                                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>{t.timelineEmpty}</Text>
                                 </View>
                             );
                         }
@@ -1636,7 +1678,7 @@ function HistoryScreenContent() {
                             <View style={{ paddingTop: 8 }}>
                                 {days.map(([dayKey, items]) => {
                                     const dayLabel = (() => {
-                                        try { return new Date(dayKey).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }); }
+                                        try { return localeDateString(new Date(dayKey), lang, { weekday: "short", month: "short", day: "numeric", year: "numeric" }); }
                                         catch { return dayKey; }
                                     })();
                                     const sortedItems = [...items].sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
@@ -1651,7 +1693,7 @@ function HistoryScreenContent() {
                                                 {sortedItems.map((h) => {
                                                     const emoji = getMoodEmojiForText(h.text ?? "");
                                                     const dotColor = EMOTION_COLOR[emoji] ?? EMOTION_COLOR["⚪️"];
-                                                    const timeStr = h.timestamp ? new Date(h.timestamp).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
+                                                    const timeStr = h.timestamp ? localeTimeString(h.timestamp, lang, { hour: "2-digit", minute: "2-digit" }) : "";
                                                     const isUser = h.from === "user";
                                                     if (!isUser) return null;
                                                     return (
@@ -1705,7 +1747,7 @@ function HistoryScreenContent() {
                         const emoji =
                             getMoodEmojiForHistoryItem(item) ??
                             getMoodEmojiForText(moodBaseText);
-                        const label = getEmotionSectionLabel(emoji);
+                        const label = getEmotionSectionLabel(emoji, t);
                         const hasPrevious = siblings
                             .slice(0, index)
                             .some((prev: HistoryRecord, prevIdx: number) => {
@@ -1738,10 +1780,10 @@ function HistoryScreenContent() {
                             ? ("danger" as const)
                             : ("warning" as const);
                     const chipLabel = item.isSynced
-                        ? "Saved to account"
+                        ? t.chipSaved
                         : itemHasSyncError
-                            ? "Connection issue · device only"
-                            : "On this device only";
+                            ? t.chipItemIssue
+                            : t.chipDeviceOnly;
                     const chipIconName = item.isSynced ? undefined : itemHasSyncError ? "warning-outline" : "phone-portrait-outline";
                     const chipIcon = item.isSynced ? "✓" : undefined;
 
@@ -1749,9 +1791,9 @@ function HistoryScreenContent() {
                         <SwipeableRow
                             key={item.id}
                             onDelete={() =>
-                                appAlert("Delete message?", "This removes it from your device only.", [
-                                    { text: "Cancel", style: "cancel" },
-                                    { text: "Delete", style: "destructive", onPress: () => deleteFromHistory(item.id) },
+                                appAlert(t.deleteMsgTitle, t.deleteMsgBody, [
+                                    { text: t.cancel, style: "cancel" },
+                                    { text: t.delete, style: "destructive", onPress: () => deleteFromHistory(item.id) },
                                 ])
                             }
                         >
@@ -1759,7 +1801,7 @@ function HistoryScreenContent() {
                             {showSessionDivider && (
                                 <View style={{ alignSelf: "center", marginVertical: 6, flexDirection: "row", alignItems: "center" }}>
                                     <View style={{ flex: 1, height: 1, backgroundColor: colors.border, opacity: 0.5, marginRight: 8 }} />
-                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>New session</Text>
+                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.newSession}</Text>
                                     <View style={{ flex: 1, height: 1, backgroundColor: colors.border, opacity: 0.5, marginLeft: 8 }} />
                                 </View>
                             )}
@@ -1772,16 +1814,16 @@ function HistoryScreenContent() {
                             <View style={{ alignSelf: isUser ? "flex-end" : "flex-start", maxWidth: "80%", padding: isUser ? 0 : 4, borderRadius: isUser ? 0 : 20, backgroundColor: moodHaloColor }}>
                                 <TouchableOpacity
                                     activeOpacity={0.9}
-                                    onLongPress={() => appAlert("Message timestamp", new Date(item.timestamp).toLocaleString())}
+                                    onLongPress={() => appAlert(t.timestampTitle, localeString(item.timestamp, lang))}
                                     delayLongPress={250}
                                     style={{ alignSelf: "flex-start", maxWidth: "100%", backgroundColor: bubbleBackground, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}
                                 >
                                     <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textSecondary, marginBottom: 2 }}>
-                                        {isUser ? "You" : "Imotara"}
+                                        {isUser ? t.you : "Imotara"}
                                     </Text>
                                     <Text style={{ fontSize: 14, color: colors.textPrimary }}>{item.text}</Text>
                                     <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 4 }}>
-                                        {formatTimeLabelSafe(item.timestamp)}
+                                        {formatTimeLabelSafe(item.timestamp, lang)}
                                     </Text>
                                     {showSyncBadge && <AppChip label={chipLabel} variant={chipVariant} icon={chipIcon} iconName={chipIconName} animate style={{ alignSelf: isUser ? "flex-end" : "flex-start", marginTop: 6 }} />}
                                     {!isUser && typeof item.intensity === "number" && item.intensity > 0 && (
@@ -1790,13 +1832,13 @@ function HistoryScreenContent() {
                                                 <View style={{ width: `${Math.min(100, Math.round(item.intensity * 100))}%`, height: 3, borderRadius: 2, backgroundColor: getMoodTintForTextBackground(moodBaseText, colors) }} />
                                             </View>
                                             <Text style={{ fontSize: 10, color: colors.textSecondary }}>
-                                                {item.intensity >= 0.7 ? "high" : item.intensity >= 0.4 ? "mid" : "low"}
+                                                {item.intensity >= 0.7 ? t.intensityHigh : item.intensity >= 0.4 ? t.intensityMid : t.intensityLow}
                                             </Text>
                                         </View>
                                     )}
                                     {showSyncBadge && !item.isSynced && (
                                         <AppButton
-                                            title={isLoadingRemote ? "Checking account…" : !canCloudSync ? "Cloud backup is off" : "Tap to check account backup"}
+                                            title={isLoadingRemote ? t.checkingAccount : !canCloudSync ? t.backupOffTitle : t.checkAccountBackup}
                                             onPress={() => { if (!canCloudSync) { showBackupOffAlert(); return; } handleLoadRemote(); }}
                                             disabled={isLoadingRemote || !canCloudSync}
                                             variant="ghost"
@@ -1824,7 +1866,7 @@ function HistoryScreenContent() {
                 >
                     {showScrollToTop && (
                         <AppButton
-                            title="↑ Top"
+                            title={t.scrollTop}
                             onPress={() =>
                                 scrollRef.current?.scrollToOffset({
                                     offset: 0,
@@ -1849,7 +1891,7 @@ function HistoryScreenContent() {
 
                     {showScrollToLatest && (
                         <AppButton
-                            title="↓ Latest"
+                            title={t.scrollLatest}
                             onPress={() =>
                                 scrollRef.current?.scrollToEnd({
                                     animated: true,
@@ -1884,9 +1926,9 @@ function HistoryScreenContent() {
                         {/* Header */}
                         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 17, fontWeight: "700", color: colors.textPrimary }}>Review Duplicates</Text>
+                                <Text style={{ fontSize: 17, fontWeight: "700", color: colors.textPrimary }}>{t.dupTitle}</Text>
                                 <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
-                                    These messages look identical. Pick which to keep.
+                                    {t.dupSub}
                                 </Text>
                             </View>
                             <TouchableOpacity onPress={() => setShowConflictModal(false)} style={{ padding: 8 }}>
@@ -1898,40 +1940,40 @@ function HistoryScreenContent() {
                             {activeDuplicates.length === 0 ? (
                                 <View style={{ alignItems: "center", paddingVertical: 32 }}>
                                     <Text style={{ fontSize: 28, marginBottom: 8 }}>✓</Text>
-                                    <Text style={{ fontSize: 14, color: colors.textSecondary }}>All duplicates resolved!</Text>
+                                    <Text style={{ fontSize: 14, color: colors.textSecondary }}>{t.dupAllResolved}</Text>
                                 </View>
                             ) : (
                                 activeDuplicates.map(([a, b], idx) => (
                                     <View key={`${a.id}|${b.id}`} style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, marginBottom: 12 }}>
                                         <Text style={{ fontSize: 11, fontWeight: "600", color: colors.textSecondary, marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.8 }}>
-                                            Pair {idx + 1}
+                                            {fmt(t.dupPair, { n: idx + 1 })}
                                         </Text>
 
                                         {/* Version A */}
                                         <View style={{ borderRadius: 10, borderWidth: 1, borderColor: "rgba(99,102,241,0.3)", backgroundColor: "rgba(99,102,241,0.06)", padding: 10, marginBottom: 6 }}>
                                             <Text style={{ fontSize: 10, color: colors.textSecondary, marginBottom: 4 }}>
-                                                Version A · {new Date(a.timestamp).toLocaleString()} · {a.isSynced ? "☁ synced" : "📱 local"}
+                                                {fmt(t.dupVersionA, { when: localeString(a.timestamp, lang), status: a.isSynced ? t.dupSynced : t.dupLocal })}
                                             </Text>
                                             <Text style={{ fontSize: 13, color: colors.textPrimary, lineHeight: 18 }} numberOfLines={4}>{a.text}</Text>
                                             <TouchableOpacity
                                                 onPress={() => { if (typeof deleteFromHistory === "function") deleteFromHistory(b.id); dismissPair(a, b); }}
                                                 style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: "rgba(99,102,241,0.18)" }}
                                             >
-                                                <Text style={{ fontSize: 12, color: colors.indigo, fontWeight: "600" }}>Keep A, delete B</Text>
+                                                <Text style={{ fontSize: 12, color: colors.indigo, fontWeight: "600" }}>{t.dupKeepA}</Text>
                                             </TouchableOpacity>
                                         </View>
 
                                         {/* Version B */}
                                         <View style={{ borderRadius: 10, borderWidth: 1, borderColor: "rgba(52,211,153,0.3)", backgroundColor: "rgba(52,211,153,0.06)", padding: 10, marginBottom: 6 }}>
                                             <Text style={{ fontSize: 10, color: colors.textSecondary, marginBottom: 4 }}>
-                                                Version B · {new Date(b.timestamp).toLocaleString()} · {b.isSynced ? "☁ synced" : "📱 local"}
+                                                {fmt(t.dupVersionB, { when: localeString(b.timestamp, lang), status: b.isSynced ? t.dupSynced : t.dupLocal })}
                                             </Text>
                                             <Text style={{ fontSize: 13, color: colors.textPrimary, lineHeight: 18 }} numberOfLines={4}>{b.text}</Text>
                                             <TouchableOpacity
                                                 onPress={() => { if (typeof deleteFromHistory === "function") deleteFromHistory(a.id); dismissPair(a, b); }}
                                                 style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: "rgba(52,211,153,0.18)" }}
                                             >
-                                                <Text style={{ fontSize: 12, color: colors.success, fontWeight: "600" }}>Keep B, delete A</Text>
+                                                <Text style={{ fontSize: 12, color: colors.success, fontWeight: "600" }}>{t.dupKeepB}</Text>
                                             </TouchableOpacity>
                                         </View>
 
@@ -1940,7 +1982,7 @@ function HistoryScreenContent() {
                                             onPress={() => dismissPair(a, b)}
                                             style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: colors.border }}
                                         >
-                                            <Text style={{ fontSize: 12, color: colors.textSecondary }}>Keep both (dismiss)</Text>
+                                            <Text style={{ fontSize: 12, color: colors.textSecondary }}>{t.dupKeepBoth}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))

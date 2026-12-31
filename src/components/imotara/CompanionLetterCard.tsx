@@ -13,6 +13,9 @@ import { updateLetterInteraction } from "../../lib/imotara/companionLetter";
 import { speakMessage, stopSpeaking } from "../../lib/tts/mobileTTS";
 import { useAuth } from "../../auth/AuthContext";
 import { appAlert } from "../../lib/tv/appAlert";
+import { useScreenText, fmt } from "../../lib/lang/screenText";
+// Only shown on Trends ⇒ its words live with the Trends screen (keys letter*).
+import EN_TRENDS from "../../lib/lang/screenText/trends/en.json";
 
 const EMOJI_REACTIONS = ["❤️", "🥰", "💕", "💜", "💛", "🌟", "✨", "🫂", "🙏", "🕊️"];
 
@@ -34,6 +37,7 @@ export default function CompanionLetterCard({
   defaultExpanded = false,
 }: Props) {
   const { accessToken } = useAuth();
+  const { t, lang: uiLang } = useScreenText("trends", EN_TRENDS);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [speaking, setSpeaking] = useState(false);
   const [preparingSpeech, setPreparingSpeech] = useState(false);
@@ -44,7 +48,12 @@ export default function CompanionLetterCard({
   const [replySaved, setReplySaved] = useState(!!letter.reply);
   const [savingReply, setSavingReply] = useState(false);
 
-  const dateLabel = new Date(letter.generatedAt).toLocaleDateString(undefined, {
+  // English keeps the device's own date format, as before; other languages use their own.
+  const dateLoc = uiLang === "en" ? undefined : uiLang;
+  const localDate = (ts: number, opts?: Intl.DateTimeFormatOptions) => {
+    try { return new Date(ts).toLocaleDateString(dateLoc, opts); } catch { return new Date(ts).toLocaleDateString(undefined, opts); }
+  };
+  const dateLabel = localDate(letter.generatedAt, {
     day: "numeric", month: "long", year: "numeric",
   });
 
@@ -71,9 +80,9 @@ export default function CompanionLetterCard({
     } catch {
       setSpeaking(false);
       setPreparingSpeech(false);
-      appAlert("Audio unavailable", "Could not play the letter. Please try again.");
+      appAlert(t.letterAudioTitle, t.letterAudioBody);
     }
-  }, [speaking, preparingSpeech, letter, companionGender, lang, accessToken]);
+  }, [speaking, preparingSpeech, letter, companionGender, lang, accessToken, t]);
 
   const handleReact = useCallback(async (emoji: string) => {
     const next = reaction === emoji ? undefined : emoji;
@@ -93,11 +102,11 @@ export default function CompanionLetterCard({
       setReplySaved(true);
       setReplyOpen(false);
     } catch {
-      appAlert("Could not save reply. Please try again.");
+      appAlert(t.letterReplyError);
     } finally {
       setSavingReply(false);
     }
-  }, [replyText, letter, onUpdate]);
+  }, [replyText, letter, onUpdate, t]);
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: "rgba(167,139,250,0.25)" }]}>
@@ -111,7 +120,7 @@ export default function CompanionLetterCard({
           <Text style={{ fontSize: 18 }}>💌</Text>
           <View>
             <Text style={{ fontSize: 13, fontWeight: "700", color: colors.textPrimary }}>
-              From {letter.companionName}
+              {fmt(t.letterFrom, { name: letter.companionName })}
             </Text>
             <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>
               {dateLabel}
@@ -160,7 +169,7 @@ export default function CompanionLetterCard({
                 />
               )}
               <Text style={{ fontSize: 11, color: (speaking || preparingSpeech) ? colors.primary : colors.textSecondary, marginLeft: 4 }}>
-                {preparingSpeech ? "Preparing…" : speaking ? "Stop" : "Listen"}
+                {preparingSpeech ? t.letterPreparing : speaking ? t.letterStop : t.letterListen}
               </Text>
             </TouchableOpacity>
 
@@ -170,7 +179,7 @@ export default function CompanionLetterCard({
               style={[styles.actionBtn, { backgroundColor: colors.surfaceSoft, borderColor: colors.border }]}
             >
               <Text style={{ fontSize: 15 }}>{reaction ?? "🤍"}</Text>
-              <Text style={{ fontSize: 11, color: colors.textSecondary, marginLeft: 4 }}>React</Text>
+              <Text style={{ fontSize: 11, color: colors.textSecondary, marginLeft: 4 }}>{t.letterReact}</Text>
             </TouchableOpacity>
 
             {/* Reply */}
@@ -180,7 +189,7 @@ export default function CompanionLetterCard({
             >
               <Ionicons name="return-down-back" size={15} color={replyOpen ? colors.primary : colors.textSecondary} />
               <Text style={{ fontSize: 11, color: replyOpen ? colors.primary : colors.textSecondary, marginLeft: 4 }}>
-                {replySaved ? "Edit reply" : "Write reply"}
+                {replySaved ? t.letterEditReply : t.letterWriteReply}
               </Text>
             </TouchableOpacity>
           </View>
@@ -209,12 +218,12 @@ export default function CompanionLetterCard({
           {replyOpen && (
             <View style={[styles.replyBox, { borderColor: colors.border }]}>
               <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 8 }}>
-                Your reply to {letter.companionName}:
+                {fmt(t.letterReplyTo, { name: letter.companionName })}
               </Text>
               <TextInput
                 value={replyText}
                 onChangeText={setReplyText}
-                placeholder={`Write back to ${letter.companionName}…`}
+                placeholder={fmt(t.letterReplyPlaceholder, { name: letter.companionName })}
                 placeholderTextColor={colors.textSecondary}
                 multiline
                 style={[styles.replyInput, { color: colors.textPrimary, borderColor: colors.border }]}
@@ -227,12 +236,12 @@ export default function CompanionLetterCard({
               >
                 {savingReply
                   ? <ActivityIndicator size="small" color="#fff" />
-                  : <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>Save reply</Text>
+                  : <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>{t.letterSaveReply}</Text>
                 }
               </TouchableOpacity>
               {replySaved && (
                 <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 8, textAlign: "center" }}>
-                  ✓ Reply saved · {letter.replyAt ? new Date(letter.replyAt).toLocaleDateString() : ""}
+                  {fmt(t.letterReplySaved, { date: letter.replyAt ? localDate(letter.replyAt) : "" })}
                 </Text>
               )}
             </View>

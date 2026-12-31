@@ -1,12 +1,13 @@
 // Dec release check (26 Nov 2026): the check-in invite's "Choose a time" opened Settings at the
 // TOP, and Settings search stopped at the section header — the reminder was further down.
 import * as fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import * as path from "path";
 import { SETTINGS_CATALOG } from "../data/settingsCatalog";
 
 const read = (f: string) =>
   fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\/\/.*$/gm, "");
-const settings = read("screens/SettingsScreen.tsx");
+const settings = withEnglishWords(read("screens/SettingsScreen.tsx"));
 const chat = read("screens/ChatScreen.tsx");
 
 describe("Choose a time lands on the reminder", () => {

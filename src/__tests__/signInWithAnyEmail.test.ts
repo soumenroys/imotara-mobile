@@ -3,6 +3,7 @@
 // password — exactly like the website, from every sign-in place. And #135: a guest's chats on this
 // phone join the account on sign-in (the app switched to a different account and nothing joined them).
 import { readFileSync } from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const read = (rel: string) => readFileSync(path.join(__dirname, "..", "..", rel), "utf8");
@@ -56,7 +57,7 @@ describe("every sign-in place offers email", () => {
     expect(fn).not.toContain("AsyncStorage.setItem");
   });
   it("Settings: Apple and email beside the Google button", () => {
-    const S = read("src/screens/SettingsScreen.tsx");
+    const S = withEnglishWords(read("src/screens/SettingsScreen.tsx"));
     expect(S).toContain("onPress={() => openEmailSignIn()}");
     expect(S).toMatch(/Continue with Apple/);
   });

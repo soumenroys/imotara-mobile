@@ -14,6 +14,7 @@
  * "auto" makes the difference explicit.
  */
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 import { statedPreference, concreteLang, AUTO_LANG } from "../api/aiClient";
 
@@ -80,11 +81,12 @@ describe("the stored default and its one-time migration", () => {
 });
 
 describe("the picker offers Auto", () => {
-    const s = fs.readFileSync(
-        path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8");
+    // #364: the screen's words are t.<key> from settings/en.json ⇒ read them back as English.
+    const s = withEnglishWords(fs.readFileSync(
+        path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
     it("lists auto first so it reads as the default", () => {
         const auto = s.indexOf('{ id: "auto", label: "Auto" }');
-        const en = s.indexOf('{ id: "en", label: "English" }');
+        const en = s.indexOf('{ id: "en", label: nativeName("en") }'); // #364: own-script names
         expect(auto).toBeGreaterThan(-1);
         expect(auto).toBeLessThan(en);
     });

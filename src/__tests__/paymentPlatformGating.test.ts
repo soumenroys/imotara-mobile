@@ -9,6 +9,7 @@
 // rather than something noticed at review time.
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const read = (rel: string) => fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
@@ -142,7 +143,7 @@ describe("the organisation plan is an ENQUIRY on mobile, never a checkout", () =
     const SETTINGS = "screens/SettingsScreen.tsx";
 
     it("the org call-to-action opens the enquiry form", () => {
-        expect(read(SETTINGS)).toMatch(/Linking\.openURL\(\s*["']https:\/\/imotara\.com\/org\/new["']\s*\)/);
+        expect(withEnglishWords(read(SETTINGS))).toMatch(/Linking\.openURL\(\s*["']https:\/\/imotara\.com\/org\/new["']\s*\)/);
     });
 
     it("🔴 no screen links the phone to the web seat checkout", () => {
@@ -166,6 +167,6 @@ describe("the organisation plan is an ENQUIRY on mobile, never a checkout", () =
     it("and the wording still says what it does", () => {
         // "Apply" is honest here: the destination really is an application form.
         // If the link ever becomes a checkout, this copy becomes a lie.
-        expect(read(SETTINGS)).toMatch(/Apply for org plan/);
+        expect(withEnglishWords(read(SETTINGS))).toMatch(/Apply for org plan/);
     });
 });

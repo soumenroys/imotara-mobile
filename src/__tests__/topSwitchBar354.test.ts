@@ -1,7 +1,7 @@
 // #354 (owner 28 Dec 2026, design C): phones have no bottom tab bar — ☰ · Chat | Stars · person icon at the top.
 import fs from "fs";
 import path from "path";
-import { menuEntries, switchEntries } from "../navigation/topBarModel";
+import { exploreTiles, menuEntries, switchEntries } from "../navigation/topBarModel";
 import { accountName, initialOf, providerName, tierTag, topBarStrings, TOP_BAR_LANGS } from "../navigation/topBarStrings";
 
 const read = (f: string) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
@@ -15,10 +15,11 @@ describe("#354 top bar", () => {
     expect(switchEntries(true, "Mira")[0].label).toBe("Mira");
   });
 
-  it("☰ holds History, Trends, Connect (only when switched on) and Settings — nothing lost", () => {
-    expect(menuEntries({ showConnect: false, trendsBadge: 0 }).map((e) => e.route)).toEqual(["History", "Trends", "Settings"]);
-    expect(menuEntries({ showConnect: true, trendsBadge: 2 }).map((e) => e.route)).toEqual(["History", "Trends", "Connect", "Settings"]);
-    expect(menuEntries({ showConnect: false, trendsBadge: 2 })[1].badge).toBe(2);
+  it("☰ holds History, Trends and Settings; Connect (only when switched on) is an Explore tile (#364) — nothing lost", () => {
+    expect(menuEntries({ trendsBadge: 0 }).map((e) => e.route)).toEqual(["History", "Trends", "Settings"]);
+    expect(exploreTiles({ starsAllowed: false, showConnect: true }).map((e) => e.route)).toContain("Connect");
+    expect(exploreTiles({ starsAllowed: false, showConnect: false }).map((e) => e.route)).not.toContain("Connect");
+    expect(menuEntries({ trendsBadge: 2 })[1].badge).toBe(2);
   });
 
   it("phones use it as the tab bar at the top; TV keeps its old bottom bar", () => {
@@ -98,7 +99,7 @@ describe("#354 top bar", () => {
 
   it("Android keyboard: Stars pill stays mounted (hidden) so it appearing never closes the keyboard", () => {
     const bar = read("navigation/TopSwitchBar.tsx");
-    expect(bar).toContain("switchEntries(true, companionName)");
+    expect(bar).toContain("switchEntries(true, companionName, m.starsShort)");
     expect(bar).toMatch(/const hidden = e\.route === "Stars" && !starsAllowed;/);
     expect(bar).toMatch(/hidden \? \{ display: "none" as const \}/);
   });

@@ -99,6 +99,9 @@ import { openTvPhoneSignIn, TV_SIGNIN_FOCUS } from "../lib/tv/tvPhoneSignInBus";
 import { setTvScreenMode, useTvScreenMode } from "../lib/tv/tvScreenMode";
 import { tvVoiceFirstWords } from "../lib/tv/tvWords";
 import { tvUrduStyle } from "../lib/tv/tvUrduFont";
+import { nativeName } from "../navigation/menuStrings";
+import { fmt, useScreenText } from "../lib/lang/screenText";
+import EN_SETTINGS from "../lib/lang/screenText/settings/en.json";
 
 /**
  * ✅ TS FIX:
@@ -120,19 +123,47 @@ function getApiBaseUrl(): string {
     return v.endsWith("/") ? v.slice(0, -1) : v;
 }
 
+// #364: the screen's words live in lib/lang/screenText/settings/<lang>.json (en.json = source).
+type SettingsWord = keyof typeof EN_SETTINGS;
+
+/** One translatable sentence with styled parts: rich("Signed in as {email}", { email: <Text …/> }). */
+function rich(s: string, parts: Record<string, React.ReactNode>): React.ReactNode {
+    const out: React.ReactNode[] = [];
+    let last = 0;
+    s.replace(/\{(\w+)\}/g, (m: string, k: string, i: number) => {
+        if (!(k in parts)) return m;
+        if (i > last) out.push(s.slice(last, i));
+        out.push(parts[k]);
+        last = i + m.length;
+        return m;
+    });
+    if (last < s.length) out.push(s.slice(last));
+    return React.createElement(React.Fragment, null, ...out);
+}
+
 // The relationship picker further down renders these as chips. Kept here as
 // well so the chat-backdrop row can name the active one; settingsRelationships
 // .test.ts checks the two stay in step.
-const RELATIONSHIP_LABELS: Record<string, string> = {
-    prefer_not: "Prefer not to specify",
-    mentor: "Mentor",
-    elder: "Elder",
-    friend: "Friend",
-    coach: "Coach",
-    sibling: "Sibling",
-    junior_buddy: "Junior buddy",
-    parent_like: "Parent-like",
-    partner_like: "Partner-like",
+const RELATIONSHIP_LABELS: Record<string, SettingsWord> = {
+    prefer_not: "relPreferNot",
+    mentor: "relMentor",
+    elder: "relElder",
+    friend: "relFriend",
+    coach: "relCoach",
+    sibling: "relSibling",
+    junior_buddy: "relJuniorBuddy",
+    parent_like: "relParentLike",
+    partner_like: "relPartnerLike",
+};
+
+// Accent colour names shown under the swatches (same order as ACCENT_COLORS).
+const ACCENT_NAME_KEYS: Record<Accent, SettingsWord> = {
+    twilight: "accentTwilight",
+    indigo: "accentIndigo",
+    teal: "accentTeal",
+    rose: "accentRose",
+    amber: "accentAmber",
+    emerald: "accentEmerald",
 };
 
 const AVATAR_AGES = [6, 16, 26, 36, 46, 56, 66, 76, 86, 96];
@@ -143,7 +174,7 @@ const AGE_RANGE_TO_AVATAR: Record<string, number> = {
 };
 
 const AVATAR_AGE_LABEL: Record<number, string> = {
-    6: "Under 13", 16: "13–17", 26: "18–34", 36: "35–44",
+    16: "13–17", 26: "18–34", 36: "35–44",
     46: "45–54", 56: "55–64", 66: "65–75", 76: "76–85", 86: "86–95", 96: "96+",
 };
 
@@ -190,6 +221,7 @@ function AvatarSlider({
     enabled?: boolean;
     colors: any;
 }) {
+    const { t } = useScreenText("settings", EN_SETTINGS);
     const avatarEnabled = (gender === "male" || gender === "female") && companionEnabled;
     const idx = AVATAR_AGES.indexOf(ageValue);
     const safeIdx = idx === -1 ? 2 : idx;
@@ -198,7 +230,7 @@ function AvatarSlider({
     return (
         <View style={{ marginTop: 14, marginBottom: 14 }}>
             <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 8 }}>
-                Avatar appearance
+                {t.avatarAppearance}
             </Text>
             {avatarEnabled ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -277,7 +309,7 @@ function AvatarSlider({
                                             fontWeight: active ? "700" : "400",
                                         }}
                                     >
-                                        {AVATAR_AGE_LABEL[age]}
+                                        {age === 6 ? t.ageUnder13 : AVATAR_AGE_LABEL[age]}
                                     </Text>
                                 </TouchableOpacity>
                             );
@@ -286,11 +318,10 @@ function AvatarSlider({
                 </View>
             ) : (
                 <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                    Set Gender to{" "}
-                    <Text style={{ fontWeight: "700", color: colors.textPrimary }}>Male</Text>
-                    {" "}or{" "}
-                    <Text style={{ fontWeight: "700", color: colors.textPrimary }}>Female</Text>
-                    {" "}above to choose an avatar.
+                    {rich(t.avatarChooseHint, {
+                        male: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{t.male}</Text>,
+                        female: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{t.female}</Text>,
+                    })}
                 </Text>
             )}
         </View>
@@ -366,6 +397,7 @@ export default function SettingsScreen() {
 }
 
 function SettingsScreenContent() {
+    const { t, lang: uiLang } = useScreenText("settings", EN_SETTINGS);
     const { accessToken, signOut, signInWithGoogle, user } = useAuth();
     // #335 (web parity, owner 27 Dec 2026): "Suggest a next step under replies" — on by default; the row
     // shows only where the server says the next step is on for this account (same rule as the website).
@@ -629,7 +661,7 @@ function SettingsScreenContent() {
                 body: JSON.stringify(toneContext ?? {}),
             }, 12_000).catch(() => {
                 if (mountedRef.current) {
-                    showLinkStatus("Couldn't save — changes saved locally");
+                    showLinkStatus(t.linkSaveFailed);
                 }
             });
         }, 2000);
@@ -681,7 +713,7 @@ function SettingsScreenContent() {
     // N-2: inactivity threshold
     const [inactivityHours, setInactivityHours] = React.useState(DEFAULT_INACTIVITY_HOURS);
     const INACTIVITY_OPTIONS = [24, 48, 72, 168] as const;
-    const inactivityLabel = (h: number) => h === 168 ? "7 days" : h === 24 ? "1 day" : `${h} hours`;
+    const inactivityLabel = (h: number) => h === 168 ? fmt(t.daysN, { n: 7 }) : h === 24 ? t.dayOne : fmt(t.hoursN, { n: h });
 
     React.useEffect(() => {
         isCheckInReminderEnabled().then(setReminderEnabled).catch(() => {});
@@ -707,17 +739,17 @@ function SettingsScreenContent() {
                     setReminderEnabled(true);
                 } else if (result.reason === "permission") {
                     appAlert(
-                        "Permission needed",
-                        "Please allow notifications in your device settings to enable daily reminders.",
+                        t.reminderPermTitle,
+                        t.reminderPermBody,
                         [
-                            { text: "Not now", style: "cancel" },
-                            { text: "Open Settings", onPress: () => Linking.openSettings() },
+                            { text: t.notNow, style: "cancel" },
+                            { text: t.openSettings, onPress: () => Linking.openSettings() },
                         ]
                     );
                 } else if (result.reason === "unavailable") {
                     appAlert(
-                        "Reminders aren't available",
-                        "This version of the app can't schedule notifications on your device."
+                        t.reminderUnavailableTitle,
+                        t.reminderUnavailableBody
                     );
                 } else {
                     // ⚠️ This is the branch that used to say "Permission needed"
@@ -726,8 +758,8 @@ function SettingsScreenContent() {
                     // settings for it wastes their time (it wasted an hour of
                     // the owner's). See ReminderFailureReason.
                     appAlert(
-                        "Couldn't set the reminder",
-                        "Something went wrong while scheduling it. Please try again — and if it keeps happening, updating the app should fix it."
+                        t.reminderFailedTitle,
+                        t.reminderFailedBody
                     );
                 }
             } else {
@@ -846,12 +878,12 @@ function SettingsScreenContent() {
     };
     const handleClearMemories = () => {
         appAlert(
-            "Clear companion memory?",
-            `${effectiveCompanionName} will forget what it has learned about you. This cannot be undone.`,
+            t.memClearTitle,
+            fmt(t.memClearBody, { name: effectiveCompanionName }),
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t.cancel, style: "cancel" },
                 {
-                    text: "Clear",
+                    text: t.clear,
                     style: "destructive",
                     onPress: () => {
                         clearMemories().then(() => setMemories([])).catch(() => {});
@@ -922,7 +954,7 @@ function SettingsScreenContent() {
         const url = familySnapUrl ?? await generateFamilySnapshotMobile();
         if (!url) return;
         try {
-            await Share.share({ message: `My mood snapshot this week: ${url}`, url });
+            await Share.share({ message: fmt(t.snapshotShareMessage, { url }), url });
         } catch { /* user cancelled */ }
     }
 
@@ -1114,7 +1146,7 @@ function SettingsScreenContent() {
             AsyncStorage.removeItem("imotara.onboarding.discovery.v1").catch(() => {}),
             AsyncStorage.removeItem("imotara.discovery.v1").catch(() => {}),
         ]);
-        setDiscoveryResetMsg("Discovery cards reset — they will reappear in your next Chat session.");
+        setDiscoveryResetMsg(t.discoveryResetDone);
     };
 
     // O-2: Restart onboarding
@@ -1122,17 +1154,17 @@ function SettingsScreenContent() {
     const [onboardingResetMsg, setOnboardingResetMsg] = React.useState<string | null>(null);
     const handleRestartOnboarding = () => {
         appAlert(
-            "Restart onboarding?",
-            "Onboarding will appear next time you open the app. Your data, history, and settings are not affected.",
+            t.onboardingRestartTitle,
+            t.onboardingRestartBody,
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t.cancel, style: "cancel" },
                 {
-                    text: "Restart", style: "destructive",
+                    text: t.restart, style: "destructive",
                     onPress: async () => {
                         // ⛔ NOT removeItem: an empty key now means "first open" (#97a),
                         // which applies defaults instead of showing the setup.
                         await AsyncStorage.setItem(ONBOARDING_DONE_KEY, "restart").catch(() => {});
-                        setOnboardingResetMsg("Onboarding will appear next time you open Imotara.");
+                        setOnboardingResetMsg(t.onboardingRestartDone);
                     },
                 },
             ]
@@ -1176,7 +1208,7 @@ function SettingsScreenContent() {
         setVoiceMaxDuration(secs);
         await AsyncStorage.setItem(VOICE_MAX_DURATION_KEY, String(secs)).catch(() => {});
     };
-    const voiceDurationLabel = (s: number) => s < 60 ? `${s}s` : `${s / 60} min`;
+    const voiceDurationLabel = (s: number) => s < 60 ? fmt(t.secondsShort, { n: s }) : fmt(t.minutesShort, { n: s / 60 });
 
     // V-2: Recording quality
     const VOICE_QUALITY_KEY = "imotara.voice.quality.v1";
@@ -1519,16 +1551,16 @@ function SettingsScreenContent() {
     // P-3: Crisis country override
     const CRISIS_COUNTRY_KEY = "imotara.crisis.country.v1";
     const CRISIS_COUNTRIES = [
-        { code: "auto", label: "Auto-detect" },
-        { code: "IN", label: "India" }, { code: "US", label: "United States" },
-        { code: "GB", label: "United Kingdom" }, { code: "AU", label: "Australia" },
-        { code: "CA", label: "Canada" }, { code: "JP", label: "Japan" },
-        { code: "KR", label: "South Korea" }, { code: "SG", label: "Singapore" },
-        { code: "MY", label: "Malaysia" }, { code: "PH", label: "Philippines" },
-        { code: "LK", label: "Sri Lanka" }, { code: "PK", label: "Pakistan" },
-        { code: "BD", label: "Bangladesh" }, { code: "NZ", label: "New Zealand" },
-        { code: "IE", label: "Ireland" }, { code: "DE", label: "Germany" },
-        { code: "FR", label: "France" }, { code: "NL", label: "Netherlands" },
+        { code: "auto", label: t.crisisAutoDetect },
+        { code: "IN", label: t.countryIndia }, { code: "US", label: t.countryUS },
+        { code: "GB", label: t.countryUK }, { code: "AU", label: t.countryAustralia },
+        { code: "CA", label: t.countryCanada }, { code: "JP", label: t.countryJapan },
+        { code: "KR", label: t.countrySouthKorea }, { code: "SG", label: t.countrySingapore },
+        { code: "MY", label: t.countryMalaysia }, { code: "PH", label: t.countryPhilippines },
+        { code: "LK", label: t.countrySriLanka }, { code: "PK", label: t.countryPakistan },
+        { code: "BD", label: t.countryBangladesh }, { code: "NZ", label: t.countryNewZealand },
+        { code: "IE", label: t.countryIreland }, { code: "DE", label: t.countryGermany },
+        { code: "FR", label: t.countryFrance }, { code: "NL", label: t.countryNetherlands },
     ];
     const [crisisCountry, setCrisisCountry] = React.useState("auto");
     const [showCrisisCountryModal, setShowCrisisCountryModal] = React.useState(false);
@@ -1563,7 +1595,7 @@ function SettingsScreenContent() {
 
     // ─── S-1: Breathing default pattern ─────────────────────────────────────
     const BREATHING_PATTERN_KEY = "imotara.breathing.defaultPattern.v1";
-    const BREATHING_PATTERN_LABELS = ["Box (4-4-4-4)", "4-7-8 Calming", "Simple (4-0-6-0)"] as const;
+    const BREATHING_PATTERN_LABELS = [t.breathBox, t.breath478, t.breathSimple] as const;
     const [breathingDefaultPattern, setBreathingDefaultPattern] = React.useState(0);
     React.useEffect(() => {
         AsyncStorage.getItem(BREATHING_PATTERN_KEY).then((v) => {
@@ -1709,12 +1741,12 @@ function SettingsScreenContent() {
     const saveChatLinkKey = () => {
         const v = (chatLinkKey ?? "").trim();
         setChatLinkKey(v);
-        showLinkStatus(v ? "Link Key saved on this device." : "Link Key cleared.");
+        showLinkStatus(v ? t.linkKeySaved : t.linkKeyCleared);
     };
 
     const clearChatLinkKey = () => {
         setChatLinkKey("");
-        showLinkStatus("Link Key cleared.");
+        showLinkStatus(t.linkKeyCleared);
     };
 
     const handleExportData = async () => {
@@ -1738,12 +1770,12 @@ function SettingsScreenContent() {
             await FileSystem.writeAsStringAsync(fileUri, json, { encoding: FileSystem.EncodingType.UTF8 });
             const canShare = Sharing ? await Sharing.isAvailableAsync() : false;
             if (canShare && Sharing) {
-                await Sharing.shareAsync(fileUri, { mimeType: "application/json", dialogTitle: "Export Imotara data" });
+                await Sharing.shareAsync(fileUri, { mimeType: "application/json", dialogTitle: t.exportDialogTitle });
             } else {
-                notify("Sharing isn’t available on this device.", "info");
+                notify(t.sharingUnavailable, "info");
             }
         } catch (e) {
-            notify("Couldn’t export your data. Please try again.");
+            notify(t.exportFailed);
         }
     };
 
@@ -1761,36 +1793,36 @@ function SettingsScreenContent() {
             await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
             const canShare = Sharing ? await Sharing.isAvailableAsync() : false;
             if (canShare && Sharing) {
-                await Sharing.shareAsync(fileUri, { mimeType: "text/csv", dialogTitle: "Export Imotara data (CSV)" });
+                await Sharing.shareAsync(fileUri, { mimeType: "text/csv", dialogTitle: t.exportCsvDialogTitle });
             } else {
-                notify("Sharing isn’t available on this device.", "info");
+                notify(t.sharingUnavailable, "info");
             }
         } catch {
-            notify("Couldn’t export your data. Please try again.");
+            notify(t.exportFailed);
         }
     };
 
     const handleClearRemoteData = () => {
         appAlert(
-            "Clear remote data?",
-            "This will delete all your synced conversations from the server. Local data on this device is not affected.",
+            t.remoteClearTitle,
+            t.remoteClearBody,
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t.cancel, style: "cancel" },
                 {
-                    text: "Delete remote data",
+                    text: t.remoteClearConfirm,
                     style: "destructive",
                     onPress: async () => {
-                        if (!accessToken) { appAlert("Not signed in", "Sign in to delete remote data."); return; }
+                        if (!accessToken) { appAlert(t.notSignedIn, t.remoteClearSignIn); return; }
                         try {
                             const base = getApiBaseUrl();
                             const res = await fetchWithTimeout(`${base}/api/history`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }, 15_000);
                             if (res.ok) {
-                                appAlert("Done", "Remote data has been deleted.");
+                                appAlert(t.done, t.remoteClearDone);
                             } else {
-                                appAlert("Error", "Could not delete remote data. Please try again.");
+                                appAlert(t.error, t.remoteClearFailed);
                             }
                         } catch {
-                            appAlert("Error", "Could not reach the server. Please try again.");
+                            appAlert(t.error, t.serverUnreachable);
                         }
                     },
                 },
@@ -1802,35 +1834,35 @@ function SettingsScreenContent() {
         try {
             const raw = await AsyncStorage.getItem("imotara.journal.v1");
             const entries: any[] = raw ? JSON.parse(raw) : [];
-            if (entries.length === 0) { appAlert("No journal entries", "Write your first journal entry before exporting."); return; }
+            if (entries.length === 0) { appAlert(t.journalEmptyTitle, t.journalEmptyBody); return; }
             const lines = entries.map((e: any) => {
                 const date = e.createdAt ? new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
                 return `[${date}] ${e.emotion ? `(${e.emotion}) ` : ""}${e.text ?? ""}`;
             });
-            const content = `Imotara Journal Export\nExported: ${new Date().toISOString()}\n${"─".repeat(40)}\n\n${lines.join("\n\n")}`;
+            const content = `${fmt(t.journalExportHeader, { date: new Date().toISOString() })}\n${"─".repeat(40)}\n\n${lines.join("\n\n")}`;
             const fileName = `imotara-journal-${new Date().toISOString().slice(0, 10)}.txt`;
             const fileUri = FileSystem.cacheDirectory + fileName;
             await FileSystem.writeAsStringAsync(fileUri, content, { encoding: FileSystem.EncodingType.UTF8 });
             const canShare = Sharing ? await Sharing.isAvailableAsync() : false;
             if (canShare && Sharing) {
-                await Sharing.shareAsync(fileUri, { mimeType: "text/plain", dialogTitle: "Export Journal" });
+                await Sharing.shareAsync(fileUri, { mimeType: "text/plain", dialogTitle: t.exportJournal });
             } else {
-                notify("Sharing isn’t available on this device.", "info");
+                notify(t.sharingUnavailable, "info");
             }
         } catch {
-            notify("Couldn’t export your journal. Please try again.");
+            notify(t.journalExportFailed);
         }
     };
 
     const handleClearHistory = () => {
 
         appAlert(
-            "Clear chat history?",
-            "This will remove all local messages stored in this app on this device.",
+            t.historyClearTitle,
+            t.historyClearBody,
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t.cancel, style: "cancel" },
                 {
-                    text: "Clear",
+                    text: t.clear,
                     style: "destructive",
                     onPress: () => {
                         clearHistory();
@@ -1849,9 +1881,9 @@ function SettingsScreenContent() {
 
             if (!Array.isArray(remote)) {
                 appAlert(
-                    "Remote history",
-                    "Unexpected response format from backend.",
-                    [{ text: "OK" }]
+                    t.remoteHistoryTitle,
+                    t.remoteHistoryBadFormat,
+                    [{ text: t.ok }]
                 );
                 return;
             }
@@ -1860,23 +1892,23 @@ function SettingsScreenContent() {
             const { totalRemote, normalized, added } = mergeResult;
 
             const lines: string[] = [];
-            lines.push(`Fetched ${totalRemote} raw item(s) from backend.`);
-            lines.push(`Recognized ${normalized} item(s) as valid history.`);
+            lines.push(fmt(t.remoteFetchedRaw, { n: totalRemote }));
+            lines.push(fmt(t.remoteRecognized, { n: normalized }));
             if (added === 0) {
                 lines.push(
-                    "No new items were added — local history already contained all recognized entries."
+                    t.remoteHistoryNoNew
                 );
             } else {
-                lines.push(`Merged ${added} new item(s) into local history.`);
+                lines.push(fmt(t.remoteMerged, { n: added }));
             }
 
-            appAlert("Remote history", lines.join("\n"), [{ text: "OK" }]);
+            appAlert(t.remoteHistoryTitle, lines.join("\n"), [{ text: t.ok }]);
         } catch (error) {
             console.error("Failed to fetch remote history:", error);
             appAlert(
-                "Remote history error",
-                "Could not connect to the Imotara backend right now. Please check your network or try again later.",
-                [{ text: "OK" }]
+                t.remoteHistoryErrorTitle,
+                t.remoteHistoryErrorBody,
+                [{ text: t.ok }]
             );
         } finally {
             busyRef.current.testRemote = false;
@@ -1887,11 +1919,11 @@ function SettingsScreenContent() {
         // ✅ Soft gate
         if (!canCloudSync) {
             appAlert(
-                "Cloud backup is off",
+                t.backupOffTitle,
                 accessToken
-                    ? "Turn on “Back up my chats to Imotara's cloud” above first. It is free."
-                    : "Sign in, then turn on “Back up my chats to Imotara's cloud”. It is free.",
-                [{ text: "OK" }]
+                    ? t.backupOffSignedIn
+                    : t.backupOffSignedOut,
+                [{ text: t.ok }]
             );
             return;
         }
@@ -1904,34 +1936,31 @@ function SettingsScreenContent() {
 
             if (!result.ok) {
                 appAlert(
-                    "Account backup",
-                    `Could not push history to the backend. Please check your connection or try again later.\n\n${result.errorMessage || "Network request failed"
-                    }`,
-                    [{ text: "OK" }]
+                    t.accountBackupTitle,
+                    fmt(t.pushFailedBody, { error: result.errorMessage || t.networkRequestFailed }),
+                    [{ text: t.ok }]
                 );
                 return;
             }
 
             // ✅ Mark this as a successful sync event for the whole app
-            const summary = `Push-only sync: pushed ${result.pushed} item(s) to the backend (status ${result.status ?? "unknown"
-                }).`;
+            const summary = fmt(t.pushOnlySummary, { n: result.pushed, status: result.status ?? t.statusUnknown });
             if (mountedRef.current) {
                 setLastSyncAt(Date.now());
                 setLastSyncStatus(summary);
             }
 
             appAlert(
-                "Account backup",
-                `Pushed ${result.pushed} item(s) to the backend.\n\nStatus: ${result.status ?? "unknown"
-                }`,
-                [{ text: "OK" }]
+                t.accountBackupTitle,
+                fmt(t.pushedWithStatus, { n: result.pushed, status: result.status ?? t.statusUnknown }),
+                [{ text: t.ok }]
             );
         } catch (error) {
             console.error("Failed to push remote history:", error);
             appAlert(
-                "Account backup",
-                "Could not push history to the backend. Please check your connection or try again later.\n\nNetwork request failed",
-                [{ text: "OK" }]
+                t.accountBackupTitle,
+                fmt(t.pushFailedBody, { error: t.networkRequestFailed }),
+                [{ text: t.ok }]
             );
         } finally {
             busyRef.current.pushOnly = false;
@@ -1943,11 +1972,11 @@ function SettingsScreenContent() {
         // ✅ Soft gate
         if (!canCloudSync) {
             appAlert(
-                "Cloud backup is off",
+                t.backupOffTitle,
                 accessToken
-                    ? "Turn on “Back up my chats to Imotara's cloud” above first. It is free."
-                    : "Sign in, then turn on “Back up my chats to Imotara's cloud”. It is free.",
-                [{ text: "OK" }]
+                    ? t.backupOffSignedIn
+                    : t.backupOffSignedOut,
+                [{ text: t.ok }]
             );
             return;
         }
@@ -1955,10 +1984,10 @@ function SettingsScreenContent() {
         // ✅ Never silently no-op
         if (busyRef.current.syncNow) {
             if (mountedRef.current) {
-                setLastSyncStatus("Backup in progress…");
+                setLastSyncStatus(t.backupInProgress);
             }
-            appAlert("Sync", "Backup is already in progress. Please wait a moment.", [
-                { text: "OK" },
+            appAlert(t.syncTitle, t.backupAlreadyRunning, [
+                { text: t.ok },
             ]);
             return;
         }
@@ -1967,7 +1996,7 @@ function SettingsScreenContent() {
 
         // ✅ Immediate visible feedback
         if (mountedRef.current) {
-            setLastSyncStatus("Syncing…");
+            setLastSyncStatus(t.syncing);
         }
 
         try {
@@ -1991,12 +2020,11 @@ function SettingsScreenContent() {
 
             if (!Array.isArray(remote)) {
                 const pushedText = pushResult.ok
-                    ? `Pushed ${pushResult.pushed} item(s) to the backend.`
-                    : `Push failed: ${pushResult.errorMessage || "Network / backend error"
-                    }`;
+                    ? fmt(t.pushedN, { n: pushResult.pushed })
+                    : fmt(t.pushFailedShort, { error: pushResult.errorMessage || t.networkBackendError });
 
                 const mergedText =
-                    "Remote response was not in the expected list format.";
+                    t.remoteBadFormat;
 
                 const summary = `${pushedText} ${mergedText}`;
 
@@ -2005,8 +2033,8 @@ function SettingsScreenContent() {
                     setLastSyncStatus(summary);
                 }
 
-                appAlert("Connection issue", `${pushedText}\n\n${mergedText}`, [
-                    { text: "OK" },
+                appAlert(t.connectionIssue, `${pushedText}\n\n${mergedText}`, [
+                    { text: t.ok },
                 ]);
                 return;
             }
@@ -2016,19 +2044,18 @@ function SettingsScreenContent() {
             const { totalRemote, normalized, added } = mergeResult;
 
             const pushedText = pushResult.ok
-                ? `Pushed ${pushResult.pushed} item(s) to the backend.`
-                : `Push failed: ${pushResult.errorMessage || "Network / backend error"
-                }`;
+                ? fmt(t.pushedN, { n: pushResult.pushed })
+                : fmt(t.pushFailedShort, { error: pushResult.errorMessage || t.networkBackendError });
 
             let mergedText: string;
             if (totalRemote === 0) {
-                mergedText = "No remote items found.";
+                mergedText = t.noRemoteItems;
             } else if (normalized === 0) {
-                mergedText = `Fetched ${totalRemote} item(s), but none looked like valid history rows.`;
+                mergedText = fmt(t.mergeNoneValid, { n: totalRemote });
             } else if (added === 0) {
-                mergedText = `Fetched ${totalRemote} item(s), recognized ${normalized}, but local history already had all of them.`;
+                mergedText = fmt(t.mergeAllKnown, { n: totalRemote, valid: normalized });
             } else {
-                mergedText = `Fetched ${totalRemote} item(s), recognized ${normalized}, and merged ${added} new item(s) into local history.`;
+                mergedText = fmt(t.mergeAdded, { n: totalRemote, valid: normalized, added });
             }
 
             const summary = `${pushedText} ${mergedText}`;
@@ -2039,21 +2066,21 @@ function SettingsScreenContent() {
                 setLastSyncStatus(summary);
             }
 
-            appAlert("Backup summary", `${pushedText}\n\n${mergedText}`, [
-                { text: "OK" },
+            appAlert(t.backupSummary, `${pushedText}\n\n${mergedText}`, [
+                { text: t.ok },
             ]);
         } catch (error) {
             console.error("handleSyncNow error:", error);
             if (mountedRef.current) {
                 setLastSyncAt(Date.now());
                 setLastSyncStatus(
-                    "Connection issue: Full sync (push + fetch) failed. Please check your connection."
+                    t.fullSyncFailedStatus
                 );
             }
             appAlert(
-                "Connection issue",
-                "Full sync (push + fetch) failed. Please check your connection and try again.",
-                [{ text: "OK" }]
+                t.connectionIssue,
+                t.fullSyncFailedBody,
+                [{ text: t.ok }]
             );
         } finally {
             busyRef.current.syncNow = false;
@@ -2075,7 +2102,7 @@ function SettingsScreenContent() {
                 presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
             });
         } catch {
-            notify("Couldn’t open the donation page. Please try again.");
+            notify(t.donateOpenFailed);
         } finally {
             setDonatingId(null);
         }
@@ -2084,7 +2111,7 @@ function SettingsScreenContent() {
     const handleFeedbackSubmit = async () => {
         const trimmed = feedbackText.trim();
         if (!trimmed) {
-            setFeedbackStatus("Please describe your feedback or issue before submitting.");
+            setFeedbackStatus(t.feedbackEmpty);
             return;
         }
         const subject = encodeURIComponent(
@@ -2095,32 +2122,32 @@ function SettingsScreenContent() {
         try {
             await Linking.openURL(url);
             setFeedbackText("");
-            setFeedbackStatus("Email app opened. Just tap Send to submit your feedback.");
+            setFeedbackStatus(t.feedbackEmailOpened);
             if (feedbackStatusTimerRef.current) clearTimeout(feedbackStatusTimerRef.current);
             feedbackStatusTimerRef.current = setTimeout(() => setFeedbackStatus(null), 6000);
         } catch {
-            setFeedbackStatus("Could not open email app. Please email social@imotara.com directly.");
+            setFeedbackStatus(t.feedbackEmailFailed);
         }
     };
 
     const handleDeleteAccount = () => {
         // Step 1: confirm intent
         appAlert(
-            "Delete Account",
-            "This will permanently delete all your data — conversations, memories, and settings. This cannot be undone.\n\nAre you sure?",
+            t.deleteAccount,
+            t.deleteAccountConfirmBody,
             [
-                { text: "Cancel", style: "cancel" },
+                { text: t.cancel, style: "cancel" },
                 {
-                    text: "Delete My Account",
+                    text: t.deleteMyAccount,
                     style: "destructive",
                     onPress: () => {
                         // Step 2: show success confirmation SYNCHRONOUSLY before any async work.
                         // This guarantees the alert is visible regardless of what happens next.
                         appAlert(
-                            "Data Deleted",
-                            "All your conversations, memories, and settings have been permanently deleted.",
+                            t.dataDeletedTitle,
+                            t.dataDeletedBody,
                             [{
-                                text: "OK",
+                                text: t.ok,
                                 onPress: () => {
                                     // Step 3: perform deletion after user taps OK
                                     clearHistory();
@@ -2143,7 +2170,7 @@ function SettingsScreenContent() {
 
     const formattedLastSync = lastSyncAt
         ? new Date(lastSyncAt).toLocaleString()
-        : "Not synced yet";
+        : t.notSyncedYet;
 
     function SettingRow({ label, description, children }: { label: string; description?: string; children?: React.ReactNode }) {
         return (
@@ -2190,7 +2217,7 @@ function SettingsScreenContent() {
                 onPress={onPress}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel={`${title} section, ${open ? "collapse" : "expand"}`}
+                accessibilityLabel={fmt(open ? t.sectionA11yCollapse : t.sectionA11yExpand, { title })}
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -2241,7 +2268,7 @@ function SettingsScreenContent() {
 
         if (mountedRef.current) {
             setLastSyncStatus(
-                `Plan changed locally for testing: ${prettyTier(tier)}`
+                fmt(t.planChangedLocally, { tier: prettyTier(tier) })
             );
         }
     };
@@ -2274,7 +2301,7 @@ function SettingsScreenContent() {
                         color: colors.textPrimary,
                     }}
                 >
-                    Settings & Privacy
+                    {t.settingsTitle}
                 </Text>
 
                 <Text
@@ -2284,12 +2311,8 @@ function SettingsScreenContent() {
                         marginBottom: 16,
                     }}
                 >
-                    Imotara Mobile. Your history is kept on this phone, and cloud
-                    backup is off unless you switch it on below (free when you are
-                    signed in). Replies come from our secure servers unless you switch to on-device only
-                    below.
-                    {"\n\n"}Your messages are never shared publicly — a backup is a
-                    private copy for you alone.
+                    {t.intro1}
+                    {"\n\n"}{t.intro2}
                 </Text>
 
                 {/* AI-powered settings search */}
@@ -2333,10 +2356,10 @@ function SettingsScreenContent() {
                     style={{ flexDirection: "row", alignItems: "center", marginBottom: 20, gap: 8 }}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     accessibilityRole="button"
-                    accessibilityLabel="How to use Imotara"
+                    accessibilityLabel={t.howToUse}
                 >
                     <Ionicons name="information-circle-outline" size={17} color={colors.primary} />
-                    <Text style={{ fontSize: 13.5, color: colors.primary }}>How to use Imotara</Text>
+                    <Text style={{ fontSize: 13.5, color: colors.primary }}>{t.howToUse}</Text>
                 </TouchableOpacity>
 
                 {/* Privacy Policy & Terms links — required by App Store guideline 5.1.1 */}
@@ -2346,7 +2369,7 @@ function SettingsScreenContent() {
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
                         <Text style={{ fontSize: 13, color: colors.primary, textDecorationLine: "underline" }}>
-                            Privacy Policy
+                            {t.privacyPolicy}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -2354,7 +2377,7 @@ function SettingsScreenContent() {
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
                         <Text style={{ fontSize: 13, color: colors.primary, textDecorationLine: "underline" }}>
-                            Terms of Use
+                            {t.termsOfUse}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -2363,7 +2386,7 @@ function SettingsScreenContent() {
 
                 {/* ── Plan & support section ── */}
                 <View ref={el => { sectionRefs.current["support"] = el; }} collapsable={false}>
-                <AccordionHeader title="Your plan" open={sectionSupport} onPress={() => toggleSection(setSectionSupport)} />
+                <AccordionHeader title={t.sectionPlan} open={sectionSupport} onPress={() => toggleSection(setSectionSupport)} />
                 </View>
                 {sectionSupport && (
                 <View>
@@ -2371,8 +2394,7 @@ function SettingsScreenContent() {
                 {/* Plan status — current tier + restore button */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                        Current plan:{" "}
-                        <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{tierLabel}</Text>
+                        {rich(t.planCurrent, { plan: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{tierLabel}</Text> })}
                     </Text>
                     {/* 🔴 WHICH ACCOUNT IS THIS? Owner, 2026-10-10: "imotara should
                         show the emil address in which the user is logged in
@@ -2386,10 +2408,10 @@ function SettingsScreenContent() {
                         answer turned out to be "this device is signed out". */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
                         {accessToken && user?.email
-                            ? <>Signed in as <Text style={{ fontWeight: "600", color: colors.textPrimary }}>{user.email}</Text></>
+                            ? rich(t.signedInAs, { email: <Text style={{ fontWeight: "600", color: colors.textPrimary }}>{user.email}</Text> })
                             : accessToken
-                                ? "Signed in"
-                                : "Not signed in — this device only"}
+                                ? t.signedIn
+                                : t.notSignedInDevice}
                     </Text>
                     {/* ── Phase 5: org membership badge (billing-type-aware) ── */}
                     {orgName ? (() => {
@@ -2398,8 +2420,7 @@ function SettingsScreenContent() {
                             <View style={{ marginTop: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
                                 <Text style={{ fontSize: 11, color: colors.primary }}>{icon}</Text>
                                 <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1 }}>
-                                    Managed by{" "}
-                                    <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{orgName}</Text>
+                                    {rich(t.managedBy, { org: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{orgName}</Text> })}
                                     {label ? <Text style={{ color: colors.textSecondary }}> · {label}</Text> : null}
                                     {orgRole ? <Text style={{ color: colors.textSecondary }}> · {orgRole}</Text> : null}
                                 </Text>
@@ -2409,8 +2430,8 @@ function SettingsScreenContent() {
                     {licenseExpiresAt ? (
                         <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
                             {new Date(licenseExpiresAt).getTime() > Date.now()
-                                ? `Renews ${new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-                                : `Expired ${new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`}
+                                ? fmt(t.planRenews, { date: new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) })
+                                : fmt(t.planExpired, { date: new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) })}
                         </Text>
                     ) : null}
                     {!accessToken ? (
@@ -2419,7 +2440,7 @@ function SettingsScreenContent() {
                         <TouchableOpacity
                             // #290 TV: no Google box on a TV ⇒ sign in on the phone (QR), any way incl. Google.
                             hasTVPreferredFocus={Platform.isTV && tvSignInFocus}
-                            onPress={Platform.isTV ? () => openTvPhoneSignIn() : async () => { try { await signInWithGoogle(); } catch { appAlert("Sign in failed", "Please try again."); } }}
+                            onPress={Platform.isTV ? () => openTvPhoneSignIn() : async () => { try { await signInWithGoogle(); } catch { appAlert(t.signInFailed, t.pleaseTryAgain); } }}
                             style={{ marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primaryTint, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}
                         >
                             {/* 🔑 Label starts with "Sign in" on purpose. It used to read "Sign in to
@@ -2430,7 +2451,7 @@ function SettingsScreenContent() {
                                 on. Web has a plain "Sign in" in the header; mobile did not, which made
                                 this the parity gap. Restoration is kept in the label because it is
                                 still what signing in does for a returning subscriber. */}
-                            <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600", flex: 1 }}>{Platform.isTV ? "Sign in with your phone" : "Sign in or restore your plan"}</Text>
+                            <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600", flex: 1 }}>{Platform.isTV ? t.signInWithPhone : t.signInOrRestore}</Text>
                             <Text style={{ fontSize: 13, color: colors.primary }}>→</Text>
                         </TouchableOpacity>
                         </View>
@@ -2440,11 +2461,11 @@ function SettingsScreenContent() {
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
                             {Platform.OS === "ios" && appleSignInAvailable ? (
                                 <TouchableOpacity
-                                    onPress={async () => { try { await signInWithApple(); } catch { appAlert("Sign in failed", "Please try again."); } }}
+                                    onPress={async () => { try { await signInWithApple(); } catch { appAlert(t.signInFailed, t.pleaseTryAgain); } }}
                                     accessibilityRole="button"
                                     style={{ borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8 }}
                                 >
-                                    <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600" }}>Continue with Apple</Text>
+                                    <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600" }}>{t.continueWithApple}</Text>
                                 </TouchableOpacity>
                             ) : null}
                             <TouchableOpacity
@@ -2452,7 +2473,7 @@ function SettingsScreenContent() {
                                 accessibilityRole="button"
                                 style={{ borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8 }}
                             >
-                                <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600" }}>Use email instead</Text>
+                                <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600" }}>{t.useEmailInstead}</Text>
                             </TouchableOpacity>
                         </View>
                         </>
@@ -2464,11 +2485,11 @@ function SettingsScreenContent() {
                                     const stored = await AsyncStorage.getItem("imotara_license_tier_v1");
                                     if (stored && setLicenseTier) setLicenseTier(normaliseTier(stored));
                                 } catch {}
-                                appAlert("Plan checked", String(licenseTier ?? "FREE").toUpperCase() !== "FREE" ? "Your plan has been restored!" : "No active plan found for this account.");
+                                appAlert(t.planCheckedTitle, String(licenseTier ?? "FREE").toUpperCase() !== "FREE" ? t.planRestored : t.planNotFound);
                             }}
                             style={{ marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}
                         >
-                            <Text style={{ fontSize: 13, color: colors.textSecondary, flex: 1 }}>Already purchased? Tap to check your plan</Text>
+                            <Text style={{ fontSize: 13, color: colors.textSecondary, flex: 1 }}>{t.planAlreadyPurchased}</Text>
                             <Text style={{ fontSize: 13, color: colors.primary }}>↻</Text>
                         </TouchableOpacity>
                     ) : null}
@@ -2476,15 +2497,15 @@ function SettingsScreenContent() {
 
                 {/* D2: Apply for organisation plan — visible to all users */}
                 <AppSurface style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>Organisation plan</Text>
+                    <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>{t.orgPlanTitle}</Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        Deploy Imotara for your company, NGO, school, or healthcare organisation. Manage members, analytics, and bulk licensing.
+                        {t.orgPlanBody}
                     </Text>
                     <TouchableOpacity
                         onPress={() => Linking.openURL("https://imotara.com/org/new")}
                         style={{ alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: "rgba(99,102,241,0.35)", backgroundColor: "rgba(99,102,241,0.12)" }}
                     >
-                        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>Apply for org plan →</Text>
+                        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>{t.orgPlanApply}</Text>
                     </TouchableOpacity>
                 </AppSurface>
 
@@ -2492,15 +2513,15 @@ function SettingsScreenContent() {
                     (#108, owner 22 Nov: nothing about Connect shows until it is switched on; 28 Nov). */}
                 {showConnect && (
                     <AppSurface style={{ marginBottom: 16 }}>
-                        <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>🌿 Join Imotara Movement</Text>
+                        <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>{t.movementTitle}</Text>
                         <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                            Share your lived experience, empathy, and care to support others as a peer Wellness Companion on Imotara Connect.
+                            {t.movementBody}
                         </Text>
                         <TouchableOpacity
                             onPress={() => navigation.navigate("Connect", { startRegister: true })}
                             style={{ alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: "rgba(52,211,153,0.35)", backgroundColor: "rgba(52,211,153,0.12)" }}
                         >
-                            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.success }}>🤝 As Wellness Companion →</Text>
+                            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.success }}>{t.movementCta}</Text>
                         </TouchableOpacity>
                     </AppSurface>
                 )}
@@ -2508,9 +2529,9 @@ function SettingsScreenContent() {
                 {/* D4: Subscription cancel/manage — visible for paid personal plans */}
                 {!orgId && licenseTier && licenseTier !== "FREE" && (
                     <AppSurface style={{ marginBottom: 16 }}>
-                        <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>Manage subscription</Text>
+                        <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>{t.subManageTitle}</Text>
                         <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                            Cancel or modify your subscription through {Platform.OS === "ios" ? "Apple" : "Google Play"} settings.
+                            {fmt(t.subManageBody, { store: Platform.OS === "ios" ? "Apple" : "Google Play" })}
                         </Text>
                         <TouchableOpacity
                             onPress={() => {
@@ -2523,7 +2544,7 @@ function SettingsScreenContent() {
                             style={{ alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft }}
                         >
                             <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                                {Platform.OS === "ios" ? "Manage in App Store →" : "Manage in Google Play →"}
+                                {Platform.OS === "ios" ? t.subManageAppStore : t.subManageGooglePlay}
                             </Text>
                         </TouchableOpacity>
                     </AppSurface>
@@ -2532,10 +2553,10 @@ function SettingsScreenContent() {
                 {/* Upgrade Plan card — hidden when user is on org plan (org manages license) */}
                 {!orgId && <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>
-                        Upgrade your plan
+                        {t.upgradeTitle}
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                        Unlock unlimited replies, unlimited history, your choice of voice, and more.
+                        {t.upgradeBody}
                     </Text>
                     <TouchableOpacity
                         onPress={() => setShowUpgradeSheet(true)}
@@ -2550,7 +2571,7 @@ function SettingsScreenContent() {
                         }}
                     >
                         <Text style={{ fontSize: 13, fontWeight: "700", color: colors.primary }}>
-                            View plans →
+                            {t.upgradeViewPlans}
                         </Text>
                     </TouchableOpacity>
                 </AppSurface>}
@@ -2567,7 +2588,7 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Support Imotara 🇮🇳
+                        {t.supportTitle}
                     </Text>
 
                     <Text
@@ -2577,7 +2598,7 @@ function SettingsScreenContent() {
                             marginBottom: 10,
                         }}
                     >
-                        Imotara is a privacy-first companion built in India. If you'd like to leave a tip to support development, you can do so below. A tip is not a subscription and unlocks nothing — it simply supports the work.
+                        {t.supportBody}
                     </Text>
 
                     {Platform.OS === "ios" ? (
@@ -2630,7 +2651,7 @@ function SettingsScreenContent() {
                                     width: "100%",
                                 }}
                             >
-                                Your chat data is never publicly exposed. Donations help cover hosting and development.
+                                {t.supportPrivacyNote}
                             </Text>
                         </View>
                     )}
@@ -2641,17 +2662,17 @@ function SettingsScreenContent() {
 
                 {/* ── Experience section ── */}
                 <View ref={el => { sectionRefs.current["experience"] = el; }} collapsable={false}>
-                <AccordionHeader title="Experience" open={sectionAppearance} onPress={() => toggleSection(setSectionAppearance)} />
+                <AccordionHeader title={t.sectionExperience} open={sectionAppearance} onPress={() => toggleSection(setSectionAppearance)} />
                 </View>
                 {sectionAppearance && (
                 <View>
                 {/* Emotion Insights */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                        <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Emotion Insights</Text>
+                        <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.emotionInsightsTitle}</Text>
                         <Switch value={emotionInsightsEnabled} onValueChange={setEmotionInsightsEnabled} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                     </View>
-                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>Enables deeper emotional reflections and gentle prompts in chat. Runs locally on your device.</Text>
+                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>{t.emotionInsightsBody}</Text>
                 </AppSurface>
 
                 {/* Individual wellbeing reporting — only for org members */}
@@ -2659,7 +2680,7 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                         <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", flex: 1, paddingRight: 12 }}>
-                            Share my individual wellbeing trends
+                            {t.consentTitle}
                         </Text>
                         <Switch
                             value={reportConsent}
@@ -2670,14 +2691,13 @@ function SettingsScreenContent() {
                         />
                     </View>
                     <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                        {reportConsentOrg ? `${reportConsentOrg}'s` : "Your organisation's"} admin can see your own mood trends alongside other members.
+                        {reportConsentOrg ? fmt(t.consentBodyOrg, { org: reportConsentOrg }) : t.consentBodyGeneric}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 6 }}>
-                        Turn this off and they will see no information about you specifically. Your conversations still count
-                        towards the organisation's overall figures, anonymously — so turning it off never makes you look absent.
+                        {t.consentOffNote}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 6 }}>
-                        Imotara never shows anyone the contents of your conversations.
+                        {t.consentNeverContents}
                     </Text>
                 </AppSurface>
                 )}
@@ -2685,20 +2705,20 @@ function SettingsScreenContent() {
                 {/* Quick panel swipe gestures */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "600", marginBottom: 2 }}>
-                        Quick panels
+                        {t.panelsTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
-                        Swipe gestures in the chat screen that open side panels.
+                        {t.panelsBody}
                     </Text>
 
                     {/* Companion panel toggle */}
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
                             <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "500" }}>
-                                Swipe right — Your Companion
+                                {t.panelsCompanionTitle}
                             </Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
-                                Swipe left→right in chat to open your companion settings
+                                {t.panelsCompanionBody}
                             </Text>
                         </View>
                         <Switch
@@ -2713,10 +2733,10 @@ function SettingsScreenContent() {
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
                             <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "500" }}>
-                                Swipe left — Plan & Support
+                                {t.panelsPlanTitle}
                             </Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
-                                Swipe right→left in chat to open plan and support
+                                {t.panelsPlanBody}
                             </Text>
                         </View>
                         <Switch
@@ -2735,12 +2755,12 @@ function SettingsScreenContent() {
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: reminderEnabled ? 12 : 0 }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
                             <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>
-                                Daily check-in reminder
+                                {t.checkinTitle}
                             </Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
                                 {reminderEnabled
-                                    ? `Reminds you at ${String(reminderHour).padStart(2, "0")}:${String(reminderMinute).padStart(2, "0")} every day`
-                                    : "Get a gentle nudge to reflect daily"}
+                                    ? fmt(t.checkinOnBody, { time: `${String(reminderHour).padStart(2, "0")}:${String(reminderMinute).padStart(2, "0")}` })
+                                    : t.checkinOffBody}
                             </Text>
                         </View>
                         <Switch
@@ -2755,12 +2775,12 @@ function SettingsScreenContent() {
                     {reminderEnabled && (
                         <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>
-                                Reminder time
+                                {t.reminderTime}
                             </Text>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
                                 {/* Hour stepper */}
                                 <View style={{ alignItems: "center", gap: 4 }}>
-                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Hour</Text>
+                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>{t.hour}</Text>
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                                         <TouchableOpacity
                                             onPress={() => handleReminderTimeChange((reminderHour + 23) % 24, reminderMinute)}
@@ -2782,7 +2802,7 @@ function SettingsScreenContent() {
                                 <Text style={{ fontSize: 20, fontWeight: "700", color: colors.textSecondary, marginTop: 14 }}>:</Text>
                                 {/* Minute stepper */}
                                 <View style={{ alignItems: "center", gap: 4 }}>
-                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>Minute</Text>
+                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>{t.minute}</Text>
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                                         <TouchableOpacity
                                             onPress={() => handleReminderTimeChange(reminderHour, (reminderMinute + 45) % 60)}
@@ -2803,7 +2823,7 @@ function SettingsScreenContent() {
                                 </View>
                                 <View style={{ flex: 1, alignItems: "flex-end", marginTop: 14 }}>
                                     <Text style={{ fontSize: 10, color: colors.textSecondary, textAlign: "right", lineHeight: 14 }}>
-                                        Minutes step{"\n"}by 15
+                                        {t.minutesStep}
                                     </Text>
                                 </View>
                             </View>
@@ -2813,10 +2833,10 @@ function SettingsScreenContent() {
                     {/* N-3: Sound + badge toggles */}
                     {reminderEnabled && (
                         <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 10, gap: 10 }}>
-                            <SettingRow label="Play sound" description="Play a sound when the reminder fires">
+                            <SettingRow label={t.playSound} description={t.playSoundDesc}>
                                 <Switch value={notifSound} onValueChange={handleNotifSoundToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                             </SettingRow>
-                            <SettingRow label="Show badge" description="Show a badge on the app icon">
+                            <SettingRow label={t.showBadge} description={t.showBadgeDesc}>
                                 <Switch value={notifBadge} onValueChange={handleNotifBadgeToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                             </SettingRow>
                             {/* Pause / turn off.
@@ -2826,13 +2846,12 @@ function SettingsScreenContent() {
                                 rather than left implied. */}
                             <View>
                                 <Text style={{ fontSize: 13, color: colors.textPrimary, marginBottom: 6 }}>
-                                    {snoozedUntil ? "Reminders paused" : "Pause reminders"}
+                                    {snoozedUntil ? t.remindersPaused : t.pauseReminders}
                                 </Text>
                                 {snoozedUntil ? (
                                     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                                         <Text style={{ fontSize: 12, color: colors.textSecondary, flexShrink: 1 }}>
-                                            Resumes on{" "}
-                                            {snoozedUntil.toLocaleDateString(undefined, { day: "numeric", month: "long" })}
+                                            {fmt(t.resumesOn, { date: snoozedUntil.toLocaleDateString(undefined, { day: "numeric", month: "long" }) })}
                                         </Text>
                                         <TouchableOpacity
                                             onPress={handleResume}
@@ -2842,7 +2861,7 @@ function SettingsScreenContent() {
                                                 backgroundColor: colors.primaryTint,
                                             }}
                                         >
-                                            <Text style={{ fontSize: 12, color: colors.primary }}>Resume now</Text>
+                                            <Text style={{ fontSize: 12, color: colors.primary }}>{t.resumeNow}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ) : (
@@ -2858,7 +2877,7 @@ function SettingsScreenContent() {
                                                 }}
                                             >
                                                 <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                                                    Pause {d} days
+                                                    {fmt(t.pauseDays, { n: d })}
                                                 </Text>
                                             </TouchableOpacity>
                                         ))}
@@ -2872,20 +2891,20 @@ function SettingsScreenContent() {
                                                 }}
                                             >
                                                 <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                                                    Turn off
+                                                    {t.turnOff}
                                                 </Text>
                                             </TouchableOpacity>
                                         )}
                                     </View>
                                 )}
                                 <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 8, lineHeight: 16 }}>
-                                    You can also silence Imotara entirely in your device notification settings, at any time.
+                                    {t.silenceNote}
                                 </Text>
                             </View>
 
                             {/* N-2: Inactivity threshold */}
                             <View>
-                                <Text style={{ fontSize: 13, color: colors.textPrimary, marginBottom: 6 }}>Nudge if silent for</Text>
+                                <Text style={{ fontSize: 13, color: colors.textPrimary, marginBottom: 6 }}>{t.nudgeIfSilent}</Text>
                                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                                     {INACTIVITY_OPTIONS.map((h) => (
                                         <TouchableOpacity
@@ -2914,10 +2933,10 @@ function SettingsScreenContent() {
                 {/* V-1 + V-2 + V-3 + M-1 + M-3: Voice & memory settings */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 14 }}>
-                        Voice input
+                        {t.voiceInputTitle}
                     </Text>
 
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>Max recording duration</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>{t.voiceMaxDuration}</Text>
                     <View style={{ flexDirection: "row", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
                         {(VOICE_DURATION_OPTIONS as readonly number[]).map((secs) => {
                             const active = voiceMaxDuration === secs;
@@ -2937,7 +2956,7 @@ function SettingsScreenContent() {
                         })}
                     </View>
 
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>Recording quality</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>{t.voiceQuality}</Text>
                     <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
                         {(["high", "low"] as const).map((val) => {
                             const active = voiceQuality === val;
@@ -2952,26 +2971,26 @@ function SettingsScreenContent() {
                                     }}
                                 >
                                     <Text style={{ fontSize: 12, color: active ? colors.primary : colors.textSecondary }}>
-                                        {val === "high" ? "High" : "Low"}
+                                        {val === "high" ? t.qualityHigh : t.qualityLow}
                                     </Text>
                                 </TouchableOpacity>
                             );
                         })}
                     </View>
 
-                    <SettingRow label="Online transcription" description="Required for voice input — your recording is sent to the server to become text. Turning this off disables the microphone; there is no on-device alternative">
+                    <SettingRow label={t.voiceOnlineTranscription} description={t.voiceOnlineTranscriptionDesc}>
                         <Switch value={voiceCloudTranscription} onValueChange={handleVoiceCloudToggle} />
                     </SettingRow>
 
-                    <SettingRow label="Ask before using" description="Show confirmation before inserting voice text into chat">
+                    <SettingRow label={t.voiceAskBefore} description={t.voiceAskBeforeDesc}>
                         <Switch value={voiceConfirm} onValueChange={handleVoiceConfirmToggle} />
                     </SettingRow>
 
                     <SettingRow
-                        label="Send voice notes automatically"
+                        label={t.voiceAutoSend}
                         description={voiceConfirm
-                            ? "After you confirm, the transcription is sent straight away instead of waiting in the composer"
-                            : "Send the transcription straight away instead of putting it in the composer to edit"}
+                            ? t.voiceAutoSendDescConfirm
+                            : t.voiceAutoSendDesc}
                     >
                         <Switch value={voiceAutoSend} onValueChange={handleVoiceAutoSendToggle} />
                     </SettingRow>
@@ -2979,8 +2998,8 @@ function SettingsScreenContent() {
                     <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: "rgba(124,58,237,0.35)", backgroundColor: "rgba(124,58,237,0.08)", paddingHorizontal: 12, paddingVertical: 12 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                             <View style={{ flex: 1, marginRight: 12 }}>
-                                <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>Hands-free conversation</Text>
-                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>Speak → {effectiveCompanionName} types, replies, and reads aloud automatically</Text>
+                                <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>{t.handsFreeTitle}</Text>
+                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>{fmt(t.handsFreeBody, { name: effectiveCompanionName })}</Text>
                             </View>
                             <Switch value={handsfree} onValueChange={handleHandsfreeToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </View>
@@ -2990,22 +3009,22 @@ function SettingsScreenContent() {
 
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 6 }}>
-                        Appearance
+                        {t.appearanceTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
                         {themePref === "system"
-                            ? `Following your device — currently ${isDark ? "dark" : "light"}`
-                            : `Always ${themePref === "dark" ? "dark" : "light"}`}
+                            ? (isDark ? t.appearanceFollowDark : t.appearanceFollowLight)
+                            : (themePref === "dark" ? t.appearanceAlwaysDark : t.appearanceAlwaysLight)}
                     </Text>
                     <View
                         style={{ flexDirection: "row", gap: 8 }}
                         accessibilityRole="radiogroup"
-                        accessibilityLabel="Appearance"
+                        accessibilityLabel={t.appearanceTitle}
                     >
                         {([
-                            { key: "system", label: "System", icon: "phone-portrait-outline" },
-                            { key: "light",  label: "Light",  icon: "sunny-outline" },
-                            { key: "dark",   label: "Dark",   icon: "moon-outline" },
+                            { key: "system", label: t.themeSystem, icon: "phone-portrait-outline" },
+                            { key: "light",  label: t.themeLight,  icon: "sunny-outline" },
+                            { key: "dark",   label: t.themeDark,   icon: "moon-outline" },
                         ] as const).map((opt) => {
                             const selected = themePref === opt.key;
                             return (
@@ -3016,8 +3035,8 @@ function SettingsScreenContent() {
                                     accessibilityState={{ selected }}
                                     accessibilityLabel={
                                         opt.key === "system"
-                                            ? "Appearance: match my device"
-                                            : `Appearance: always ${opt.label.toLowerCase()}`
+                                            ? t.appearanceA11ySystem
+                                            : (opt.key === "dark" ? t.appearanceA11yDark : t.appearanceA11yLight)
                                     }
                                     style={{
                                         flex: 1,
@@ -3055,7 +3074,7 @@ function SettingsScreenContent() {
                 {/* Accent colour */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 8 }}>
-                        Accent colour
+                        {t.accentTitle}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 12, flexWrap: "wrap" }}>
                         {(Object.entries(ACCENT_COLORS) as [Accent, string][]).map(([key, hex]) => (
@@ -3078,23 +3097,23 @@ function SettingsScreenContent() {
                         ))}
                     </View>
                     <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 6, textTransform: "capitalize" }}>
-                        {accent}
+                        {t[ACCENT_NAME_KEYS[accent]] ?? accent}
                     </Text>
                 </AppSurface>
 
                 {/* Chat background follows the companion relationship (D) */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <SettingRow
-                        label="Colour the chat by relationship"
+                        label={t.backdropTitle}
                         description={(() => {
                             const rel = toneContext?.companion?.relationship;
                             if (!relationshipBackdrop) {
-                                return "Give the message area a colour that matches how your companion relates to you";
+                                return t.backdropOffDesc;
                             }
                             if (!rel || rel === "prefer_not") {
-                                return "Pick a relationship style under Your companion to choose the colour — until then the chat looks unchanged";
+                                return t.backdropNoRelDesc;
                             }
-                            return `The message area follows your ${(RELATIONSHIP_LABELS[rel] || rel).toLowerCase()} setting`;
+                            return fmt(t.backdropFollows, { rel: ((l: string) => (uiLang === "en" ? l.toLowerCase() : l))(RELATIONSHIP_LABELS[rel] ? t[RELATIONSHIP_LABELS[rel]] : rel) }); // #364: lower-case only in English (German nouns stay capitalised)
                         })()}
                     >
                         <Switch value={relationshipBackdrop} onValueChange={handleRelationshipBackdropToggle} />
@@ -3104,7 +3123,7 @@ function SettingsScreenContent() {
                 {/* Text size */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 8 }}>
-                        Text size
+                        {t.textSizeTitle}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
                         {(["sm", "md", "lg"] as FontSize[]).map((sz) => {
@@ -3140,10 +3159,10 @@ function SettingsScreenContent() {
                 {/* H-2: Haptic intensity */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 8 }}>
-                        Haptic intensity
+                        {t.hapticTitle}
                     </Text>
                     <SettingPillGroup
-                        options={[{ label: "Off", value: "off" }, { label: "Light", value: "light" }, { label: "Strong", value: "strong" }] as const}
+                        options={[{ label: t.hapticOff, value: "off" }, { label: t.hapticLight, value: "light" }, { label: t.hapticStrong, value: "strong" }] as const}
                         value={hapticIntensity}
                         onChange={handleHapticIntensityChange}
                     />
@@ -3151,7 +3170,7 @@ function SettingsScreenContent() {
 
                 {/* Reduced motion */}
                 <AppSurface style={{ marginBottom: 16 }}>
-                    <SettingRow label="Reduced motion" description="Disable animations and transitions in the app">
+                    <SettingRow label={t.reducedMotion} description={t.reducedMotionDesc}>
                         <Switch value={reducedMotion} onValueChange={handleReducedMotionToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                     </SettingRow>
                 </AppSurface>
@@ -3160,10 +3179,10 @@ function SettingsScreenContent() {
                 {replyCadenceGate.enabled ? (
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 8 }}>
-                        Typing indicator speed
+                        {t.typingSpeedTitle}
                     </Text>
                     <SettingPillGroup
-                        options={[{ label: "Slow", value: "slow" }, { label: "Normal", value: "normal" }, { label: "Fast", value: "fast" }] as const}
+                        options={[{ label: t.typingSlow, value: "slow" }, { label: t.typingNormal, value: "normal" }, { label: t.typingFast, value: "fast" }] as const}
                         value={typingSpeed}
                         onChange={handleTypingSpeedChange}
                     />
@@ -3172,10 +3191,10 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16, opacity: 0.5 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                         <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Typing indicator speed</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Available on Plus and above</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.typingSpeedTitle}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.availablePlus}</Text>
                         </View>
-                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus+</Text>
+                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plusPlus}</Text>
                     </View>
                 </AppSurface>
                 )}
@@ -3183,13 +3202,13 @@ function SettingsScreenContent() {
                 {/* U-2: Reaction icon set */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Reaction set
+                        {t.reactionsTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        Icons available when reacting to messages
+                        {t.reactionsDesc}
                     </Text>
                     <SettingPillGroup
-                        options={[{ label: "Minimal", value: "minimal" }, { label: "Default", value: "default" }, { label: "Extended", value: "extended" }] as const}
+                        options={[{ label: t.reactionsMinimal, value: "minimal" }, { label: t.reactionsDefault, value: "default" }, { label: t.reactionsExtended, value: "extended" }] as const}
                         value={reactionsSet}
                         onChange={handleReactionsSetChange}
                     />
@@ -3198,56 +3217,56 @@ function SettingsScreenContent() {
                 {/* Chat behaviour toggles */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "600", marginBottom: 12 }}>
-                        Chat behaviour
+                        {t.chatBehaviourTitle}
                     </Text>
 
-                    <SettingRow label="Hide Grow nudge" description="Permanently hide the Grow feature suggestion in Chat">
+                    <SettingRow label={t.growNudge} description={t.growNudgeDesc}>
                         <Switch value={growNudgePerm} onValueChange={handleGrowNudgePermToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                     </SettingRow>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Sentiment seed chips" description="Show quick-tap mood hints above the message input">
+                        <SettingRow label={t.seedChips} description={t.seedChipsDesc}>
                             <Switch value={sentimentChipsEnabled} onValueChange={handleSentimentChipsToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Weekly mood recap" description="Show the weekly mood summary banner in Chat">
+                        <SettingRow label={t.weeklyRecap} description={t.weeklyRecapDesc}>
                             <Switch value={weeklyRecapEnabled} onValueChange={handleWeeklyRecapToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Message undo (5s)" description="Allow undoing a sent message within 5 seconds of sending">
+                        <SettingRow label={t.undo} description={t.undoDesc}>
                             <Switch value={undoEnabled} onValueChange={handleUndoEnabledToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Daily check-in" description="Show the 'How are you right now?' banner once per day">
+                        <SettingRow label={t.dailyCheckin} description={t.dailyCheckinDesc}>
                             <Switch value={dailyCheckinShow} onValueChange={handleDailyCheckinShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Collective pulse" description="Show anonymous community mood snapshot in Chat">
+                        <SettingRow label={t.collectivePulse} description={t.collectivePulseDesc}>
                             <Switch value={collectivePulseShow} onValueChange={handleCollectivePulseShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Tone reflection card" description="Show session tone summary after 3+ messages">
+                        <SettingRow label={t.toneReflection} description={t.toneReflectionDesc}>
                             <Switch value={toneReflectionShow} onValueChange={handleToneReflectionShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Return greeting" description="Show a welcome-back card after being away">
+                        <SettingRow label={t.returnGreeting} description={t.returnGreetingDesc}>
                             <Switch value={returnGreetingShow} onValueChange={handleReturnGreetingShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                         {returnGreetingShow && (
                             <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
-                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>Show after absence of</Text>
+                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>{t.returnGreetingAfter}</Text>
                                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                                     {RETURN_GREETING_HOUR_OPTIONS.map((h) => (
                                         <TouchableOpacity
@@ -3261,7 +3280,7 @@ function SettingsScreenContent() {
                                             }}
                                         >
                                             <Text style={{ fontSize: 12, color: returnGreetingHours === h ? colors.primary : colors.textSecondary }}>
-                                                {h === 24 ? "24 h" : h === 48 ? "48 h" : `${h} h`}
+                                                {fmt(t.hoursShort, { n: h })}
                                             </Text>
                                         </TouchableOpacity>
                                     ))}
@@ -3271,25 +3290,25 @@ function SettingsScreenContent() {
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Mood glimpse" description="Show latest detected mood at the top of Chat">
+                        <SettingRow label={t.moodGlimpse} description={t.moodGlimpseDesc}>
                             <Switch value={moodGlimpseShow} onValueChange={handleMoodGlimpseShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Milestone celebration" description="Show a card when you resolve a recurring emotional theme">
+                        <SettingRow label={t.milestone} description={t.milestoneDesc}>
                             <Switch value={milestoneShow} onValueChange={handleMilestoneShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Unsent Letter hint" description="Show contextual hint to try the Unsent Letter feature">
+                        <SettingRow label={t.unsentHint} description={t.unsentHintDesc}>
                             <Switch value={unsentHintShow} onValueChange={handleUnsentHintShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Trial countdown banner" description="Show remaining trial days banner in Chat">
+                        <SettingRow label={t.trialBanner} description={t.trialBannerDesc}>
                             <Switch value={trialBannerShow} onValueChange={handleTrialBannerShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
@@ -3297,7 +3316,7 @@ function SettingsScreenContent() {
                     {/* Search mode — gated: Plus+ (SEARCH_MODE) */}
                     {searchModeGate.enabled ? (
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Exact history search" description="Match the exact phrase instead of individual words">
+                        <SettingRow label={t.exactSearch} description={t.exactSearchDesc}>
                             <Switch value={searchMode === "exact"} onValueChange={handleSearchModeToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
@@ -3305,22 +3324,22 @@ function SettingsScreenContent() {
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8, opacity: 0.5 }}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 13, color: colors.textPrimary }}>Exact history search</Text>
-                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>Available on Plus and above</Text>
+                                <Text style={{ fontSize: 13, color: colors.textPrimary }}>{t.exactSearch}</Text>
+                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>{t.availablePlus}</Text>
                             </View>
-                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus+</Text>
+                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plusPlus}</Text>
                         </View>
                     </View>
                     )}
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Companion memory auto-capture" description="Automatically save key facts from conversations to companion memory">
+                        <SettingRow label={t.memoryCapture} description={t.memoryCaptureDesc}>
                             <Switch value={memoryCaptureEnabled} onValueChange={handleMemoryCaptureToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Auto-read assistant replies" description="Automatically read out new assistant messages using text-to-speech">
+                        <SettingRow label={t.autoRead} description={t.autoReadDesc}>
                             <Switch value={ttsAutoRead} onValueChange={handleTtsAutoReadToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
@@ -3329,10 +3348,10 @@ function SettingsScreenContent() {
                 {/* Grow & Wellbeing */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "600", marginBottom: 12 }}>
-                        Grow &amp; Wellbeing
+                        {t.growTitle}
                     </Text>
 
-                    <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>Default breathing pattern</Text>
+                    <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>{t.breathingDefault}</Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
                         {BREATHING_PATTERN_LABELS.map((label, idx) => (
                             <TouchableOpacity
@@ -3346,30 +3365,30 @@ function SettingsScreenContent() {
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
-                        <SettingRow label="30-day challenge widget" description="Show the 30-day emotional wellness challenge on the Grow screen">
+                        <SettingRow label={t.challenge} description={t.challengeDesc}>
                             <Switch value={challengeShow} onValueChange={handleChallengeShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Reflection journal" description="Show the reflection journal section on the Grow screen">
+                        <SettingRow label={t.journal} description={t.journalDesc}>
                             <Switch value={journalShow} onValueChange={handleJournalShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                         {journalShow && (
                             <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
-                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>Max journal entries</Text>
+                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>{t.journalMax}</Text>
                                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                                     {(JOURNAL_MAX_OPTIONS as readonly number[]).map((n) => (
                                         <TouchableOpacity key={n} onPress={() => handleJournalMaxChange(n)} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1.5, minHeight: 40, borderColor: journalMaxEntries === n ? colors.primary : colors.border, backgroundColor: journalMaxEntries === n ? colors.primaryTint : "transparent" }}>
-                                            <Text style={{ fontSize: 12, color: journalMaxEntries === n ? colors.primary : colors.textSecondary }}>{n === 0 ? "Unlimited" : String(n)}</Text>
+                                            <Text style={{ fontSize: 12, color: journalMaxEntries === n ? colors.primary : colors.textSecondary }}>{n === 0 ? t.unlimited : String(n)}</Text>
                                         </TouchableOpacity>
                                     ))}
                                 </View>
-                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>Auto-delete entries after</Text>
+                                <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>{t.journalAutoDelete}</Text>
                                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                                     {(JOURNAL_DELETE_OPTIONS as readonly number[]).map((d) => (
                                         <TouchableOpacity key={d} onPress={() => handleJournalAutoDeleteChange(d)} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1.5, minHeight: 40, borderColor: journalAutoDeleteDays === d ? colors.primary : colors.border, backgroundColor: journalAutoDeleteDays === d ? colors.primaryTint : "transparent" }}>
-                                            <Text style={{ fontSize: 12, color: journalAutoDeleteDays === d ? colors.primary : colors.textSecondary }}>{d === 0 ? "Never" : `${d} days`}</Text>
+                                            <Text style={{ fontSize: 12, color: journalAutoDeleteDays === d ? colors.primary : colors.textSecondary }}>{d === 0 ? t.never : fmt(t.daysN, { n: d })}</Text>
                                         </TouchableOpacity>
                                     ))}
                                 </View>
@@ -3378,13 +3397,13 @@ function SettingsScreenContent() {
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="On This Day card" description="Show past entries from this date in history">
+                        <SettingRow label={t.otd} description={t.otdDesc}>
                             <Switch value={otdShow} onValueChange={handleOtdShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
 
                     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 }}>
-                        <SettingRow label="Emotional fingerprint" description="Show your unique emotional pattern analysis in Trends">
+                        <SettingRow label={t.fingerprint} description={t.fingerprintDesc}>
                             <Switch value={fingerprintShow} onValueChange={handleFingerprintShowToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
@@ -3395,7 +3414,7 @@ function SettingsScreenContent() {
 
                 {/* ── Your companion section ── */}
                 <View ref={el => { sectionRefs.current["companion"] = el; }} collapsable={false}>
-                <AccordionHeader title="Your companion" open={sectionCompanion} onPress={() => toggleSection(setSectionCompanion)} />
+                <AccordionHeader title={t.sectionCompanion} open={sectionCompanion} onPress={() => toggleSection(setSectionCompanion)} />
                 </View>
                 {sectionCompanion && (
                 <View>
@@ -3403,15 +3422,15 @@ function SettingsScreenContent() {
                 {/* ✅ Personal Info */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Personal Info
+                        {t.personalInfoTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
-                        Optional. Used only to make wording feel more natural. Never shared.
+                        {t.personalInfoBody}
                     </Text>
 
                     {/* Name */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>
-                        Your name (optional)
+                        {t.yourName}
                     </Text>
                     <TextInput
                         value={toneContext?.user?.name ?? ""}
@@ -3421,7 +3440,7 @@ function SettingsScreenContent() {
                                 user: { ...(toneContext?.user || {}), name: t },
                             })
                         }
-                        placeholder="e.g., Sam"
+                        placeholder={t.yourNamePlaceholder}
                         placeholderTextColor={colors.textSecondary}
                         autoCorrect={false}
                         style={{
@@ -3439,12 +3458,12 @@ function SettingsScreenContent() {
 
                     {/* Age range */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                        Age range
+                        {t.ageRange}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 14 }}>
                         {(
                             [
-                                { id: "prefer_not", label: "Prefer not to say" },
+                                { id: "prefer_not", label: t.preferNotSay },
                                 { id: "13_17", label: "13–17" },
                                 { id: "18_24", label: "18–24" },
                                 { id: "25_34", label: "25–34" },
@@ -3491,16 +3510,16 @@ function SettingsScreenContent() {
 
                     {/* Gender */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                        Gender
+                        {t.gender}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 14 }}>
                         {(
                             [
-                                { id: "prefer_not", label: "Prefer not to say" },
-                                { id: "female", label: "Female" },
-                                { id: "male", label: "Male" },
-                                { id: "nonbinary", label: "Non-binary" },
-                                { id: "other", label: "Other" },
+                                { id: "prefer_not", label: t.preferNotSay },
+                                { id: "female", label: t.female },
+                                { id: "male", label: t.male },
+                                { id: "nonbinary", label: t.nonBinary },
+                                { id: "other", label: t.other },
                             ] as const
                         ).map((opt) => {
                             const active = (toneContext?.user?.gender || "prefer_not") === opt.id;
@@ -3549,10 +3568,10 @@ function SettingsScreenContent() {
 
                     {/* Preferred language */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                        Reply language
+                        {t.replyLanguage}
                     </Text>
                     <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6, opacity: 0.8 }}>
-                        Auto replies in whatever language you write in. Pick one to always get that language.
+                        {t.replyLanguageHint}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 14 }}>
                         {(
@@ -3560,29 +3579,29 @@ function SettingsScreenContent() {
                                 // "auto" is the default. Anything else is a stated
                                 // preference and overrides what the message looks like
                                 // — see statedPreference() in aiClient.ts.
-                                { id: "auto", label: "Auto" },
-                                { id: "en", label: "English" },
-                                { id: "bn", label: "Bengali" },
-                                { id: "gu", label: "Gujarati" },
-                                { id: "hi", label: "Hindi" },
-                                { id: "kn", label: "Kannada" },
-                                { id: "ml", label: "Malayalam" },
-                                { id: "mr", label: "Marathi" },
-                                { id: "or", label: "Odia" },
-                                { id: "pa", label: "Punjabi" },
-                                { id: "ta", label: "Tamil" },
-                                { id: "te", label: "Telugu" },
-                                { id: "ur", label: "Urdu" },
-                                { id: "ar", label: "Arabic" },
-                                { id: "zh", label: "Chinese" },
-                                { id: "fr", label: "French" },
-                                { id: "de", label: "German" },
-                                { id: "he", label: "Hebrew" },
-                                { id: "id", label: "Indonesian" },
-                                { id: "ja", label: "Japanese" },
-                                { id: "pt", label: "Portuguese" },
-                                { id: "ru", label: "Russian" },
-                                { id: "es", label: "Spanish" },
+                                { id: "auto", label: t.langAuto },
+                                { id: "en", label: nativeName("en") },
+                                { id: "bn", label: nativeName("bn") },
+                                { id: "gu", label: nativeName("gu") },
+                                { id: "hi", label: nativeName("hi") },
+                                { id: "kn", label: nativeName("kn") },
+                                { id: "ml", label: nativeName("ml") },
+                                { id: "mr", label: nativeName("mr") },
+                                { id: "or", label: nativeName("or") },
+                                { id: "pa", label: nativeName("pa") },
+                                { id: "ta", label: nativeName("ta") },
+                                { id: "te", label: nativeName("te") },
+                                { id: "ur", label: nativeName("ur") },
+                                { id: "ar", label: nativeName("ar") },
+                                { id: "zh", label: nativeName("zh") },
+                                { id: "fr", label: nativeName("fr") },
+                                { id: "de", label: nativeName("de") },
+                                { id: "he", label: nativeName("he") },
+                                { id: "id", label: nativeName("id") },
+                                { id: "ja", label: nativeName("ja") },
+                                { id: "pt", label: nativeName("pt") },
+                                { id: "ru", label: nativeName("ru") },
+                                { id: "es", label: nativeName("es") },
                             ] as const
                         ).map((opt) => {
                             const currentLang = toneContext?.user?.preferredLang ?? "auto";
@@ -3639,7 +3658,7 @@ function SettingsScreenContent() {
                                 fontWeight: "500",
                             }}
                         >
-                            Expected Companion Tone (tone only)
+                            {t.toneTitle}
                         </Text>
 
                         <Switch
@@ -3659,13 +3678,12 @@ function SettingsScreenContent() {
                     </View>
 
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 10 }}>
-                        Optional. This only guides wording and warmth. {effectiveCompanionName} will not
-                        pretend to be a real person.
+                        {fmt(t.toneIntro, { name: effectiveCompanionName })}
                     </Text>
 
                     {/* Companion name */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                        Companion name (optional)
+                        {t.companionName}
                     </Text>
                     <TextInput
                         value={companionNameDraft}
@@ -3679,7 +3697,7 @@ function SettingsScreenContent() {
                             // already-scheduled notification; re-issue it.
                             void setCompanionNameForReminders(companionNameDraft);
                         }}
-                        placeholder="e.g. Imotara"
+                        placeholder={t.companionNamePlaceholder}
                         placeholderTextColor={colors.textSecondary}
                         editable={!!toneContext?.companion?.enabled}
                         style={{
@@ -3698,21 +3716,21 @@ function SettingsScreenContent() {
 
                     {/* Relationship */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                        Relationship tone
+                        {t.relationshipTone}
                     </Text>
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                         {(
                             [
-                                { id: "prefer_not", label: "Prefer not to specify" },
-                                { id: "mentor", label: "Mentor" },
-                                { id: "elder", label: "Elder" },
-                                { id: "friend", label: "Friend" },
-                                { id: "coach", label: "Coach" },
-                                { id: "sibling", label: "Sibling (younger/peer vibe)" },
-                                { id: "junior_buddy", label: "Junior buddy (younger vibe)" },
-                                { id: "parent_like", label: "Parent-like (tone only)" },
-                                { id: "partner_like", label: "Partner-like (tone only)" },
+                                { id: "prefer_not", label: t.relPreferNot },
+                                { id: "mentor", label: t.relMentor },
+                                { id: "elder", label: t.relElder },
+                                { id: "friend", label: t.relFriend },
+                                { id: "coach", label: t.relCoach },
+                                { id: "sibling", label: t.relSiblingChip },
+                                { id: "junior_buddy", label: t.relJuniorBuddyChip },
+                                { id: "parent_like", label: t.relParentLikeChip },
+                                { id: "partner_like", label: t.relPartnerLikeChip },
                             ] as const
                         ).map((opt) => {
                             const active = (toneContext?.companion?.relationship || "prefer_not") === opt.id;
@@ -3759,14 +3777,14 @@ function SettingsScreenContent() {
 
                     {/* Age range */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 10, marginBottom: 6 }}>
-                        Age tone
+                        {t.ageTone}
                     </Text>
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                         {(
                             [
-                                { id: "prefer_not", label: "Prefer not to say" },
-                                { id: "under_13", label: "Under 13" },
+                                { id: "prefer_not", label: t.preferNotSay },
+                                { id: "under_13", label: t.ageUnder13 },
                                 { id: "13_17", label: "13–17" },
                                 { id: "18_24", label: "18–24" },
                                 { id: "25_34", label: "25–34" },
@@ -3835,10 +3853,10 @@ function SettingsScreenContent() {
                         if (!mismatch) return null;
 
                         const relationshipLabel: Record<string, string> = {
-                            mentor: "Mentor",
-                            elder: "Elder",
-                            parent_like: "Parent-like",
-                            partner_like: "Partner-like",
+                            mentor: t.relMentor,
+                            elder: t.relElder,
+                            parent_like: t.relParentLike,
+                            partner_like: t.relPartnerLike,
                         };
 
                         return (
@@ -3853,13 +3871,11 @@ function SettingsScreenContent() {
                                 }}
                             >
                                 <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: "700" }}>
-                                    Heads up
+                                    {t.headsUp}
                                 </Text>
 
                                 <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 6, lineHeight: 16 }}>
-                                    "Under 13" + "{relationshipLabel[relationship] || relationship}" can create a tone
-                                    conflict and sometimes makes replies feel awkward or repetitive. You can keep it,
-                                    but for smoother replies try "Junior buddy" or "Sibling".
+                                    {fmt(t.toneMismatch, { rel: relationshipLabel[relationship] || relationship })}
                                 </Text>
 
                                 <View style={{ flexDirection: "row", marginTop: 10 }}>
@@ -3883,7 +3899,7 @@ function SettingsScreenContent() {
                                         }}
                                     >
                                         <Text style={{ fontSize: 12, fontWeight: "800", color: colors.textPrimary }}>
-                                            Fix: set Junior buddy
+                                            {t.fixJuniorBuddy}
                                         </Text>
                                     </TouchableOpacity>
                                 </View>
@@ -3893,17 +3909,17 @@ function SettingsScreenContent() {
 
                     {/* Gender */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 10, marginBottom: 6 }}>
-                        Gender tone
+                        {t.genderTone}
                     </Text>
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                         {(
                             [
-                                { id: "prefer_not", label: "Prefer not to say" },
-                                { id: "female", label: "Female" },
-                                { id: "male", label: "Male" },
-                                { id: "nonbinary", label: "Non-binary" },
-                                { id: "other", label: "Other" },
+                                { id: "prefer_not", label: t.preferNotSay },
+                                { id: "female", label: t.female },
+                                { id: "male", label: t.male },
+                                { id: "nonbinary", label: t.nonBinary },
+                                { id: "other", label: t.other },
                             ] as const
                         ).map((opt) => {
                             const active = (toneContext?.companion?.gender || "prefer_not") === opt.id;
@@ -3973,7 +3989,7 @@ function SettingsScreenContent() {
                         }}
                     >
                         <Text style={{ fontSize: 12, color: colors.primary }}>
-                            {voicePreviewId === "settings-comp-preview" ? "⏹ Stop preview" : "🔊 Preview companion voice"}
+                            {voicePreviewId === "settings-comp-preview" ? t.voicePreviewStop : t.voicePreview}
                         </Text>
                     </TouchableOpacity>
 
@@ -3981,7 +3997,7 @@ function SettingsScreenContent() {
                     {ttsAdvancedGate.enabled ? (
                     <View style={{ marginBottom: 14 }}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary }}>Voice speed</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary }}>{t.voiceSpeed}</Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary }}>{ttsRate.toFixed(2)}×</Text>
                         </View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -4007,7 +4023,7 @@ function SettingsScreenContent() {
                             ))}
                         </View>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 12, marginBottom: 4 }}>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary }}>Voice pitch</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary }}>{t.voicePitch}</Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary }}>{ttsPitch.toFixed(2)}</Text>
                         </View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -4036,10 +4052,10 @@ function SettingsScreenContent() {
                     ) : (
                     <View style={{ marginBottom: 14, opacity: 0.5, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                         <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "500" }}>Voice speed &amp; pitch</Text>
+                            <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "500" }}>{t.voiceSpeedPitch}</Text>
                             <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>{!ttsAdvancedGate.enabled ? ttsAdvancedGate.reason : ""}</Text>
                         </View>
-                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus+</Text>
+                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plusPlus}</Text>
                     </View>
                     )}
 
@@ -4060,16 +4076,16 @@ function SettingsScreenContent() {
 
                     {/* Companion respond */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 10, marginBottom: 6 }}>
-                        Companion respond
+                        {t.companionRespond}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 4 }}>
                         {(
                             [
-                                { id: "auto", label: "Let Imotara decide" },
-                                { id: "comfort", label: "Comfort me" },
-                                { id: "reflect", label: "Help me reflect" },
-                                { id: "motivate", label: "Motivate me" },
-                                { id: "advise", label: "Give advice" },
+                                { id: "auto", label: t.respondAuto },
+                                { id: "comfort", label: t.respondComfort },
+                                { id: "reflect", label: t.respondReflect },
+                                { id: "motivate", label: t.respondMotivate },
+                                { id: "advise", label: t.respondAdvise },
                             ] as const
                         ).map((opt) => {
                             const currentStyle = toneContext?.user?.responseStyle ?? "auto";
@@ -4109,10 +4125,10 @@ function SettingsScreenContent() {
                     </View>
                     {toneContext?.user?.responseStyle && (
                         <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: "italic", marginTop: 4, marginBottom: 4 }}>
-                            {toneContext.user.responseStyle === "comfort"  && "\u201cThat sounds really hard. I\u2019m here with you \u2014 take all the time you need.\u201d"}
-                            {toneContext.user.responseStyle === "reflect"  && "\u201cWhat do you think that feeling is trying to tell you?\u201d"}
-                            {toneContext.user.responseStyle === "motivate" && "\u201cYou\u2019re doing better than you think. One small step is all it takes today.\u201d"}
-                            {toneContext.user.responseStyle === "advise"   && "\u201cHere\u2019s what might help: start with the smallest task, just to build momentum.\u201d"}
+                            {toneContext.user.responseStyle === "comfort"  && t.respondSampleComfort}
+                            {toneContext.user.responseStyle === "reflect"  && t.respondSampleReflect}
+                            {toneContext.user.responseStyle === "motivate" && t.respondSampleMotivate}
+                            {toneContext.user.responseStyle === "advise"   && t.respondSampleAdvise}
                         </Text>
                     )}
                 </AppSurface>
@@ -4122,19 +4138,19 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                         <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>
-                            Emotional arc cadence
+                            {t.arcTitle}
                         </Text>
                         {!growthArcGate.enabled && (
-                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus</Text>
+                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plus}</Text>
                         )}
                     </View>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        How often your emotional journey narrative is generated
+                        {t.arcDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
                         {(CADENCE_OPTIONS as readonly number[]).map((days) => {
                             const active = arcCadenceDays === days;
-                            const label = days === 7 ? "1 week" : days === 14 ? "2 weeks" : days === 30 ? "Monthly" : "2 months";
+                            const label = days === 7 ? t.cadence1w : days === 14 ? t.cadence2w : days === 30 ? t.cadenceMonthly : t.cadence2m;
                             return (
                                 <TouchableOpacity
                                     key={days}
@@ -4155,10 +4171,10 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16, opacity: 0.5 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                         <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Emotional arc cadence</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.arcTitle}</Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{!growthArcGate.enabled ? growthArcGate.reason : ""}</Text>
                         </View>
-                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus</Text>
+                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plus}</Text>
                     </View>
                 </AppSurface>
                 )}
@@ -4168,19 +4184,19 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                         <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>
-                            Companion letter cadence
+                            {t.letterTitle}
                         </Text>
                         {!companionLetterGate.enabled && (
-                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus</Text>
+                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plus}</Text>
                         )}
                     </View>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        How often your companion writes you a personal letter
+                        {t.letterDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
                         {(CADENCE_OPTIONS as readonly number[]).map((days) => {
                             const active = letterCadenceDays === days;
-                            const label = days === 7 ? "1 week" : days === 14 ? "2 weeks" : days === 30 ? "Monthly" : "2 months";
+                            const label = days === 7 ? t.cadence1w : days === 14 ? t.cadence2w : days === 30 ? t.cadenceMonthly : t.cadence2m;
                             return (
                                 <TouchableOpacity
                                     key={days}
@@ -4201,10 +4217,10 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16, opacity: 0.5 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                         <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Companion letter cadence</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.letterTitle}</Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{!companionLetterGate.enabled ? companionLetterGate.reason : ""}</Text>
                         </View>
-                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Plus</Text>
+                        <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.plus}</Text>
                     </View>
                 </AppSurface>
                 )}
@@ -4212,12 +4228,12 @@ function SettingsScreenContent() {
                 {/* G-3: Open-loop thresholds */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Open-loop detection
+                        {t.openLoopTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        Minimum conversations before a recurring theme is surfaced
+                        {t.openLoopDesc}
                     </Text>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>Conversations</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>{t.openLoopConversations}</Text>
                     <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
                         {(OPENLOOP_THREAD_OPTIONS as readonly number[]).map((n) => {
                             const active = openLoopMinThreads === n;
@@ -4236,11 +4252,11 @@ function SettingsScreenContent() {
                             );
                         })}
                     </View>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>Minimum age</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>{t.openLoopMinAge}</Text>
                     <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
                         {(OPENLOOP_AGE_OPTIONS as readonly number[]).map((days) => {
                             const active = openLoopMinAgeDays === days;
-                            const label = days === 7 ? "7 days" : days === 14 ? "14 days" : days === 21 ? "21 days" : "30 days";
+                            const label = fmt(t.daysN, { n: days });
                             return (
                                 <TouchableOpacity
                                     key={days}
@@ -4262,10 +4278,10 @@ function SettingsScreenContent() {
                 {/* M-1: Memory max items */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Memory limit
+                        {t.memoryLimitTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        Maximum number of facts your companion remembers about you
+                        {t.memoryLimitDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
                         {(MEMORY_MAX_OPTIONS as readonly number[]).map((n) => {
@@ -4292,7 +4308,7 @@ function SettingsScreenContent() {
 
                 {/* ── Privacy & safety section ── */}
                 <View ref={el => { sectionRefs.current["privacy"] = el; }} collapsable={false}>
-                <AccordionHeader title="Privacy & safety" open={sectionPrivacy} onPress={() => toggleSection(setSectionPrivacy)} />
+                <AccordionHeader title={t.sectionPrivacy} open={sectionPrivacy} onPress={() => toggleSection(setSectionPrivacy)} />
                 </View>
                 {sectionPrivacy && (
                 <View>
@@ -4307,19 +4323,19 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Analysis Mode
+                        {t.analysisTitle}
                     </Text>
 
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 10 }}>
-                        Choose how Imotara replies are generated.
+                        {t.analysisDesc}
                     </Text>
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
                         {(
                             [
-                                { id: "auto", label: "Auto" },
-                                { id: "cloud", label: "Online" },
-                                { id: "local", label: "Local" },
+                                { id: "auto", label: t.analysisAuto },
+                                { id: "cloud", label: t.analysisOnline },
+                                { id: "local", label: t.analysisLocal },
                             ] as const
                         ).map((opt) => {
                             const active = analysisMode === opt.id;
@@ -4332,8 +4348,8 @@ function SettingsScreenContent() {
                                     onPress={() => {
                                         if (cloudLocked) {
                                             appAlert(
-                                                "Online mode unavailable",
-                                                cloudGateReason || "Online mode available with Premium."
+                                                t.onlineUnavailableTitle,
+                                                cloudGateReason || t.onlineWithPremium
                                             );
                                             return;
                                         }
@@ -4368,15 +4384,13 @@ function SettingsScreenContent() {
                     </View>
 
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 6 }}>
-                        Auto: tries cloud, falls back to local. Cloud: always uses cloud.
-                        Local: device-only, nothing is sent externally.{"\n"}
-                        In cloud mode, your message goes securely to Imotara's servers to write the reply, with your sign-in and the name and age range you chose (if any) so the reply fits you. It is never used for ads or sold. Local mode keeps everything on your device.
+                        {t.analysisExplain1}{"\n"}
+                        {t.analysisExplain2}
                     </Text>
 
                     {!canUseCloudReplies ? (
                         <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 8 }}>
-                            Cloud is currently unavailable:{" "}
-                            {cloudGateReason || "Online mode available with Premium."}
+                            {fmt(t.cloudUnavailable, { reason: cloudGateReason || t.onlineWithPremium })}
                         </Text>
                     ) : null}
 
@@ -4393,12 +4407,11 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Link this device (optional)
+                        {t.linkDeviceTitle}
                     </Text>
 
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 10 }}>
-                        Enter the same Link Key on Web + Mobile to see the same remote chat history.
-                        Treat it like a private password.
+                        {t.linkDeviceBody}
                     </Text>
 
                     <TextInput
@@ -4407,7 +4420,7 @@ function SettingsScreenContent() {
                             setChatLinkKey(t);
                             setChatLinkStatus(null);
                         }}
-                        placeholder="Link Key (e.g., soumen-sync-1)"
+                        placeholder={t.linkKeyPlaceholder}
                         placeholderTextColor={colors.textSecondary}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -4436,7 +4449,7 @@ function SettingsScreenContent() {
                             }}
                         >
                             <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}>
-                                Save
+                                {t.save}
                             </Text>
                         </TouchableOpacity>
 
@@ -4452,7 +4465,7 @@ function SettingsScreenContent() {
                             }}
                         >
                             <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}>
-                                Clear
+                                {t.clear}
                             </Text>
                         </TouchableOpacity>
                     </View>
@@ -4464,7 +4477,7 @@ function SettingsScreenContent() {
                     ) : null}
 
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 10 }}>
-                        Tip: Use a short phrase with no spaces. Example: soumen-sync-1
+                        {t.linkKeyTip}
                     </Text>
                 </AppSurface>
 
@@ -4472,13 +4485,13 @@ function SettingsScreenContent() {
                 {/* A-5: Data on this device summary */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 8 }}>
-                        Data on this device
+                        {t.dataOnDeviceTitle}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
                         {[
-                            { label: "Chat messages", value: messageCount },
-                            { label: "Emotion entries", value: storageSummary?.emotionCount ?? "—" },
-                            { label: "Storage used", value: storageSummary ? `~${storageSummary.totalKB} KB` : "—" },
+                            { label: t.dataChatMessages, value: messageCount },
+                            { label: t.dataEmotionEntries, value: storageSummary?.emotionCount ?? "—" },
+                            { label: t.dataStorageUsed, value: storageSummary ? fmt(t.kbApprox, { n: storageSummary.totalKB }) : "—" },
                         ].map((item) => (
                             <View
                                 key={item.label}
@@ -4504,7 +4517,7 @@ function SettingsScreenContent() {
                         ))}
                     </View>
                     <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                        Stored only on this device unless you sync.
+                        {t.dataLocalOnly}
                     </Text>
                 </AppSurface>
 
@@ -4518,7 +4531,7 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Local history
+                        {t.localHistoryTitle}
                     </Text>
                     <Text
                         style={{
@@ -4527,8 +4540,7 @@ function SettingsScreenContent() {
                             marginBottom: 8,
                         }}
                     >
-                        Clear all chat messages stored on this device. This does not
-                        affect any future cloud backups or sync features.
+                        {t.localHistoryBody}
                     </Text>
 
                     {/* Small local stats */}
@@ -4539,23 +4551,23 @@ function SettingsScreenContent() {
                             marginBottom: 10,
                         }}
                     >
-                        Messages on this device: {messageCount}
-                        {unsyncedCount > 0 ? ` · Unsynced: ${unsyncedCount}` : ""}
+                        {fmt(t.localMessagesOnDevice, { n: messageCount })}
+                        {unsyncedCount > 0 ? fmt(t.unsyncedSuffix, { n: unsyncedCount }) : ""}
                     </Text>
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
                         <AppButton
-                            title="Export JSON"
+                            title={t.exportJson}
                             onPress={handleExportData}
                             style={{ alignSelf: "flex-start", borderRadius: 999 }}
                         />
                         <AppButton
-                            title="Export CSV"
+                            title={t.exportCsv}
                             onPress={handleExportDataCSV}
                             style={{ alignSelf: "flex-start", borderRadius: 999 }}
                         />
                         <AppButton
-                            title="Export Journal"
+                            title={t.exportJournal}
                             onPress={handleExportJournal}
                             style={{ alignSelf: "flex-start", borderRadius: 999 }}
                         />
@@ -4563,13 +4575,13 @@ function SettingsScreenContent() {
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                         <AppButton
-                            title="Clear Local History"
+                            title={t.clearLocalHistory}
                             onPress={handleClearHistory}
                             variant="destructive"
                             style={{ alignSelf: "flex-start", borderRadius: 999 }}
                         />
                         <AppButton
-                            title="Clear Remote Data"
+                            title={t.clearRemoteData}
                             onPress={handleClearRemoteData}
                             variant="destructive"
                             style={{ alignSelf: "flex-start", borderRadius: 999 }}
@@ -4578,7 +4590,7 @@ function SettingsScreenContent() {
 
                     {/* Auto-clear old messages */}
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 14, marginBottom: 6 }}>
-                        Auto-clear synced messages older than:
+                        {t.autoClearTitle}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 8 }}>
                         {([30, 60, 90] as const).map((days) => (
@@ -4586,12 +4598,12 @@ function SettingsScreenContent() {
                                 key={days}
                                 onPress={() => {
                                     appAlert(
-                                        `Clear messages older than ${days} days?`,
-                                        "Only synced messages will be removed from this device. Unsynced messages are kept.",
+                                        fmt(t.autoClearConfirm, { n: days }),
+                                        t.autoClearBody,
                                         [
-                                            { text: "Cancel", style: "cancel" },
+                                            { text: t.cancel, style: "cancel" },
                                             {
-                                                text: "Clear",
+                                                text: t.clear,
                                                 style: "destructive",
                                                 onPress: () => {
                                                     const cutoff = Date.now() - days * 86_400_000;
@@ -4613,7 +4625,7 @@ function SettingsScreenContent() {
                                 }}
                             >
                                 <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textSecondary }}>
-                                    {days} days
+                                    {fmt(t.daysN, { n: days })}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -4633,7 +4645,7 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Background auto-sync (mobile)
+                        {t.autoSyncTitle}
                     </Text>
                     <Text
                         style={{
@@ -4642,9 +4654,7 @@ function SettingsScreenContent() {
                             marginBottom: 8,
                         }}
                     >
-                        When cloud backup is on, new messages are copied to your account
-                        after a short delay, so you do not need to tap anything. When it
-                        is off, nothing is copied.
+                        {t.autoSyncBody}
                     </Text>
 
                     <Text
@@ -4654,16 +4664,18 @@ function SettingsScreenContent() {
                             marginBottom: 6,
                         }}
                     >
-                        Current delay:{" "}
-                        <Text
-                            style={{
-                                fontWeight: "600",
-                                color: colors.textPrimary,
-                            }}
-                        >
-                            {autoSyncDelaySeconds}s
-                        </Text>{" "}
-                        after the app notices unsynced messages.
+                        {rich(t.autoSyncCurrentDelay, {
+                            delay: (
+                                <Text
+                                    style={{
+                                        fontWeight: "600",
+                                        color: colors.textPrimary,
+                                    }}
+                                >
+                                    {fmt(t.secondsShort, { n: autoSyncDelaySeconds })}
+                                </Text>
+                            ),
+                        })}
                     </Text>
 
                     <View style={{ flexDirection: "row", marginTop: 4 }}>
@@ -4696,7 +4708,7 @@ function SettingsScreenContent() {
                                                 : colors.textSecondary,
                                         }}
                                     >
-                                        {sec}s
+                                        {fmt(t.secondsShort, { n: sec })}
                                     </Text>
                                 </TouchableOpacity>
                             );
@@ -4710,8 +4722,7 @@ function SettingsScreenContent() {
                             marginTop: 6,
                         }}
                     >
-                        You can adjust this later — shorter delays sync more quickly,
-                        longer delays are gentler on battery and data.
+                        {t.autoSyncNote}
                     </Text>
                 </AppSurface>
 
@@ -4725,7 +4736,7 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Cloud backup
+                        {t.cloudBackupTitle}
                     </Text>
                     <Text
                         style={{
@@ -4734,29 +4745,26 @@ function SettingsScreenContent() {
                             marginBottom: 10,
                         }}
                     >
-                        Off by default. When it is on, your chats are copied to Imotara's
-                        secure cloud so you can restore them or see them on another
-                        device. When it is off, your history stays on this phone. Free
-                        for everyone who is signed in.
+                        {t.cloudBackupBody}
                     </Text>
 
                     {/* #94 (owner, 14 Nov 2026): the opt-in switch — real accounts only */}
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <Text style={{ fontSize: 14, color: colors.textPrimary, flex: 1, paddingRight: 12 }}>
-                            Back up my chats to Imotara's cloud
+                            {t.cloudBackupSwitch}
                         </Text>
                         <Switch
                             value={cloudBackupOn && !!accessToken}
                             onValueChange={(v) => { void setCloudBackupOn(v); }}
                             disabled={!accessToken}
-                            accessibilityLabel="Back up my chats to Imotara's cloud"
+                            accessibilityLabel={t.cloudBackupSwitch}
                             trackColor={{ false: colors.border, true: colors.primary }}
                             thumbColor="#ffffff"
                         />
                     </View>
                     {!accessToken && (
                         <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                            Sign in to turn on cloud backup.
+                            {t.cloudBackupSignIn}
                         </Text>
                     )}
 
@@ -4768,12 +4776,12 @@ function SettingsScreenContent() {
                             marginBottom: 12,
                         }}
                     >
-                        Local messages: {messageCount}
+                        {fmt(t.localMessagesCount, { n: messageCount })}
                         {!canCloudSync
-                            ? " · Cloud backup off"
+                            ? t.cloudOffSuffix
                             : unsyncedCount > 0
-                                ? ` · Unsynced: ${unsyncedCount}`
-                                : " · All synced"}
+                                ? fmt(t.unsyncedSuffix, { n: unsyncedCount })
+                                : t.allSyncedSuffix}
                     </Text>
 
                     {/* Debug-only tools */}
@@ -4782,8 +4790,8 @@ function SettingsScreenContent() {
                             <AppButton
                                 title={
                                     busyRef.current.testRemote
-                                        ? "Testing remote…"
-                                        : "Test Remote History Fetch"
+                                        ? t.testingRemote
+                                        : t.testRemoteFetch
                                 }
                                 onPress={handleTestRemoteHistory}
                                 disabled={busyRef.current.testRemote}
@@ -4799,8 +4807,8 @@ function SettingsScreenContent() {
                             <AppButton
                                 title={
                                     busyRef.current.pushOnly
-                                        ? "Pushing…"
-                                        : "Save history to account"
+                                        ? t.pushing
+                                        : t.saveHistoryToAccount
                                 }
                                 onPress={handlePushLocalHistory}
                                 disabled={
@@ -4828,8 +4836,8 @@ function SettingsScreenContent() {
                     <AppButton
                         title={
                             busyRef.current.syncNow || isAnySyncBusy
-                                ? "Syncing…"
-                                : "Back up now (push + fetch)"
+                                ? t.syncing
+                                : t.backupNow
                         }
                         onPress={handleSyncNow}
                         disabled={
@@ -4852,7 +4860,7 @@ function SettingsScreenContent() {
                     {/* Lite sync status */}
                     <View style={{ marginTop: 4 }}>
                         <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                            Last sync: {formattedLastSync}
+                            {fmt(t.lastSync, { when: formattedLastSync })}
                         </Text>
                         {lastSyncStatus && (
                             <Text
@@ -4875,8 +4883,8 @@ function SettingsScreenContent() {
                                 }}
                             >
                                 {accessToken
-                                    ? "Turn on cloud backup above to back up now."
-                                    : "Sign in, then turn on cloud backup above."}
+                                    ? t.backupNowNeedsSwitch
+                                    : t.backupNowNeedsSignIn}
                             </Text>
                         )}
                     </View>
@@ -4885,15 +4893,15 @@ function SettingsScreenContent() {
                 {/* P-1: Adult content guard */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Content safety sensitivity
+                        {t.contentSafetyTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        How strictly explicit content is filtered. Strict catches more edge cases; Relaxed reduces false positives on mature topics.
+                        {t.contentSafetyDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
                         {(["strict", "standard", "relaxed"] as const).map((val) => {
                             const active = contentGuard === val;
-                            const labels = { strict: "Strict", standard: "Standard", relaxed: "Relaxed" };
+                            const labels = { strict: t.strict, standard: t.standard, relaxed: t.relaxed };
                             return (
                                 <TouchableOpacity
                                     key={val}
@@ -4916,15 +4924,15 @@ function SettingsScreenContent() {
                 {/* P-2: Crisis detection threshold */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Crisis detection sensitivity
+                        {t.crisisSensTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        How quickly crisis signals trigger the safety response. Sensitive catches more; Conservative reduces alerts on metaphorical language.
+                        {t.crisisSensDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
                         {(["sensitive", "standard", "conservative"] as const).map((val) => {
                             const active = crisisThreshold === val;
-                            const labels = { sensitive: "Sensitive", standard: "Standard", conservative: "Conservative" };
+                            const labels = { sensitive: t.sensitive, standard: t.standard, conservative: t.conservative };
                             return (
                                 <TouchableOpacity
                                     key={val}
@@ -4947,10 +4955,10 @@ function SettingsScreenContent() {
                 {/* P-3: Crisis country override */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Crisis resources country
+                        {t.crisisCountryTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        Override the country used for crisis helpline resources. Default auto-detects from your device locale.
+                        {t.crisisCountryDesc}
                     </Text>
                     <TouchableOpacity
                         onPress={() => setShowCrisisCountryModal(true)}
@@ -4961,7 +4969,7 @@ function SettingsScreenContent() {
                         }}
                     >
                         <Text style={{ fontSize: 13, color: colors.textPrimary }}>
-                            {CRISIS_COUNTRIES.find((c) => c.code === crisisCountry)?.label ?? "Auto-detect"}
+                            {CRISIS_COUNTRIES.find((c) => c.code === crisisCountry)?.label ?? t.crisisAutoDetect}
                         </Text>
                         <Text style={{ fontSize: 13, color: colors.textSecondary }}>›</Text>
                     </TouchableOpacity>
@@ -4980,7 +4988,7 @@ function SettingsScreenContent() {
                             <TouchableOpacity activeOpacity={1} onPress={() => {}} {...tvNotFocusable}>
                                 <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingBottom: 32, maxHeight: 480 }}>
                                     <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, textAlign: "center", marginBottom: 12, paddingHorizontal: 16 }}>
-                                        Select country for crisis resources
+                                        {t.crisisCountrySelect}
                                     </Text>
                                     <ScrollView showsVerticalScrollIndicator={false}>
                                         {CRISIS_COUNTRIES.map((c) => {
@@ -5015,22 +5023,22 @@ function SettingsScreenContent() {
 
                 {/* ── Mindset Analysis section ── */}
                 <View ref={el => { sectionRefs.current["mindset"] = el; }} collapsable={false}>
-                <AccordionHeader title="Mindset Analysis" open={sectionMindset} onPress={() => toggleSection(setSectionMindset)} />
+                <AccordionHeader title={t.mindsetTitle} open={sectionMindset} onPress={() => toggleSection(setSectionMindset)} />
                 </View>
                 {sectionMindset && (
                 <View>
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Mindset Analysis
+                        {t.mindsetTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 14 }}>
-                        Choose which time windows appear as psychological summaries on your History page.
+                        {t.mindsetDesc}
                     </Text>
                     {([
-                        { key: "today",   label: "Today's mindset analysis",      desc: "A psychological snapshot of today's conversations." },
-                        { key: "week7",   label: "Last 7 days mindset analysis",  desc: "A 7-day emotional pattern overview." },
-                        { key: "days30",  label: "Last 30 days mindset analysis", desc: "A 30-day mood trend summary." },
-                        { key: "allTime", label: "All time mindset analysis",     desc: "A complete overview since you started." },
+                        { key: "today",   label: t.mindsetToday,      desc: t.mindsetTodayDesc },
+                        { key: "week7",   label: t.mindsetWeek,  desc: t.mindsetWeekDesc },
+                        { key: "days30",  label: t.mindsetMonth, desc: t.mindsetMonthDesc },
+                        { key: "allTime", label: t.mindsetAll,     desc: t.mindsetAllDesc },
                     ] as { key: keyof MindsetPrefs; label: string; desc: string }[]).map(({ key, label, desc }, idx, arr) => (
                         <View
                             key={key}
@@ -5055,7 +5063,7 @@ function SettingsScreenContent() {
                     ))}
 
                     <View style={{ borderTopWidth: 0.5, borderTopColor: "rgba(255,255,255,0.08)", marginTop: 8, paddingTop: 12 }}>
-                        <SettingRow label="30-day mood chart" description="Show the 30-day mood trend chart on Trends tab">
+                        <SettingRow label={t.moodChart} description={t.moodChartDesc}>
                             <Switch value={moodChartEnabled} onValueChange={handleMoodChartToggle} trackColor={{ false: colors.border, true: colors.primary }} thumbColor="#ffffff" />
                         </SettingRow>
                     </View>
@@ -5065,7 +5073,7 @@ function SettingsScreenContent() {
 
                 {/* ── Advanced section ── */}
                 <View ref={el => { sectionRefs.current["advanced"] = el; }} collapsable={false}>
-                <AccordionHeader title="Advanced" open={sectionAdvancedMobile} onPress={() => toggleSection(setSectionAdvancedMobile)} />
+                <AccordionHeader title={t.sectionAdvanced} open={sectionAdvancedMobile} onPress={() => toggleSection(setSectionAdvancedMobile)} />
                 </View>
                 {sectionAdvancedMobile && (
                 <View>
@@ -5075,15 +5083,15 @@ function SettingsScreenContent() {
                     <AppSurface style={{ marginBottom: 16 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                             <View>
-                                <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Your emotional fingerprint</Text>
+                                <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.fpTitle}</Text>
                                 <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
-                                    {emotionalFingerprint.totalRecords} moments tracked · last 30 days
+                                    {fmt(t.fpMoments, { n: emotionalFingerprint.totalRecords })}
                                 </Text>
                             </View>
                             {emotionalFingerprint.trend && (
                                 <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: emotionalFingerprint.trend === "lighter" ? "rgba(52,211,153,0.4)" : emotionalFingerprint.trend === "heavier" ? "rgba(251,146,60,0.4)" : colors.border, backgroundColor: emotionalFingerprint.trend === "lighter" ? "rgba(52,211,153,0.08)" : emotionalFingerprint.trend === "heavier" ? "rgba(251,146,60,0.08)" : "transparent" }}>
                                     <Text style={{ fontSize: 10, color: emotionalFingerprint.trend === "lighter" ? "#34d399" : emotionalFingerprint.trend === "heavier" ? "#fb923c" : colors.textSecondary }}>
-                                        {emotionalFingerprint.trend === "lighter" ? "Easing ↓" : emotionalFingerprint.trend === "heavier" ? "Intensifying ↑" : "Steady →"}
+                                        {emotionalFingerprint.trend === "lighter" ? t.fpEasing : emotionalFingerprint.trend === "heavier" ? t.fpIntensifying : t.fpSteady}
                                     </Text>
                                 </View>
                             )}
@@ -5108,21 +5116,21 @@ function SettingsScreenContent() {
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: memories.length > 0 ? 10 : 0 }}>
                         <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>
-                                Companion memory
+                                {t.memTitle}
                             </Text>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
                                 {memories.length === 0
-                                    ? "Nothing stored yet — Imotara will learn from your conversations."
-                                    : `${memories.length} thing${memories.length !== 1 ? "s" : ""} remembered`}
+                                    ? t.memEmpty
+                                    : fmt(memories.length === 1 ? t.memCountOne : t.memCount, { n: memories.length })}
                             </Text>
                         </View>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                             <TouchableOpacity onPress={() => { setAddingMemory(true); setNewMemoryText(""); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                <Text style={{ fontSize: 12, color: colors.primary, fontWeight: "600" }}>+ Add</Text>
+                                <Text style={{ fontSize: 12, color: colors.primary, fontWeight: "600" }}>{t.memAdd}</Text>
                             </TouchableOpacity>
                             {memories.length > 0 && (
                                 <TouchableOpacity onPress={handleClearMemories} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                    <Text style={{ fontSize: 12, color: colors.danger, fontWeight: "600" }}>Clear</Text>
+                                    <Text style={{ fontSize: 12, color: colors.danger, fontWeight: "600" }}>{t.clear}</Text>
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -5133,7 +5141,7 @@ function SettingsScreenContent() {
                                 value={newMemoryText}
                                 onChangeText={setNewMemoryText}
                                 autoFocus
-                                placeholder="E.g. I have anxiety around social situations"
+                                placeholder={t.memPlaceholder}
                                 placeholderTextColor={colors.textSecondary}
                                 multiline
                                 returnKeyType="default"
@@ -5149,10 +5157,10 @@ function SettingsScreenContent() {
                             )}
                             <View style={{ flexDirection: "row", gap: 10, justifyContent: "flex-end" }}>
                                 <TouchableOpacity onPress={() => setAddingMemory(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Cancel</Text>
+                                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.cancel}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity onPress={handleAddMemory} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                    <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Save</Text>
+                                    <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.save}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -5186,10 +5194,10 @@ function SettingsScreenContent() {
                                     )}
                                     <View style={{ flexDirection: "row", gap: 10, justifyContent: "flex-end" }}>
                                         <TouchableOpacity onPress={() => setEditingMemoryId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>Cancel</Text>
+                                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.cancel}</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity onPress={() => handleSaveEditMemory(m.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>Save</Text>
+                                            <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "600" }}>{t.save}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 </View>
@@ -5202,7 +5210,7 @@ function SettingsScreenContent() {
                                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                         style={{ marginRight: 8 }}
                                     >
-                                        <Text style={{ fontSize: 11, color: colors.primary }}>Edit</Text>
+                                        <Text style={{ fontSize: 11, color: colors.primary }}>{t.edit}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         onPress={() => handleRemoveMemory(m.id)}
@@ -5210,7 +5218,7 @@ function SettingsScreenContent() {
                                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >
                                         <Text style={{ fontSize: 11, color: deletingMemoryId === m.id ? colors.textSecondary : "rgba(248,113,113,0.8)" }}>
-                                            {deletingMemoryId === m.id ? "…" : "Forget"}
+                                            {deletingMemoryId === m.id ? "…" : t.forget}
                                         </Text>
                                     </TouchableOpacity>
                                 </View>
@@ -5237,7 +5245,7 @@ function SettingsScreenContent() {
                                 fontWeight: "500",
                             }}
                         >
-                            Teen Insights Mode
+                            {t.teenTitle}
                         </Text>
                         <Switch
                             value={teenMode}
@@ -5254,7 +5262,7 @@ function SettingsScreenContent() {
                             marginBottom: 4,
                         }}
                     >
-                        Shows age-appropriate reflections with peer-supportive language and enhanced safety filters.
+                        {t.teenDesc}
                     </Text>
                 </AppSurface>
 
@@ -5262,7 +5270,7 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16, opacity: childSafeModeGate.enabled ? 1 : 0.6 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                         <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>
-                            Child-safe Mode
+                            {t.childSafeTitle}
                         </Text>
                         <Switch
                             value={childSafeMode && childSafeModeGate.enabled}
@@ -5273,11 +5281,11 @@ function SettingsScreenContent() {
                         />
                     </View>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 4 }}>
-                        Applies strict content filters — removes adult themes, violence, and scary content from all reflections.
+                        {t.childSafeDesc}
                     </Text>
                     {!childSafeModeGate.enabled && (
                         <Text style={{ fontSize: 11, color: colors.warning, marginTop: 2 }}>
-                            {childSafeModeGate.reason ?? "Requires Family, EDU, or Enterprise plan."}
+                            {childSafeModeGate.reason ?? t.childSafeRequires}
                         </Text>
                     )}
                 </AppSurface>
@@ -5285,29 +5293,29 @@ function SettingsScreenContent() {
                 {/* Family Profiles — gated: Family plan */}
                 <AppSurface style={{ marginBottom: 16, opacity: multiProfileGate.enabled ? 1 : 0.6 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Family Profiles
+                        {t.familyProfilesTitle}
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 4 }}>
                         {multiProfileGate.enabled
-                            ? "Manage separate profiles for each family member. Coming soon — full profile switcher with per-profile history."
-                            : (multiProfileGate.reason ?? "Upgrade to the Family plan to create separate profiles for each family member.")}
+                            ? t.familyProfilesOn
+                            : (multiProfileGate.reason ?? t.familyProfilesUpgrade)}
                     </Text>
                 </AppSurface>
 
                 {/* NF-3: Family Snapshot card */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Family Snapshot
+                        {t.familySnapshotTitle}
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                        Share a private link showing your week&apos;s emotional tone with family. Encoded locally — nothing is sent to a server.
+                        {t.familySnapshotDesc}
                     </Text>
                     <TouchableOpacity
                         onPress={shareFamilySnapshot}
                         style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "rgba(16,185,129,0.35)", backgroundColor: "rgba(16,185,129,0.1)" }}
                     >
                         <Ionicons name="share-outline" size={15} color={colors.successSoft} />
-                        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.successSoft }}>Share my snapshot</Text>
+                        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.successSoft }}>{t.familySnapshotShare}</Text>
                     </TouchableOpacity>
                     {familySnapUrl && (
                         <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 8 }} numberOfLines={2}>
@@ -5327,29 +5335,29 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Feedback / Report Issue
+                        {t.feedbackTitle}
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                        Share feedback or report a bug — your message goes directly to the developer.
+                        {t.feedbackDesc}
                     </Text>
 
                     {/* Type selector */}
                     <View style={{ flexDirection: "row", marginBottom: 12, gap: 8 }}>
-                        {(["feedback", "bug"] as const).map((t) => (
+                        {(["feedback", "bug"] as const).map((kind) => (
                             <TouchableOpacity
-                                key={t}
-                                onPress={() => setFeedbackType(t)}
+                                key={kind}
+                                onPress={() => setFeedbackType(kind)}
                                 style={{
                                     paddingHorizontal: 14,
                                     paddingVertical: 9,
                                     borderRadius: 12,
                                     borderWidth: 1.5, minHeight: 40,
-                                    borderColor: feedbackType === t ? colors.primary : colors.border,
-                                    backgroundColor: feedbackType === t ? colors.primaryTint : "transparent",
+                                    borderColor: feedbackType === kind ? colors.primary : colors.border,
+                                    backgroundColor: feedbackType === kind ? colors.primaryTint : "transparent",
                                 }}
                             >
-                                <Text style={{ fontSize: 13, color: feedbackType === t ? colors.primary : colors.textSecondary, fontWeight: feedbackType === t ? "600" : "400" }}>
-                                    {t === "feedback" ? "Feedback" : "Bug Report"}
+                                <Text style={{ fontSize: 13, color: feedbackType === kind ? colors.primary : colors.textSecondary, fontWeight: feedbackType === kind ? "600" : "400" }}>
+                                    {kind === "feedback" ? t.feedbackTypeFeedback : t.feedbackTypeBug}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -5358,7 +5366,7 @@ function SettingsScreenContent() {
                     <TextInput
                         value={feedbackText}
                         onChangeText={(v) => { setFeedbackText(v); setFeedbackStatus(null); }}
-                        placeholder={feedbackType === "bug" ? "Describe the bug — what happened, what you expected, steps to reproduce…" : "What's on your mind? Suggestions, thoughts, anything…"}
+                        placeholder={feedbackType === "bug" ? t.feedbackBugPlaceholder : t.feedbackPlaceholder}
                         placeholderTextColor={colors.textSecondary}
                         multiline
                         returnKeyType="default"
@@ -5392,7 +5400,7 @@ function SettingsScreenContent() {
                         }}
                     >
                         <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primary }}>
-                            Open Email
+                            {t.feedbackOpenEmail}
                         </Text>
                     </TouchableOpacity>
 
@@ -5407,8 +5415,8 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Feature discovery cards</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Cards that introduce Trends, Offline mode, Companion, and more</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.discoveryTitle}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.discoveryDesc}</Text>
                         </View>
                         <Switch
                             value={discoveryCardsShow}
@@ -5417,12 +5425,12 @@ function SettingsScreenContent() {
                             thumbColor="#ffffff"
                         />
                     </View>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>Already dismissed a card? Reset to see them again.</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>{t.discoveryResetHint}</Text>
                     <TouchableOpacity
                         onPress={handleDiscoveryReset}
                         style={{ alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
                     >
-                        <Text style={{ fontSize: 13, fontWeight: "500", color: colors.textPrimary }}>Reset discovery cards</Text>
+                        <Text style={{ fontSize: 13, fontWeight: "500", color: colors.textPrimary }}>{t.discoveryReset}</Text>
                     </TouchableOpacity>
                     {discoveryResetMsg && (
                         <Text style={{ fontSize: 12, color: colors.primary, marginTop: 8 }}>{discoveryResetMsg}</Text>
@@ -5433,8 +5441,8 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Show message timestamps</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Display time sent on each chat bubble</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.timestampsTitle}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.timestampsDesc}</Text>
                         </View>
                         <Switch
                             value={showChatTimestamps}
@@ -5449,8 +5457,8 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Companion reactions</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Your companion reacts to your messages with mood-relevant emoji ❤️ 🌟 🤗</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.reactionsCompanionTitle}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.reactionsCompanionDesc}</Text>
                         </View>
                         <Switch
                             value={companionReactionsEnabled}
@@ -5467,12 +5475,12 @@ function SettingsScreenContent() {
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
                             <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{nextStepStrings("en").setting}</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>One small suggestion and two questions you could ask next, under the newest reply.</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.nextStepDesc}</Text>
                         </View>
                         <Switch
                             value={nextStepOn}
                             onValueChange={(v) => { setNextStepOn(v); void setNextStepEnabled(v); }}
-                            accessibilityLabel="Suggest a next step under replies"
+                            accessibilityLabel={t.nextStepA11y}
                             trackColor={{ false: colors.border, true: colors.primary }}
                             thumbColor="#ffffff"
                         />
@@ -5485,13 +5493,13 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Show Connect</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Adds the Connect tab — for booking a session with a human wellness companion. Off by default.</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.showConnect}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.showConnectDesc}</Text>
                         </View>
                         <Switch
                             value={!!showConnect}
                             onValueChange={setShowConnect}
-                            accessibilityLabel="Show Connect"
+                            accessibilityLabel={t.showConnect}
                             trackColor={{ false: colors.border, true: colors.primary }}
                             thumbColor="#ffffff"
                         />
@@ -5503,8 +5511,8 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Show sync status</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Show reply source on messages</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.syncBadgeTitle}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.syncBadgeDesc}</Text>
                         </View>
                         <Switch
                             value={showSyncBadge}
@@ -5519,8 +5527,8 @@ function SettingsScreenContent() {
                 <AppSurface style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                         <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>Feature tips</Text>
-                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>Show one feature tip per hour in the Trends tab to discover what Imotara can do</Text>
+                            <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500" }}>{t.featureTipsTitle}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{t.featureTipsDesc}</Text>
                         </View>
                         <Switch
                             value={featureTipsEnabled}
@@ -5533,8 +5541,8 @@ function SettingsScreenContent() {
 
                 {/* M-2: Auto-cleanup history */}
                 <AppSurface style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>Auto-delete old history</Text>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>Automatically remove emotion records older than:</Text>
+                    <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>{t.autoDeleteHistoryTitle}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>{t.autoDeleteHistoryDesc}</Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                         {AUTO_CLEANUP_OPTIONS.map((d) => (
                             <TouchableOpacity
@@ -5547,7 +5555,7 @@ function SettingsScreenContent() {
                                 }}
                             >
                                 <Text style={{ fontSize: 12, color: autoCleanupDays === d ? colors.primary : colors.textSecondary }}>
-                                    {d === 0 ? "Never" : `${d} days`}
+                                    {d === 0 ? t.never : fmt(t.daysN, { n: d })}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -5556,8 +5564,8 @@ function SettingsScreenContent() {
 
                 {/* S-6: Chat thread auto-cleanup */}
                 <AppSurface style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>Auto-delete old chat threads</Text>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>Automatically remove chat threads older than:</Text>
+                    <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>{t.autoDeleteChatsTitle}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>{t.autoDeleteChatsDesc}</Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                         {(CHAT_CLEANUP_OPTIONS as readonly number[]).map((d) => (
                             <TouchableOpacity
@@ -5570,7 +5578,7 @@ function SettingsScreenContent() {
                                 }}
                             >
                                 <Text style={{ fontSize: 12, color: chatCleanupDays === d ? colors.primary : colors.textSecondary }}>
-                                    {d === 0 ? "Never" : `${d} days`}
+                                    {d === 0 ? t.never : fmt(t.daysN, { n: d })}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -5579,13 +5587,13 @@ function SettingsScreenContent() {
 
                 {/* O-2: Restart onboarding */}
                 <AppSurface style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>Restart onboarding</Text>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>Show the onboarding walkthrough again next time you open Imotara. Your data is not affected.</Text>
+                    <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>{t.restartOnboarding}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>{t.restartOnboardingDesc}</Text>
                     <TouchableOpacity
                         onPress={handleRestartOnboarding}
                         style={{ alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
                     >
-                        <Text style={{ fontSize: 13, fontWeight: "500", color: colors.textPrimary }}>Restart onboarding</Text>
+                        <Text style={{ fontSize: 13, fontWeight: "500", color: colors.textPrimary }}>{t.restartOnboarding}</Text>
                     </TouchableOpacity>
                     {onboardingResetMsg && (
                         <Text style={{ fontSize: 12, color: colors.primary, marginTop: 8 }}>{onboardingResetMsg}</Text>
@@ -5596,15 +5604,15 @@ function SettingsScreenContent() {
                 {/* M-3: Online status poll interval */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Connectivity check interval
+                        {t.connectivityTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        How often the app checks for an active connection. Lower = faster detection, higher = less battery use.
+                        {t.connectivityDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
                         {(STATUS_POLL_OPTIONS as readonly number[]).map((secs) => {
                             const active = statusPollInterval === secs;
-                            const label = secs < 60 ? `${secs}s` : "60s";
+                            const label = fmt(t.secondsShort, { n: secs < 60 ? secs : 60 });
                             return (
                                 <TouchableOpacity
                                     key={secs}
@@ -5625,10 +5633,10 @@ function SettingsScreenContent() {
                 {/* M-6: API timeout */}
                 <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "500", marginBottom: 4 }}>
-                        Response timeout
+                        {t.timeoutTitle}
                     </Text>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
-                        How long to wait for a cloud response before falling back to on-device mode
+                        {t.timeoutDesc}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 10 }}>
                         {(API_TIMEOUT_OPTIONS as readonly number[]).map((secs) => {
@@ -5643,7 +5651,7 @@ function SettingsScreenContent() {
                                         backgroundColor: active ? colors.primaryTint : "transparent",
                                     }}
                                 >
-                                    <Text style={{ fontSize: 13, color: active ? colors.primary : colors.textSecondary, fontWeight: active ? "700" : "400" }}>{secs}s</Text>
+                                    <Text style={{ fontSize: 13, color: active ? colors.primary : colors.textSecondary, fontWeight: active ? "700" : "400" }}>{fmt(t.secondsShort, { n: secs })}</Text>
                                 </TouchableOpacity>
                             );
                         })}
@@ -5660,10 +5668,10 @@ function SettingsScreenContent() {
                             fontWeight: "500",
                         }}
                     >
-                        Delete Account
+                        {t.deleteAccount}
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 14, lineHeight: 19 }}>
-                        Permanently deletes all your conversations, memories, and settings from this device and our servers. This action cannot be undone.
+                        {t.deleteAccountDesc}
                     </Text>
                     <TouchableOpacity
                         onPress={handleDeleteAccount}
@@ -5680,7 +5688,7 @@ function SettingsScreenContent() {
                         }}
                     >
                         <Text style={{ fontSize: 13, fontWeight: "600", color: colors.danger }}>
-                            {isDeletingAccount ? "Deleting…" : "Delete My Account"}
+                            {isDeletingAccount ? t.deleting : t.deleteMyAccount}
                         </Text>
                     </TouchableOpacity>
                 </AppSurface>
@@ -5697,14 +5705,14 @@ function SettingsScreenContent() {
                             (Constants as any)?.expoConfig?.android?.versionCode ??
                             "—";
                         const rows = [
-                            { label: "Version", value: `v${version}` },
-                            { label: "Build", value: `${build}` },
+                            { label: t.appVersion, value: `v${version}` },
+                            { label: t.appBuild, value: `${build}` },
                             // 🔴 The operating entity, visible IN THE APP — not decoration.
                             // BillDesk rejected the Google Play PA-CB application on
                             // 2026-09-21 for "Mobile Application(s) has a missing/incomplete
                             // legal name of the applicant company". The store listing was
                             // fixed too, but a reviewer may open the app instead.
-                            { label: "Operated by", value: BUSINESS.legalName },
+                            { label: t.appOperatedBy, value: BUSINESS.legalName },
                         ];
                         return (
                             <>
@@ -5716,7 +5724,7 @@ function SettingsScreenContent() {
                                         marginBottom: 10,
                                     }}
                                 >
-                                    App Info
+                                    {t.appInfoTitle}
                                 </Text>
                                 {rows.map(({ label, value }) => (
                                     <View
@@ -5800,17 +5808,17 @@ function SettingsScreenContent() {
                         <AppSurface style={{ marginHorizontal: 16, marginBottom: 24 }}>
                             <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 }}>
                                 <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
-                                <Text style={{ fontSize: 15, fontWeight: "700", color: colors.textPrimary }}>Admin Tools</Text>
+                                <Text style={{ fontSize: 15, fontWeight: "700", color: colors.textPrimary }}>{t.adminTitle}</Text>
                                 <View style={{ marginLeft: "auto", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.primaryTint, borderWidth: 1, borderColor: colors.primaryBorder }}>
                                     <Text style={{ fontSize: 10, fontWeight: "700", color: colors.primary, textTransform: "uppercase", letterSpacing: 0.5 }}>{prettyTier(licenseTier)}</Text>
                                 </View>
                             </View>
                             <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 14, lineHeight: 18 }}>
-                                Full admin controls — user management, license audits, payments — are available on the Imotara web admin panel.
+                                {t.adminDesc}
                             </Text>
                             {[
-                                { label: "Account tier", value: prettyTier(licenseTier) },
-                                { label: "Messages stored", value: String(messageCount) },
+                                { label: t.adminAccountTier, value: prettyTier(licenseTier) },
+                                { label: t.adminMessagesStored, value: String(messageCount) },
                             ].map(({ label, value }) => (
                                 <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderTopWidth: 0.5, borderTopColor: colors.border }}>
                                     <Text style={{ fontSize: 13, color: colors.textSecondary }}>{label}</Text>
@@ -5821,10 +5829,10 @@ function SettingsScreenContent() {
                                 onPress={() => WebBrowser.openBrowserAsync(adminUrl)}
                                 style={{ marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingVertical: 11, borderRadius: 12, backgroundColor: colors.primary }}
                                 accessibilityRole="link"
-                                accessibilityLabel="Open web admin panel"
+                                accessibilityLabel={t.adminOpenA11y}
                             >
                                 <Ionicons name="open-outline" size={15} color="#fff" />
-                                <Text style={{ fontSize: 14, fontWeight: "700", color: "#fff" }}>Open Web Admin Panel</Text>
+                                <Text style={{ fontSize: 14, fontWeight: "700", color: "#fff" }}>{t.adminOpen}</Text>
                             </TouchableOpacity>
                         </AppSurface>
                     );

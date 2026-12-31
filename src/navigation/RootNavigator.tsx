@@ -20,6 +20,10 @@ import { TopBarContext } from "./topBarModel";
 import { useStarsAllowed } from "../screens/stars/useStarsAllowed";
 import YogaScreen from "../screens/yoga/YogaScreen";
 import { useYogaAllowed } from "../screens/yoga/useYogaAllowed";
+import StoriesScreen from "../screens/stories/StoriesScreen";
+import { useStoriesAllowed } from "../screens/stories/useStoriesAllowed";
+import { menuStrings } from "./menuStrings";
+import { topBarStrings } from "./topBarStrings";
 import ConnectScreen from "../screens/connect/ConnectScreen";
 // lifecycle hook + history store
 import { useAppLifecycle } from "../hooks/useAppLifecycle";
@@ -140,6 +144,7 @@ const linking = {
             Trends: "trends",
             Settings: "settings",
             Connect: "connect",
+            Stories: "stories", // #364: the website has /stories too
             Yoga: "yoga", // #358: the website has /yoga too (imotara://yoga · www.imotara.com/open/yoga)
         },
     },
@@ -176,6 +181,9 @@ export default function RootNavigator() {
     const { accessToken: starsAccess, anonymousAccessToken: starsGuest } = useAuth() as any;
     const starsAllowed = useStarsAllowed(starsToken(starsAccess ?? null, starsGuest ?? null));
     const yogaAllowed = useYogaAllowed();
+    const storiesAllowed = useStoriesAllowed();
+    // #364: tab titles (TV bottom bar) follow the one Imotara language, same words as the website menu.
+    const m = menuStrings(toneContext?.user?.preferredLang);
     // #354: phones use the top bar; TV keeps its bottom bar exactly as before.
     const phoneTopBar = !Platform.isTV;
     const { accessToken } = useAuth();
@@ -358,7 +366,7 @@ export default function RootNavigator() {
                     // #354 (owner 28 Dec 2026, design C): phones — no bottom bar; ☰ · Chat | Stars · person at the top.
                     tabBar={phoneTopBar ? (p) => (
                         <TopSwitchBar {...p} colors={colors} isDark={isDark} starsAllowed={starsAllowed}
-                            showConnect={!!showConnect} trendsBadge={trendsBadge} showYoga={yogaAllowed} />
+                            showConnect={!!showConnect} trendsBadge={trendsBadge} showYoga={yogaAllowed} showStories={storiesAllowed} />
                     ) : undefined}
                     screenOptions={({ route }) => ({
                         ...(phoneTopBar ? { tabBarPosition: "top" as const, headerStatusBarHeight: 0 } : {}),
@@ -368,7 +376,7 @@ export default function RootNavigator() {
                             backgroundColor: colors.surfaceSoft, paddingLeft: insets.left, paddingRight: insets.right,
                             // #354: no bottom bar on phones any more ⇒ keep these clear of the home indicator / nav bar.
                             // (Chat and Connect handle the bottom edge themselves.)
-                            ...(phoneTopBar && ["History", "Trends", "Settings", "Stars", "Yoga"].includes(route.name) ? { paddingBottom: insets.bottom } : {}),
+                            ...(phoneTopBar && ["History", "Trends", "Settings", "Stars", "Yoga", "Stories"].includes(route.name) ? { paddingBottom: insets.bottom } : {}),
                         },
                         headerStyle: {
                             backgroundColor: colors.background,
@@ -419,6 +427,8 @@ export default function RootNavigator() {
                                 iconName = focused ? "sparkles" : "sparkles-outline";
                             } else if (route.name === "Yoga") {
                                 iconName = focused ? "leaf" : "leaf-outline";
+                            } else if (route.name === "Stories") {
+                                iconName = focused ? "book" : "book-outline";
                             } else if (route.name === "Connect") {
                                 iconName = focused ? "people" : "people-outline";
                             } else {
@@ -434,18 +444,18 @@ export default function RootNavigator() {
                     <Tab.Screen
                         name="Chat"
                         component={ChatScreen}
-                        options={{ headerShown: false, title: "Chat" }}
+                        options={{ headerShown: false, title: m.chat }}
                     />
                     <Tab.Screen
                         name="History"
                         component={HistoryScreen}
-                        options={{ title: "History" }}
+                        options={{ title: m.history }}
                     />
                     <Tab.Screen
                         name="Trends"
                         component={TrendsScreen}
                         options={{
-                            title: "Trends",
+                            title: topBarStrings(toneContext?.user?.preferredLang).trends,
                             tabBarBadge: trendsBadge > 0 ? trendsBadge : undefined,
                             tabBarBadgeStyle: { backgroundColor: colors.primary, color: "#fff", fontSize: 10, minWidth: 16, height: 16 },
                         }}
@@ -456,7 +466,7 @@ export default function RootNavigator() {
                         component={StarsScreen}
                         options={{
                             headerShown: false,
-                            title: "Stars",
+                            title: m.starsShort,
                             ...(starsAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
                         }}
                     />
@@ -467,8 +477,19 @@ export default function RootNavigator() {
                         component={YogaScreen}
                         options={{
                             headerShown: false,
-                            title: "Yoga",
+                            title: m.yoga,
                             ...(Platform.isTV && yogaAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
+                        }}
+                    />
+                    {/* #364 (owner 31 Dec 2026): Stories, same as the website — phones reach it from the ☰ menu;
+                        on TV it is a tab after Yoga, when the website's Stories switch is on. */}
+                    <Tab.Screen
+                        name="Stories"
+                        component={StoriesScreen}
+                        options={{
+                            headerShown: false,
+                            title: m.stories,
+                            ...(Platform.isTV && storiesAllowed ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
                         }}
                     />
                     <Tab.Screen
@@ -479,14 +500,14 @@ export default function RootNavigator() {
                         // and imotara://connect links still open it — only the tab button is hidden.
                         options={{
                             headerShown: false,
-                            title: "Connect",
+                            title: m.connect,
                             ...(showConnect ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
                         }}
                     />
                     <Tab.Screen
                         name="Settings"
                         component={SettingsScreen}
-                        options={{ title: "Settings" }}
+                        options={{ title: m.settings }}
                     />
                 </Tab.Navigator>
             </NavigationContainer>

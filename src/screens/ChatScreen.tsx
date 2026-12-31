@@ -2035,6 +2035,8 @@ export default function ChatScreen() {
       openMenu: () => setShowHeaderMenu(true),
       openCompanion: () => setCompanionPanelVisible(true),
       openUpgrade: () => setShowUpgradeSheet(true),
+      // #364: the ☰ "Breathing" tile opens the chat's breathing exercise (as the website's ☰ does)
+      openBreathing: () => setBreathingVisible(true),
     });
   }, [phoneTopBar]);
 

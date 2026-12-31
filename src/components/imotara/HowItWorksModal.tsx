@@ -13,6 +13,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "../../theme/ThemeContext";
+import { useScreenText } from "../../lib/lang/screenText";
+import EN_SETTINGS from "../../lib/lang/screenText/settings/en.json";
 
 type Step = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -21,31 +23,32 @@ type Step = {
   body: string;
 };
 
-const STEPS: Step[] = [
+// #364: words from the Settings screen's file (lib/lang/screenText/settings/<lang>.json, "how…" keys).
+const stepsOf = (t: typeof EN_SETTINGS): Step[] => [
   {
     icon: "chatbubble-ellipses",
     iconColor: "rgba(129,140,248,1)",
-    title: "Just talk",
-    body: "Share what's on your mind — worries, stress, frustration, or simply how your day went. There is no right way to start. Imotara listens without judgment and responds with care.",
+    title: t.howStep1Title,
+    body: t.howStep1Body,
   },
   {
     icon: "cloud-outline",
     iconColor: "rgba(56,189,248,1)",
-    title: "Works everywhere",
-    body: "Imotara crafts thoughtful, personalised replies. If your connection drops, you still get a simpler reply — never a blank screen.",
+    title: t.howStep2Title,
+    body: t.howStep2Body,
   },
   {
     icon: "person-circle-outline",
     iconColor: "rgba(251,191,36,1)",
-    title: "Make it yours",
-    body: "Choose your companion's name, tone, and relationship style — close friend, calm companion, coach, or mentor. Adjust language and age tone in Settings anytime.",
+    title: t.howStep3Title,
+    body: t.howStep3Body,
   },
   {
     icon: "shield-checkmark-outline",
     iconColor: "rgba(52,211,153,1)",
-    title: "Your data, your control",
+    title: t.howStep4Title,
     // #94 (owner, 7 Nov 2026): replies use our servers by default (onboarding sets "cloud") — say so.
-    body: "Your history stays on your phone, and cloud backup is off unless you switch it on in Settings — free when you are signed in. To reply, your messages go to our service providers. Nothing is sold. You can export your history, or delete your account and everything in it, anytime in Settings.",
+    body: t.howStep4Body,
   },
 ];
 
@@ -57,6 +60,8 @@ type Props = {
 export function HowItWorksModal({ visible, onClose }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { t } = useScreenText("settings", EN_SETTINGS);
+  const STEPS = stepsOf(t);
 
   return (
     <Modal supportedOrientations={["portrait", "landscape"]}
@@ -79,12 +84,12 @@ export function HowItWorksModal({ visible, onClose }: Props) {
           }}
         >
           <Text style={{ fontSize: 17, fontWeight: "700", color: colors.textPrimary }}>
-            How to use Imotara
+            {t.howToUse}
           </Text>
           <TouchableOpacity
             onPress={onClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityLabel="Close"
+            accessibilityLabel={t.close}
             accessibilityRole="button"
           >
             <Ionicons name="close" size={22} color={colors.textSecondary} />
@@ -104,7 +109,7 @@ export function HowItWorksModal({ visible, onClose }: Props) {
               marginBottom: 24,
             }}
           >
-            Imotara is a quiet, private space for your emotions. Here is everything you need to get started.
+            {t.howIntro}
           </Text>
 
           {/* Steps */}
@@ -189,7 +194,7 @@ export function HowItWorksModal({ visible, onClose }: Props) {
                 textAlign: "center",
               }}
             >
-              You do not have to know what to say.{"\n"}Just start — Imotara meets you where you are.
+              {t.howFooter1}{"\n"}{t.howFooter2}
             </Text>
           </View>
         </ScrollView>

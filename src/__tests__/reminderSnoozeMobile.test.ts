@@ -1,4 +1,5 @@
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 jest.mock("@react-native-async-storage/async-storage", () => {
@@ -27,8 +28,8 @@ const strip = (s: string) =>
 const MOD = strip(fs.readFileSync(
     path.join(__dirname, "..", "notifications", "checkInReminder.ts"), "utf8"));
 const APP = strip(fs.readFileSync(path.join(__dirname, "..", "..", "App.tsx"), "utf8"));
-const SETTINGS = strip(fs.readFileSync(
-    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
+const SETTINGS = strip(withEnglishWords(fs.readFileSync(
+    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8")));
 
 describe("pausing the reminder on mobile", () => {
     beforeEach(async () => { await resumeCheckInReminder(); });

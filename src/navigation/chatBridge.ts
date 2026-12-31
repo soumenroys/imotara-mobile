@@ -3,7 +3,7 @@
 // while it is mounted, and reports how many tips wait (green dot on ⋯).
 import { useSyncExternalStore } from "react";
 
-type ChatActions = { openMenu?: () => void; openCompanion?: () => void; openUpgrade?: () => void };
+type ChatActions = { openMenu?: () => void; openCompanion?: () => void; openUpgrade?: () => void; openBreathing?: () => void };
 let actions: ChatActions = {};
 
 export function registerChatActions(a: ChatActions): () => void {
@@ -12,6 +12,7 @@ export function registerChatActions(a: ChatActions): () => void {
 }
 export function openChatMenu(): void { actions.openMenu?.(); }
 export function openChatCompanion(): void { actions.openCompanion?.(); }
+export function openChatBreathing(): boolean { if (!actions.openBreathing) return false; actions.openBreathing(); return true; }
 export function openChatUpgrade(): boolean { if (!actions.openUpgrade) return false; actions.openUpgrade(); return true; }
 
 let tips = 0;

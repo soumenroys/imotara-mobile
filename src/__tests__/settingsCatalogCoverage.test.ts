@@ -16,10 +16,11 @@
  * catalog <-> server, this one checks catalog <-> the actual screen.
  */
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
-const screenSrc = fs.readFileSync(
-    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8");
+const screenSrc = withEnglishWords(fs.readFileSync(
+    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
 const catalogSrc = fs.readFileSync(
     path.join(__dirname, "..", "data", "settingsCatalog.ts"), "utf8");
 

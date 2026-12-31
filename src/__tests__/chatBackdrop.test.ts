@@ -14,6 +14,7 @@
 // test that decides whether LUMINANCE_FACTOR is still safe.
 
 import { DARK, LIGHT } from "../theme/colors";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import {
     chatBackdrop, hasBackdrop, luminance,
     RELATIONSHIP_HUES, LUMINANCE_FACTOR, CHANNEL_SPREAD, type ChatRelationship,
@@ -193,8 +194,8 @@ describe("nothing changes unless it was asked for", () => {
     it("every relationship offered in Settings has an entry here", () => {
         const fs = require("fs") as typeof import("fs");
         const path = require("path") as typeof import("path");
-        const src = fs.readFileSync(
-            path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8");
+        const src = withEnglishWords(fs.readFileSync(
+            path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
         const start = src.indexOf('{ id: "prefer_not", label: "Prefer not to specify" }');
         expect(start).toBeGreaterThan(-1);
         const ids = [...src.slice(start, start + 900).matchAll(/\{ id: "([a-z_]+)", label:/g)].map((m) => m[1]);

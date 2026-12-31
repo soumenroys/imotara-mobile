@@ -7,13 +7,14 @@
 // the user to make an irreversible choice.
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const read = (rel: string) =>
     fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
 
 describe("alerts that must stay blocking", () => {
-    const settings = read("screens/SettingsScreen.tsx");
+    const settings = withEnglishWords(read("screens/SettingsScreen.tsx"));
     const trends = read("screens/TrendsScreen.tsx");
 
     it("keeps the remote-delete failure paths as modal alerts", () => {
@@ -29,13 +30,18 @@ describe("alerts that must stay blocking", () => {
     });
 
     it("keeps irreversible confirmations as modal alerts", () => {
-        expect(trends).toContain('appAlert("Delete entry?", "This cannot be undone.", [');
-        expect(trends).toContain('appAlert("Delete this letter?", "This cannot be undone.", [');
+        // #364: the words moved to screenText/trends/en.json; the calls must still be modal appAlerts.
+        expect(trends).toContain("appAlert(t.journalDeleteTitle, t.cannotUndo, [");
+        expect(trends).toContain("appAlert(t.futureDeleteTitle, t.cannotUndo, [");
+        const en = JSON.parse(read("lib/lang/screenText/trends/en.json"));
+        expect(en.journalDeleteTitle).toBe("Delete entry?");
+        expect(en.futureDeleteTitle).toBe("Delete this letter?");
+        expect(en.cannotUndo).toBe("This cannot be undone.");
     });
 });
 
 describe("informational failures are toasts, not alerts", () => {
-    const settings = read("screens/SettingsScreen.tsx");
+    const settings = withEnglishWords(read("screens/SettingsScreen.tsx"));
     const trends = read("screens/TrendsScreen.tsx");
 
     it.each([

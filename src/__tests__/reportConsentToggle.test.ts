@@ -17,10 +17,11 @@
  */
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const SETTINGS = () =>
-  fs.readFileSync(path.join(process.cwd(), "src/screens/SettingsScreen.tsx"), "utf8");
+  withEnglishWords(fs.readFileSync(path.join(process.cwd(), "src/screens/SettingsScreen.tsx"), "utf8"));
 
 /** Strip comments — the block's own explanation restates the promise. */
 const code = () =>

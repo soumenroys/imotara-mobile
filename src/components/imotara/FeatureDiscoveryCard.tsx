@@ -18,6 +18,9 @@ import {
   type FeatureTip,
   type TipCategory,
 } from "../../data/featureTips";
+import { useScreenText } from "../../lib/lang/screenText";
+// Only shown on Trends ⇒ its words live with the Trends screen (keys discover*).
+import EN_TRENDS from "../../lib/lang/screenText/trends/en.json";
 
 type Props = {
   onDismiss: () => void;
@@ -48,6 +51,7 @@ function getPalette(category: TipCategory, isDark: boolean): Palette {
 
 export default function FeatureDiscoveryCard({ onDismiss }: Props) {
   const { colors, isDark } = useTheme();
+  const { t: tx } = useScreenText("trends", EN_TRENDS);
   const [tip, setTip] = useState<FeatureTip | null>(null);
   const [index, setIndex] = useState(0);
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
@@ -139,7 +143,7 @@ export default function FeatureDiscoveryCard({ onDismiss }: Props) {
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
           <View style={{ backgroundColor: p.badge, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 3 }}>
             <Text style={{ fontSize: 11, fontWeight: "700", color: p.text, textTransform: "uppercase", letterSpacing: 0.6 }}>
-              ✦ Discover Imotara
+              {tx.discoverBadge}
             </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -184,7 +188,7 @@ export default function FeatureDiscoveryCard({ onDismiss }: Props) {
             }}
           >
             <Ionicons name="chevron-back" size={14} color={p.text} />
-            <Text style={{ fontSize: 13, color: p.text, fontWeight: "600" }}>Prev</Text>
+            <Text style={{ fontSize: 13, color: p.text, fontWeight: "600" }}>{tx.discoverPrev}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={goNext}
@@ -195,7 +199,7 @@ export default function FeatureDiscoveryCard({ onDismiss }: Props) {
               borderRadius: 99, backgroundColor: p.badge,
             }}
           >
-            <Text style={{ fontSize: 13, color: p.text, fontWeight: "600" }}>Next tip</Text>
+            <Text style={{ fontSize: 13, color: p.text, fontWeight: "600" }}>{tx.discoverNext}</Text>
             <Ionicons name="chevron-forward" size={14} color={p.text} />
           </TouchableOpacity>
         </View>

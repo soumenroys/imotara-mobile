@@ -18,7 +18,10 @@ describe("#267 B sync dot with cloud backup off", () => {
   it("History shows the backup-off line instead of the countdown", () => {
     const h = read("screens/HistoryScreen.tsx");
     expect(h).toContain("{!cloudBackupOn ? (");
-    expect(h).toContain("Cloud backup is off — your chats stay on this phone.");
+    // #364: the words live in the History en.json; the backup-off branch shows that key.
+    const i = h.indexOf("{!cloudBackupOn ? (");
+    expect(h.slice(i, i + 300)).toContain("{t.backupOffNote}");
+    expect(read("lib/lang/screenText/history/en.json")).toContain("Cloud backup is off — your chats stay on this phone.");
   });
 });
 

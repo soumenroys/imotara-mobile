@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect } from "@jest/globals";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import fs from "fs";
 import path from "path";
 
@@ -68,17 +69,17 @@ describe("🔴 the quota is explained, not silently absorbed", () => {
 
 describe("🔴 which account am I on?", () => {
   it("Settings shows the signed-in email", () => {
-    const s = read(SETTINGS);
+    const s = withEnglishWords(read(SETTINGS));
     expect(s).toMatch(/Signed in as/);
     expect(s).toMatch(/\{user\.email\}/);
   });
 
   it("…and says so plainly when NOT signed in", () => {
     // The state that caused the confusion. Silence is what made it hard.
-    expect(read(SETTINGS)).toMatch(/Not signed in — this device only/);
+    expect(withEnglishWords(read(SETTINGS))).toMatch(/Not signed in — this device only/);
   });
 
   it("it reads `user` from the auth context", () => {
-    expect(read(SETTINGS)).toMatch(/const \{ accessToken, signOut, signInWithGoogle, user \} = useAuth\(\);/);
+    expect(withEnglishWords(read(SETTINGS))).toMatch(/const \{ accessToken, signOut, signInWithGoogle, user \} = useAuth\(\);/);
   });
 });

@@ -9,12 +9,13 @@
 // title literally appears in the screen.
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const SRC = path.join(__dirname, "..", "screens", "SettingsScreen.tsx");
 const CATALOG = path.join(__dirname, "..", "data", "settingsCatalog.ts");
 
-const screen = fs.readFileSync(SRC, "utf8");
+const screen = withEnglishWords(fs.readFileSync(SRC, "utf8"));
 const lines = screen.split("\n");
 const catalogSrc = fs.readFileSync(CATALOG, "utf8");
 

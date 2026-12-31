@@ -15,6 +15,7 @@
  * `licensingTermsMatchWeb.test.ts` and `pricingCatalog.test.ts`.
  */
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 import { BUSINESS, formattedAddress } from "../config/businessIdentity";
 
@@ -47,7 +48,7 @@ describe("the legal entity constant matches the web repo", () => {
 });
 
 describe("the app actually shows it", () => {
-    const src = read(SETTINGS);
+    const src = withEnglishWords(read(SETTINGS));
 
     it("the fixture is real", () => {
         expect(src.length).toBeGreaterThan(1000);

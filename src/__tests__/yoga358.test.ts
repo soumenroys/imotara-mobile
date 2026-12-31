@@ -17,7 +17,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { yogaPageUrl, parseYogaEvent } from "../screens/yoga/YogaScreen";
 import { isYogaOnReply, yogaMenuPossible } from "../screens/yoga/useYogaAllowed";
-import { menuEntries } from "../navigation/topBarModel";
+import { exploreTiles, menuEntries } from "../navigation/topBarModel";
 import { topBarStrings } from "../navigation/topBarStrings";
 
 const read = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
@@ -64,11 +64,12 @@ describe("the Yoga page", () => {
 });
 
 describe("the ☰ row", () => {
-    it("sits after Trends only when on", () => {
-        const off = menuEntries({ showConnect: false, trendsBadge: 0 }).map((e) => e.route);
-        expect(off).not.toContain("Yoga");
-        const on = menuEntries({ showConnect: false, trendsBadge: 0, showYoga: true }).map((e) => e.route);
-        expect(on).toEqual(["History", "Trends", "Yoga", "Settings"]);
+    it("is an Explore tile (#364 design A) only when on", () => {
+        const off = exploreTiles({ starsAllowed: false, showConnect: false }).map((e) => e.key);
+        expect(off).not.toContain("yoga");
+        const on = exploreTiles({ starsAllowed: false, showConnect: false, showYoga: true }).map((e) => e.route);
+        expect(on).toContain("Yoga");
+        expect(menuEntries({ trendsBadge: 0 }).map((e) => e.route)).toEqual(["History", "Trends", "Settings"]);
     });
     it("has its own label in all 22 languages", () => {
         for (const l of LANGS) {

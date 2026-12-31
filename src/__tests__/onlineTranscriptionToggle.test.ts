@@ -9,12 +9,13 @@
 // be honest that turning it off turns voice input off too.
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const hook = fs.readFileSync(
     path.join(__dirname, "..", "hooks", "useVoiceInput.ts"), "utf8");
-const settings = fs.readFileSync(
-    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8");
+const settings = withEnglishWords(fs.readFileSync(
+    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
 const pkg = JSON.parse(fs.readFileSync(
     path.join(__dirname, "..", "..", "package.json"), "utf8"));
 

@@ -7,11 +7,13 @@
 // This derives the picker's real list from the screen and checks both.
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 import { RELATIONSHIP_HUES } from "../theme/chatBackdrop";
+import EN_SETTINGS from "../lib/lang/screenText/settings/en.json";
 
-const src = fs.readFileSync(
-    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8");
+const src = withEnglishWords(fs.readFileSync(
+    path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
 
 /** The chips the relationship picker actually renders. */
 const picker = (() => {
@@ -23,14 +25,14 @@ const picker = (() => {
         .map((m) => ({ id: m[1], label: m[2] }));
 })();
 
-/** The RELATIONSHIP_LABELS map the chat-backdrop row reads. */
+/** The RELATIONSHIP_LABELS map the chat-backdrop row reads (#364: it names words in settings/en.json). */
 const labels = (() => {
-    const start = src.indexOf("const RELATIONSHIP_LABELS: Record<string, string> = {");
+    const start = src.indexOf("const RELATIONSHIP_LABELS: Record<string, SettingsWord> = {");
     expect(start).toBeGreaterThan(-1);
     const end = src.indexOf("};", start);
     return Object.fromEntries(
         [...src.slice(start, end).matchAll(/^\s{4}([a-z_]+): "([^"]+)",$/gm)]
-            .map((m) => [m[1], m[2]]));
+            .map((m) => [m[1], (EN_SETTINGS as Record<string, string>)[m[2]]]));
 })();
 
 describe("relationship options stay in step", () => {

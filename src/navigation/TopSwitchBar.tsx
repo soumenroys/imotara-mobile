@@ -6,7 +6,7 @@
 // It is the tab navigator's own tabBar (tabBarPosition "top"), so every screen stays registered and
 // every existing navigate("History") etc. keeps working. TV keeps its old bottom bar (unchanged).
 import React, { useState } from "react";
-import { Modal, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,9 +18,11 @@ import { useHistoryStore } from "../state/HistoryContext";
 import { useSettings } from "../state/SettingsContext";
 import { prettyTier } from "../licensing/featureGates";
 import { accountName, initialOf, providerName, tierTag, topBarStrings } from "./topBarStrings";
-import { openChatCompanion, openChatMenu, openChatUpgrade, useChatTipsWaiting } from "./chatBridge";
+import { openChatBreathing, openChatCompanion, openChatMenu, openChatUpgrade, useChatTipsWaiting } from "./chatBridge";
+import { IMOTARA_LANGS, menuStrings, nativeName } from "./menuStrings";
+import { langSheetStrings } from "./langSheetStrings";
 
-import { TOP_BAR_HEIGHT, menuEntries, switchEntries } from "./topBarModel";
+import { TOP_BAR_HEIGHT, exploreTiles, menuEntries, switchEntries, type ExploreTile } from "./topBarModel";
 
 type Colors = { background: string; surfaceSoft: string; border: string; primary: string; textPrimary: string; textSecondary: string };
 
@@ -39,24 +41,46 @@ function Avatar({ letter, paid, size }: { letter: string; paid: boolean; size: n
 }
 
 export default function TopSwitchBar({
-    state, navigation, colors, isDark, starsAllowed, showConnect, trendsBadge, showYoga = false,
-}: BottomTabBarProps & { colors: Colors; isDark: boolean; starsAllowed: boolean; showConnect: boolean; trendsBadge: number; showYoga?: boolean }) {
+    state, navigation, colors, isDark, starsAllowed, showConnect, trendsBadge, showYoga = false, showStories = false,
+}: BottomTabBarProps & { colors: Colors; isDark: boolean; starsAllowed: boolean; showConnect: boolean; trendsBadge: number; showYoga?: boolean; showStories?: boolean }) {
     const insets = useSafeAreaInsets();
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const narrow = width < 380;
     const [menuOpen, setMenuOpen] = useState(false);
     const [cardOpen, setCardOpen] = useState(false);
+    const [langOpen, setLangOpen] = useState(false);
     const { user, signOut, signInWithGoogle, signInWithApple, appleSignInAvailable } = useAuth() as any;
     const { displayLicenseTier } = useHistoryStore() as any;
-    const { toneContext, licenseExpiresAt } = useSettings() as any;
+    const { toneContext, setToneContext, licenseExpiresAt } = useSettings() as any;
     const tipsWaiting = useChatTipsWaiting();
     const lang = toneContext?.user?.preferredLang;
     const t = topBarStrings(lang);
+    // #364 (owner 31 Dec 2026, design A = the website): menu words + the 🌐 row's words, 22 languages.
+    const m = menuStrings(lang);
+    const ls = langSheetStrings(lang);
+    const chosenLang = String(lang ?? "auto");
+    const langLabel = chosenLang === "auto" ? "Auto" : nativeName(chosenLang);
     const companionName = String(toneContext?.companion?.name ?? "").trim() || "Imotara";
     const current = state.routes[state.index]?.name;
     const go = (route: string) => { setMenuOpen(false); setCardOpen(false); if (route !== current) navigation.navigate(route as never); };
-    const entries = menuEntries({ showConnect, trendsBadge, t, showYoga });
-    const menuActive = entries.some((e) => e.route === current);
+    const entries = menuEntries({ trendsBadge, t, m });
+    const tiles = exploreTiles({ starsAllowed, showYoga, showStories, showConnect, m });
+    const menuActive = entries.some((e) => e.route === current) || ["Yoga", "Stories", "Connect"].includes(String(current));
+    const pickLang = (code: string) => {
+        setLangOpen(false);
+        if (code === chosenLang) return;
+        // the ONE Imotara language (#362): chat replies, voice, menus, Stars, Yoga, Stories all follow
+        setToneContext?.({ ...(toneContext || {}), user: { ...(toneContext?.user || {}), preferredLang: code } });
+    };
+    const openTile = (tile: ExploreTile) => {
+        if (tile.key !== "breathing") { go(tile.route); return; }
+        setMenuOpen(false);
+        if (current !== "Chat") navigation.navigate("Chat" as never);
+        setTimeout(() => { openChatBreathing(); }, current === "Chat" ? 0 : 350);
+    };
+    const sectionHead = (label: string, testID?: string) => (
+        <Text testID={testID} style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: colors.textSecondary }}>{label}</Text>
+    );
     const iconBtn = { width: 40, height: 40, borderRadius: 20, alignItems: "center" as const, justifyContent: "center" as const };
     const signedIn = !!user;
     const name = accountName(user);
@@ -100,7 +124,7 @@ export default function TopSwitchBar({
                 <View accessibilityRole="tablist" style={{ flexShrink: 1, flexDirection: "row", padding: 3, borderRadius: 999, backgroundColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)" }}>
                     {/* Stars stays MOUNTED (hidden) until allowed: adding a new view to the bar while the person is
                         typing closed the Android keyboard (the first letter makes the guest ⇒ Stars appears). */}
-                    {switchEntries(true, companionName).map((e) => {
+                    {switchEntries(true, companionName, m.starsShort).map((e) => {
                         const on = current === e.route;
                         const hidden = e.route === "Stars" && !starsAllowed;
                         // Tapping the Imotara pill while already in the chat opens the companion panel (as the old title did).
@@ -149,7 +173,8 @@ export default function TopSwitchBar({
             {/* ☰ — mock-up: "Plan: Free · Upgrade ›" on top, then History · Trends · Connect (when on) · Settings & account */}
             <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)} supportedOrientations={["portrait", "landscape"]}>
                 <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu">
-                    <Pressable onPress={() => {}} style={{ marginTop: insets.top + TOP_BAR_HEIGHT, marginLeft: insets.left + 10, width: 260, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: cardBg, paddingVertical: 6 }}>
+                    <Pressable onPress={() => {}} testID="topbar-menu-panel" style={{ marginTop: insets.top + TOP_BAR_HEIGHT, marginLeft: insets.left + 10, width: Math.min(312, width - 20), maxHeight: height - insets.top - insets.bottom - TOP_BAR_HEIGHT - 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: cardBg, overflow: "hidden" }}>
+                        <ScrollView contentContainerStyle={{ paddingVertical: 6 }} bounces={false}>
                         <View testID="topbar-menu-plan" style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
                             <Text style={{ fontSize: 15, color: colors.textSecondary }}>{t.plan}:</Text>
                             <Text style={{ fontSize: 15, fontWeight: "700", color: paid ? GOLD : colors.textPrimary }}>{paid ? `★ ${planName}` : planName}</Text>
@@ -159,12 +184,37 @@ export default function TopSwitchBar({
                                 </Pressable>
                             ) : null}
                         </View>
+                        {/* #362/#364: the language first — one change here changes all of Imotara */}
+                        <Pressable onPress={() => setLangOpen(true)} testID="topbar-menu-language" accessibilityRole="button" accessibilityLabel={`${ls.language}: ${langLabel}`}
+                            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 10, marginTop: 10, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: isDark ? "rgba(139,92,246,0.45)" : "rgba(109,40,217,0.35)", backgroundColor: pressed ? (isDark ? "rgba(139,92,246,0.18)" : "rgba(109,40,217,0.08)") : (isDark ? "rgba(139,92,246,0.10)" : "rgba(109,40,217,0.04)") })}>
+                            <Text style={{ fontSize: 17 }}>🌐</Text>
+                            <Text style={{ flex: 1, fontSize: 15, fontWeight: "600", color: colors.textPrimary }}>{ls.language}</Text>
+                            <Text testID="topbar-menu-language-value" style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#ddd6fe" : "#6d28d9" }}>{langLabel} ▾</Text>
+                        </Pressable>
+                        {sectionHead(m.explore, "topbar-menu-explore")}
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8, gap: 6 }}>
+                            {tiles.map((tile) => {
+                                const on = tile.key !== "breathing" && tile.key !== "chat" && current === tile.route;
+                                return (
+                                    <Pressable key={tile.key} onPress={() => openTile(tile)} accessibilityRole="button" accessibilityLabel={tile.label}
+                                        testID={`topbar-tile-${tile.key}`}
+                                        style={({ pressed }) => ({ width: "31.5%", minHeight: 74, alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 12, borderWidth: 1, borderColor: on ? "rgba(139,92,246,0.6)" : colors.border, backgroundColor: on ? "rgba(139,92,246,0.15)" : pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                                        <Ionicons name={tile.icon} size={22} color={on ? colors.primary : colors.textPrimary} />
+                                        <Text numberOfLines={2} style={{ textAlign: "center", fontSize: 12, lineHeight: 15, fontWeight: on ? "700" : "500", color: colors.textPrimary }}>
+                                            {tile.label}{tile.isNew ? <Text style={{ fontSize: 9, fontWeight: "800", color: RING_FREE }}>{"  NEW"}</Text> : null}
+                                        </Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
+                        <View style={{ height: 0.5, backgroundColor: colors.border, marginTop: 10 }} />
+                        {sectionHead(m.yourSpace)}
                         {entries.map((e) => {
                             const on = current === e.route;
                             return (
                                 <Pressable key={e.route} onPress={() => go(e.route)} accessibilityRole="button" accessibilityLabel={e.label}
                                     testID={`topbar-menu-${e.route.toLowerCase()}`}
-                                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 16, backgroundColor: pressed || on ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed || on ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
                                     <Ionicons name={e.icon} size={22} color={on ? colors.primary : colors.textPrimary} />
                                     <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? "700" : "500", color: on ? colors.primary : colors.textPrimary }}>{e.label}</Text>
                                     {e.badge ? (
@@ -175,12 +225,39 @@ export default function TopSwitchBar({
                                 </Pressable>
                             );
                         })}
+                        <View style={{ height: 0.5, backgroundColor: colors.border, marginTop: 4 }} />
+                        {sectionHead(m.helpSafety)}
                         {/* #344 ③ (owner 28 Dec, WA ESHB 2225 §5): the published crisis & self-harm protocol, opened inside the app */}
                         <Pressable onPress={() => { setMenuOpen(false); void WebBrowser.openBrowserAsync(CRISIS_PROTOCOL_URL); }}
-                            accessibilityRole="link" accessibilityLabel={t.crisis} testID="topbar-menu-crisis-protocol"
-                            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 16, borderTopWidth: 0.5, borderTopColor: colors.border, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                            accessibilityRole="link" accessibilityLabel={m.crisis} testID="topbar-menu-crisis-protocol"
+                            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
                             <Text style={{ fontSize: 20, width: 22, textAlign: "center" }}>🛟</Text>
-                            <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: colors.textPrimary }}>{t.crisis}</Text>
+                            <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: colors.textPrimary }}>{m.crisis}</Text>
+                        </Pressable>
+                        </ScrollView>
+                    </Pressable>
+                </Pressable>
+            </Modal>
+
+            {/* #364: the 🌐 list — the 22 languages, each in its own script (same list as the website and Settings) */}
+            <Modal visible={langOpen} transparent animationType="fade" onRequestClose={() => setLangOpen(false)} supportedOrientations={["portrait", "landscape"]}>
+                <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", alignItems: "center", padding: 16 }} onPress={() => setLangOpen(false)} accessibilityLabel={ls.close}>
+                    <Pressable onPress={() => {}} testID="topbar-lang-sheet" style={{ width: Math.min(420, width - 32), maxHeight: height - insets.top - insets.bottom - 48, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: cardBg, padding: 16 }}>
+                        <Text style={{ fontSize: 17, fontWeight: "700", color: colors.textPrimary }}>🌐 {ls.title}</Text>
+                        <Text style={{ fontSize: 12.5, color: colors.textSecondary, marginTop: 2, marginBottom: 12 }}>{ls.forAll}</Text>
+                        <ScrollView contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                            {IMOTARA_LANGS.map((l) => {
+                                const on = l.code === chosenLang;
+                                return (
+                                    <Pressable key={l.code} onPress={() => pickLang(l.code)} testID={`topbar-lang-${l.code}`} accessibilityRole="button" accessibilityState={{ selected: on }}
+                                        style={({ pressed }) => ({ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                                        <Text style={{ fontSize: 15, fontWeight: on ? "700" : "500", color: on ? "#0b0b10" : colors.textPrimary }}>{l.native}</Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </ScrollView>
+                        <Pressable onPress={() => setLangOpen(false)} testID="topbar-lang-close" accessibilityRole="button" style={{ alignSelf: "flex-end", marginTop: 12, paddingVertical: 8, paddingHorizontal: 14 }}>
+                            <Text style={{ fontSize: 15, fontWeight: "600", color: colors.primary }}>{ls.close}</Text>
                         </Pressable>
                     </Pressable>
                 </Pressable>

@@ -17,6 +17,7 @@
  * So the module now reports WHY, and the screen branches on it.
  */
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const mockGetPermissions = jest.fn(async () => ({ status: "granted" }));
@@ -45,7 +46,7 @@ jest.mock("expo-notifications", () => ({
 import { scheduleCheckInReminder, scheduleCheckInReminderWithReason } from "../notifications/checkInReminder";
 
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
-const SETTINGS = strip(fs.readFileSync(path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8"));
+const SETTINGS = strip(withEnglishWords(fs.readFileSync(path.join(__dirname, "..", "screens", "SettingsScreen.tsx"), "utf8")));
 const MOD = strip(fs.readFileSync(path.join(__dirname, "..", "notifications", "checkInReminder.ts"), "utf8"));
 
 /** The body of handleReminderToggle, where the alert lives. */

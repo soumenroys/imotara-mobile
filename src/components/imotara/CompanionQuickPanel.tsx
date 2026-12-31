@@ -12,6 +12,7 @@ import { speakPreview, stopSpeaking } from "../../lib/tts/mobileTTS";
 import { AVATAR_IMAGES, resolveAvatarImage } from "../../assets/avatarImages";
 import type { ToneContextPayload } from "../../api/aiClient";
 import { concreteLang } from "../../api/aiClient";
+import { nativeName } from "../../navigation/menuStrings";
 
 const PANEL_WIDTH = Math.min(Dimensions.get("window").width * 0.90, 420);
 
@@ -294,8 +295,8 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
 
               <FieldLabel>Preferred language</FieldLabel>
               <View style={styles.pills}>
-                {([["en","English"],["hi","Hindi"],["bn","Bengali"],["ta","Tamil"],["te","Telugu"],["mr","Marathi"],["gu","Gujarati"],["kn","Kannada"],["ml","Malayalam"],["pa","Punjabi"],["or","Odia"],["ur","Urdu"],["ar","Arabic"],["zh","Chinese"],["fr","French"],["de","German"],["he","Hebrew"],["id","Indonesian"],["ja","Japanese"],["pt","Portuguese"],["ru","Russian"],["es","Spanish"]] as const).map(([id, label]) => (
-                  <Pill key={id} label={label}
+                {(["en","hi","bn","ta","te","mr","gu","kn","ml","pa","or","ur","ar","zh","fr","de","he","id","ja","pt","ru","es"] as const).map((id) => (
+                  <Pill key={id} label={nativeName(id) /* #364: each language in its own script, as the website */}
                     active={(concreteLang(toneContext?.user?.preferredLang)) === id}
                     onPress={() => setUser({ preferredLang: id as any })}
                   />

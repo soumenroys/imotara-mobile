@@ -3,6 +3,7 @@
 // ⚠️ Gates are pinned as FIRST statements / exact conditions — a text test that
 // only finds the word somewhere cannot see a gate that is never reached.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import { readFileSync } from "fs";
 import { __resetCloudBackupCache, CLOUD_BACKUP_KEY, isCloudBackupOn, setCloudBackupOn } from "../lib/cloudBackup";
 
@@ -40,7 +41,7 @@ describe("the switch", () => {
 describe("every cloud path asks it", () => {
     const history = read("src/state/HistoryContext.tsx");
     const client = read("src/api/historyClient.ts");
-    const settings = read("src/screens/SettingsScreen.tsx");
+    const settings = withEnglishWords(read("src/screens/SettingsScreen.tsx"));
     const auth = read("src/auth/AuthContext.tsx");
 
     it("HistoryContext: active only when switched on AND a real account", () => {
@@ -67,7 +68,7 @@ describe("every cloud path asks it", () => {
     it("⛔ cloud REPLIES do not depend on backup (14 Nov simulator regression)", () => {
         expect(settings).toMatch(/const canUseCloudReplies = cloudGate\.enabled \|\| DEBUG_UI_ENABLED;/);
         expect(settings).toMatch(/const cloudLocked = opt\.id === "cloud" && !canUseCloudReplies;/);
-        expect(settings).toMatch(/\{!canUseCloudReplies \? \(\s*<Text[^>]*>\s*Cloud is currently unavailable/);
+        expect(settings).toMatch(/\{!canUseCloudReplies \? \(\s*<Text[^>]*>\s*(\{fmt\(")?Cloud is currently unavailable/);
     });
     it("losing a real session ANY way (Connect's link, server sign-out) switches backup off", () => {
         expect(auth).toMatch(/wasAuthenticatedRef\.current = !!s;\s*(\/\/[^\n]*\n\s*)*if \(!s && wasAuthenticated\) void setCloudBackupOn\(false\);/);

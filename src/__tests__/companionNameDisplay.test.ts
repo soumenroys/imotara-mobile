@@ -13,12 +13,13 @@
  * pinned as UNCHANGED just as firmly as the companion ones are pinned as changed.
  */
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const read = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
 const CHAT = strip(read("screens/ChatScreen.tsx"));
-const SETTINGS = strip(read("screens/SettingsScreen.tsx"));
+const SETTINGS = strip(withEnglishWords(read("screens/SettingsScreen.tsx")));
 const VOICE = strip(read("hooks/useVoiceInput.ts"));
 
 describe("companion-voice strings follow the chosen name", () => {
@@ -95,9 +96,10 @@ describe("Settings speaks the companion's name too (2026-09-16)", () => {
     });
 
     it.each([
-        ["clear-memory confirmation", /\$\{effectiveCompanionName\} will forget what it has learned about you/],
-        ["hands-free description",    /Speak → \{effectiveCompanionName\} types, replies, and reads aloud/],
-        ["tone-context disclaimer",   /\{effectiveCompanionName\} will not\s*\n?\s*pretend to be a real person/],
+        // #364: the sentences live in settings/en.json with a {name} slot, filled with effectiveCompanionName.
+        ["clear-memory confirmation", /fmt\("\{name\} will forget what it has learned about you[^"]*", \{ name: effectiveCompanionName \}\)/],
+        ["hands-free description",    /fmt\("Speak → \{name\} types, replies, and reads aloud[^"]*", \{ name: effectiveCompanionName \}\)/],
+        ["tone-context disclaimer",   /fmt\("[^"]*\{name\} will not pretend to be a real person[^"]*", \{ name: effectiveCompanionName \}\)/],
     ])("%s uses the chosen name", (_label, re) => {
         expect(SETTINGS).toMatch(re);
     });

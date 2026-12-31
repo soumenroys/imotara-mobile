@@ -42,7 +42,12 @@ describe("mobile Trends — TRENDS_INSIGHTS is nudged, not blocked", () => {
     it("shows an upgrade nudge to plans that lack it", () => {
         expect(SRC).toMatch(/!gate\("TRENDS_INSIGHTS",\s*licenseTier\)\.enabled/);
         expect(SRC).toMatch(/Imotara Plus/);
-        expect(SRC).toMatch(/preview/i);
+        // #364: the sentence lives in screenText/trends/en.json; the nudge must render it.
+        expect(SRC).toContain("t.upsellBody");
+        const EN = JSON.parse(fs.readFileSync(
+            path.join(__dirname, "..", "lib", "lang", "screenText", "trends", "en.json"), "utf8"));
+        expect(EN.upsellBody).toMatch(/preview/i);
+        expect(EN.upsellBody).toContain("{plus}");
     });
 
     it("🔴 does NOT hide the charts behind the gate", () => {

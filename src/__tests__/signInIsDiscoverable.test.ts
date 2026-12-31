@@ -24,6 +24,7 @@
  */
 
 import fs from "fs";
+import { withEnglishWords } from "./settingsWordsInEnglish";
 import path from "path";
 
 const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), "utf8");
@@ -31,7 +32,7 @@ const stripComments = (src: string) =>
   src.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const AUTH = () => read("src/auth/AuthContext.tsx");
-const SETTINGS = () => stripComments(read("src/screens/SettingsScreen.tsx"));
+const SETTINGS = () => stripComments(withEnglishWords(read("src/screens/SettingsScreen.tsx")));
 const CHAT = () => stripComments(read("src/screens/ChatScreen.tsx"));
 
 describe("a guest is genuinely signed-OUT as far as the UI is concerned", () => {

@@ -29,6 +29,43 @@ import {
 } from "../lib/imotara/yearInReview";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
 import { appAlert } from "../lib/tv/appAlert";
+import { useScreenText, fmt } from "../lib/lang/screenText";
+import EN_TRENDS from "../lib/lang/screenText/trends/en.json";
+
+// #364: every word on this screen lives in src/lib/lang/screenText/trends/<lang>.json (en.json = source).
+type TT = typeof EN_TRENDS;
+type TrendsKey = keyof TT;
+const promptKeys = (prefix: string, n: number): TrendsKey[] =>
+  Array.from({ length: n }, (_, i) => `${prefix}${i + 1}` as TrendsKey);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Dates in the person's language; English keeps the "en-IN" format this screen always used. */
+function fmtDate(d: Date | number, lang: string, opts: Intl.DateTimeFormatOptions): string {
+  try {
+    return new Date(d).toLocaleDateString(lang === "en" ? "en-IN" : lang, opts);
+  } catch {
+    return new Date(d).toLocaleDateString("en-IN", opts);
+  }
+}
+
+const WEEKDAY_INITIALS_EN = ["M", "T", "W", "T", "F", "S", "S"];
+/** Mon→Sun one-letter day names for the heatmap header. */
+function weekdayInitials(lang: string): string[] {
+  if (lang === "en") return WEEKDAY_INITIALS_EN;
+  try {
+    // 1 Jan 2024 was a Monday.
+    return Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: "narrow" }));
+  } catch {
+    return WEEKDAY_INITIALS_EN;
+  }
+}
+
+/** "{a} text {b}" with React nodes in the slots (styled words inside one translatable sentence). */
+function fmtNodes(s: string, vars: Record<string, React.ReactNode>): React.ReactNode[] {
+  return s.split(/\{(\w+)\}/).map((part, i) =>
+    i % 2 === 0 ? part : <React.Fragment key={i}>{part in vars ? vars[part] : `{${part}}`}</React.Fragment>,
+  );
+}
 
 // ── Quick Mood Check-in ─────────────────────────────────────────────────────────
 const FEEL_EMOTIONS: { key: EmotionBucket; emoji: string; label: string }[] = [
@@ -43,15 +80,16 @@ const FEEL_EMOTIONS: { key: EmotionBucket; emoji: string; label: string }[] = [
 ];
 
 // Deduplicated for rendering (Grateful uses hopeful bucket internally)
-const FEEL_BUTTONS: { bucket: EmotionBucket; icon: string; label: string }[] = [
-  { bucket: "joy",      icon: "happy-outline",         label: "Joy" },
-  { bucket: "hopeful",  icon: "leaf-outline",          label: "Hopeful" },
-  { bucket: "hopeful",  icon: "heart-outline",         label: "Grateful" },
-  { bucket: "sadness",  icon: "sad-outline",           label: "Sad" },
-  { bucket: "stressed", icon: "flash-outline",         label: "Stressed" },
-  { bucket: "anger",    icon: "flame-outline",         label: "Angry" },
-  { bucket: "confused", icon: "help-circle-outline",   label: "Confused" },
-  { bucket: "neutral",  icon: "remove-circle-outline", label: "Neutral" },
+// `label` is the internal English value (saved with the check-in); `name` is the shown word.
+const FEEL_BUTTONS: { bucket: EmotionBucket; icon: string; label: string; name: TrendsKey; placeholder: TrendsKey }[] = [
+  { bucket: "joy",      icon: "happy-outline",         label: "Joy",      name: "emotionJoy",      placeholder: "feelNotePlaceholderJoy" },
+  { bucket: "hopeful",  icon: "leaf-outline",          label: "Hopeful",  name: "emotionHopeful",  placeholder: "feelNotePlaceholderHopeful" },
+  { bucket: "hopeful",  icon: "heart-outline",         label: "Grateful", name: "emotionGrateful", placeholder: "feelNotePlaceholderGrateful" },
+  { bucket: "sadness",  icon: "sad-outline",           label: "Sad",      name: "emotionSadness",  placeholder: "feelNotePlaceholderSadness" },
+  { bucket: "stressed", icon: "flash-outline",         label: "Stressed", name: "emotionStressed", placeholder: "feelNotePlaceholderStressed" },
+  { bucket: "anger",    icon: "flame-outline",         label: "Angry",    name: "emotionAnger",    placeholder: "feelNotePlaceholderAnger" },
+  { bucket: "confused", icon: "help-circle-outline",   label: "Confused", name: "emotionConfused", placeholder: "feelNotePlaceholderConfused" },
+  { bucket: "neutral",  icon: "remove-circle-outline", label: "Neutral",  name: "emotionNeutral",  placeholder: "feelNotePlaceholderNeutral" },
 ];
 
 function FeelSection({
@@ -61,7 +99,9 @@ function FeelSection({
   colors: ReturnType<typeof useColors>;
   onCheckin: (emotion: EmotionBucket, label: string, note: string) => void;
 }) {
+  const { t } = useScreenText("trends", EN_TRENDS);
   const [selected, setSelected] = useState<{ bucket: EmotionBucket; label: string } | null>(null);
+  const selectedBtn = selected ? FEEL_BUTTONS.find((b) => b.label === selected.label) : undefined;
   const [note, setNote] = useState("");
   const [justSaved, setJustSaved] = useState(false);
 
@@ -80,7 +120,7 @@ function FeelSection({
   return (
     <View style={{ marginBottom: 24 }}>
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
-        How are you feeling right now?
+        {t.feelTitle}
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         {FEEL_BUTTONS.map((btn) => {
@@ -89,7 +129,7 @@ function FeelSection({
             <TouchableOpacity
               key={btn.label}
               onPress={() => setSelected(isActive ? null : { bucket: btn.bucket, label: btn.label })}
-              accessibilityLabel={btn.label}
+              accessibilityLabel={t[btn.name]}
               accessibilityRole="button"
               style={{
                 flexDirection: "row",
@@ -107,7 +147,7 @@ function FeelSection({
             >
               <Ionicons name={btn.icon as any} size={16} color={isActive ? "#fff" : EMOTION_META[btn.bucket].iconColor} />
               <Text style={{ fontSize: 13, color: isActive ? colors.textPrimary : colors.textSecondary, fontWeight: isActive ? "600" : "400" }}>
-                {btn.label}
+                {t[btn.name]}
               </Text>
             </TouchableOpacity>
           );
@@ -117,12 +157,12 @@ function FeelSection({
       {selected && (
         <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
           <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-            Add a note (optional)
+            {t.feelNoteLabel}
           </Text>
           <TextInput
             value={note}
             onChangeText={setNote}
-            placeholder={`What's making you feel ${selected.label.toLowerCase()}?`}
+            placeholder={selectedBtn ? t[selectedBtn.placeholder] : undefined}
             placeholderTextColor={colors.textSecondary}
             multiline
             returnKeyType="default"
@@ -144,14 +184,14 @@ function FeelSection({
             onPress={handleSave}
             style={{ borderRadius: 999, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: colors.primary, alignItems: "center" }}
           >
-            <Text style={{ fontSize: 14, fontWeight: "700", color: "#0f172a" }}>Log check-in</Text>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: "#0f172a" }}>{t.feelLog}</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {justSaved && (
         <Text style={{ marginTop: 8, fontSize: 12, color: colors.textSecondary, textAlign: "center" }}>
-          ✓ Check-in logged
+          {t.feelLogged}
         </Text>
       )}
     </View>
@@ -168,23 +208,7 @@ type JournalEntry = {
   createdAt: number;
 };
 
-const JOURNAL_PROMPTS = [
-  "What's been weighing on your mind today?",
-  "What are you grateful for right now?",
-  "Describe one emotion you felt strongly today.",
-  "What would you want your future self to remember about today?",
-  "What is one thing you'd do differently this week?",
-  "What brought you even a small moment of peace today?",
-  "What does rest mean to you right now?",
-  "What are you learning about yourself lately?",
-  "What boundary did you uphold — or wish you had — today?",
-  "What does 'enough' look like for you today?",
-  "Write about someone who showed up for you recently.",
-  "What emotion are you avoiding right now?",
-  "What small thing helped you through a hard moment lately?",
-  "If today had a color, what would it be and why?",
-  "What do you need more of in your life right now?",
-];
+const JOURNAL_PROMPT_KEYS = promptKeys("journalPrompt", 15);
 
 async function loadJournal(): Promise<JournalEntry[]> {
   try {
@@ -226,50 +250,11 @@ function computeThemes(entries: JournalEntry[]): string[] {
     .map(([word]) => word);
 }
 
-const JOURNAL_EMOTION_PROMPTS: Record<string, string[]> = {
-  sadness: [
-    "What's weighing on your heart most right now?",
-    "Is there something you need to grieve or let go of today?",
-    "What would a small act of kindness toward yourself look like right now?",
-    "When did this feeling start — and what was happening around then?",
-    "What would you say to a close friend feeling exactly this way?",
-  ],
-  stressed: [
-    "What's taking the most energy from you today — and could anything be set down?",
-    "Which of your worries are truly within your control right now?",
-    "If you could pause one obligation today, which would it be?",
-    "What does 'just enough' look like for you instead of 'everything at once'?",
-    "What small thing helped you get through a stressful moment recently?",
-  ],
-  anger: [
-    "What's underneath the frustration you're carrying?",
-    "What boundary feels like it was crossed — and how do you want to respond?",
-    "Where does this anger live in your body, and what does it need?",
-    "What would you want the person or situation to understand about your experience?",
-    "What would it feel like to express this without it controlling you?",
-  ],
-  confused: [
-    "What feels most unclear right now — and what one thing might bring a little clarity?",
-    "What do you already know, even if the bigger picture isn't clear yet?",
-    "If you trusted your instincts right now, what would they be pointing toward?",
-    "What decision feels most tangled, and what would untangling it look like?",
-    "What do you need most: information, space, or someone to talk to?",
-  ],
-  hopeful: [
-    "What possibility are you most looking forward to right now?",
-    "What has changed recently that makes this hope feel real?",
-    "What would you want your future self to remember about how you feel today?",
-    "What are you quietly looking forward to that you haven't told anyone?",
-    "How does this hope feel different from your usual day?",
-  ],
-  joy: [
-    "What created this feeling of lightness — and how can you keep more of it?",
-    "Who or what contributed most to how good you've been feeling?",
-    "What would you want to bottle up from right now to open on a harder day?",
-    "What does thriving look like for you — are you closer to it than you realise?",
-    "How has this positive feeling changed how you see things around you?",
-  ],
-};
+const JOURNAL_EMOTION_PROMPT_KEYS: Record<string, TrendsKey[]> = Object.fromEntries(
+  (["sadness", "stressed", "anger", "confused", "hopeful", "joy"] as const).map(
+    (e) => [e, promptKeys(`journalPrompt${cap(e)}`, 5)],
+  ),
+);
 
 function JournalSection({ colors, topEmotion, notify }: {
   colors: ReturnType<typeof useColors>;
@@ -278,6 +263,7 @@ function JournalSection({ colors, topEmotion, notify }: {
   // rather than through the shared bus, which ConnectScreen already holds.
   notify: (message: string, kind?: "error" | "info" | "success") => void;
 }) {
+  const { t, lang } = useScreenText("trends", EN_TRENDS);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -285,10 +271,10 @@ function JournalSection({ colors, topEmotion, notify }: {
   const [expandedEntry, setExpandedEntry] = useState<JournalEntry | null>(null);
 
   const dayIndex = Math.floor(Date.now() / 86400000);
-  const emotionBank = topEmotion && topEmotion !== "neutral" ? JOURNAL_EMOTION_PROMPTS[topEmotion] : undefined;
-  const todayPrompt = emotionBank
+  const emotionBank = topEmotion && topEmotion !== "neutral" ? JOURNAL_EMOTION_PROMPT_KEYS[topEmotion] : undefined;
+  const todayPrompt = t[emotionBank
     ? emotionBank[dayIndex % emotionBank.length]
-    : JOURNAL_PROMPTS[dayIndex % JOURNAL_PROMPTS.length];
+    : JOURNAL_PROMPT_KEYS[dayIndex % JOURNAL_PROMPT_KEYS.length]];
   const todayKey = new Date().toISOString().slice(0, 10);
   const hasEntryToday = entries.some((e) => new Date(e.createdAt).toISOString().slice(0, 10) === todayKey);
 
@@ -325,10 +311,10 @@ function JournalSection({ colors, topEmotion, notify }: {
   };
 
   const handleDelete = (id: string) => {
-    appAlert("Delete entry?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
+    appAlert(t.journalDeleteTitle, t.cannotUndo, [
+      { text: t.cancel, style: "cancel" },
       {
-        text: "Delete", style: "destructive",
+        text: t.delete, style: "destructive",
         onPress: async () => {
           const next = entries.filter((e) => e.id !== id);
           setEntries(next);
@@ -339,13 +325,13 @@ function JournalSection({ colors, topEmotion, notify }: {
   };
 
   const handleExport = async () => {
-    if (entries.length === 0) { notify("Write a journal entry first.", "info"); return; }
+    if (entries.length === 0) { notify(t.journalExportEmpty, "info"); return; }
     const lines = entries.map((e) => {
-      const date = new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
-      return `── ${date} ──\nPrompt: ${e.prompt}\n${e.body}`;
+      const date = fmtDate(e.createdAt, lang, { day: "numeric", month: "long", year: "numeric" });
+      return fmt(t.journalExportEntry, { date, prompt: e.prompt, body: e.body });
     });
     try {
-      await Share.share({ message: ["Imotara Reflection Journal", "=".repeat(32), "", ...lines].join("\n\n"), title: "Imotara Journal" });
+      await Share.share({ message: [t.journalExportHeading, "=".repeat(32), "", ...lines].join("\n\n"), title: t.shareTitle });
     } catch {}
   };
 
@@ -357,20 +343,20 @@ function JournalSection({ colors, topEmotion, notify }: {
       <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
         <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 1 }}>
-            Daily Journal
+            {t.journalTitle}
           </Text>
           {emotionBank && topEmotion && (
             <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: EMOTION_META[topEmotion].color.replace(/[\d.]+\)$/, "0.18)"), borderWidth: 1, borderColor: EMOTION_META[topEmotion].color }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
                 <Ionicons name={EMOTION_META[topEmotion].icon as any} size={9} color={colors.textPrimary} />
-                <Text style={{ fontSize: 9, color: colors.textPrimary, fontWeight: "600" }}>mood-matched</Text>
+                <Text style={{ fontSize: 9, color: colors.textPrimary, fontWeight: "600" }}>{t.journalMoodMatched}</Text>
               </View>
             </View>
           )}
         </View>
         {entries.length > 0 && (
           <TouchableOpacity onPress={handleExport} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Text style={{ fontSize: 12, color: colors.primary, fontWeight: "600" }}>Export</Text>
+            <Text style={{ fontSize: 12, color: colors.primary, fontWeight: "600" }}>{t.journalExport}</Text>
             <Text style={{ fontSize: 13 }}>↗</Text>
           </TouchableOpacity>
         )}
@@ -379,15 +365,15 @@ function JournalSection({ colors, topEmotion, notify }: {
       {/* Today's prompt + write CTA */}
       {!showForm && (
         <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, marginBottom: 10 }}>
-          <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>Today's prompt</Text>
+          <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>{t.journalTodayPrompt}</Text>
           <Text style={{ fontSize: 14, color: colors.textPrimary, lineHeight: 20, fontStyle: "italic", marginBottom: 12 }}>
-            "{todayPrompt}"
+            {fmt(t.quoted, { text: todayPrompt })}
           </Text>
           <TouchableOpacity
             onPress={() => { setEditingId(null); setBody(""); setShowForm(true); }}
             style={{ alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.primary }}>
             <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>
-              {hasEntryToday ? "Write another" : "Write now"}
+              {hasEntryToday ? t.journalWriteAnother : t.journalWriteNow}
             </Text>
           </TouchableOpacity>
         </View>
@@ -397,12 +383,12 @@ function JournalSection({ colors, topEmotion, notify }: {
       {showForm && (
         <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, marginBottom: 10 }}>
           <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 8, fontStyle: "italic" }}>
-            {editingId ? "Edit entry" : `"${todayPrompt}"`}
+            {editingId ? t.journalEditEntry : fmt(t.quoted, { text: todayPrompt })}
           </Text>
           <TextInput
             value={body}
             onChangeText={setBody}
-            placeholder="Write here…"
+            placeholder={t.journalPlaceholder}
             placeholderTextColor={colors.textSecondary}
             multiline
             returnKeyType="default"
@@ -423,11 +409,11 @@ function JournalSection({ colors, topEmotion, notify }: {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity onPress={handleSave} disabled={!body.trim()}
               style={{ flex: 1, borderRadius: 999, paddingVertical: 9, backgroundColor: body.trim() ? colors.primary : "rgba(148,163,184,0.2)", alignItems: "center" }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: body.trim() ? "#fff" : colors.textSecondary }}>Save</Text>
+              <Text style={{ fontSize: 13, fontWeight: "600", color: body.trim() ? "#fff" : colors.textSecondary }}>{t.save}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => { setShowForm(false); setEditingId(null); setBody(""); }}
               style={{ flex: 1, borderRadius: 999, paddingVertical: 9, borderWidth: 1, borderColor: colors.border, alignItems: "center" }}>
-              <Text style={{ fontSize: 13, color: colors.textSecondary }}>Cancel</Text>
+              <Text style={{ fontSize: 13, color: colors.textSecondary }}>{t.cancel}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -435,7 +421,7 @@ function JournalSection({ colors, topEmotion, notify }: {
 
       {/* Past entries */}
       {recent.map((entry) => {
-        const dateStr = new Date(entry.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        const dateStr = fmtDate(entry.createdAt, lang, { day: "numeric", month: "short" });
         const isLong = entry.body.length > 200;
         return (
           <TouchableOpacity
@@ -448,10 +434,10 @@ function JournalSection({ colors, topEmotion, notify }: {
               <Text style={{ fontSize: 11, color: colors.textSecondary }}>{dateStr}</Text>
               <View style={{ flexDirection: "row", gap: 12 }}>
                 <TouchableOpacity onPress={() => handleEdit(entry)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Text style={{ fontSize: 11, color: colors.primary }}>Edit</Text>
+                  <Text style={{ fontSize: 11, color: colors.primary }}>{t.edit}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => handleDelete(entry.id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Text style={{ fontSize: 11, color: colors.dangerSoft }}>Delete</Text>
+                  <Text style={{ fontSize: 11, color: colors.dangerSoft }}>{t.delete}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -462,7 +448,7 @@ function JournalSection({ colors, topEmotion, notify }: {
               {entry.body}
             </Text>
             {isLong && (
-              <Text style={{ fontSize: 11, color: colors.primary, marginTop: 4 }}>Read more →</Text>
+              <Text style={{ fontSize: 11, color: colors.primary, marginTop: 4 }}>{t.readMore}</Text>
             )}
           </TouchableOpacity>
         );
@@ -486,7 +472,7 @@ function JournalSection({ colors, topEmotion, notify }: {
               {expandedEntry && (
                 <>
                   <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>
-                    {new Date(expandedEntry.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+                    {fmtDate(expandedEntry.createdAt, lang, { day: "numeric", month: "long", year: "numeric" })}
                   </Text>
                   <Text style={{ fontSize: 12, color: colors.textSecondary, fontStyle: "italic", marginBottom: 12 }}>
                     {expandedEntry.prompt}
@@ -500,7 +486,7 @@ function JournalSection({ colors, topEmotion, notify }: {
                     onPress={() => setExpandedEntry(null)}
                     style={{ alignSelf: "flex-end", marginTop: 16, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.border }}
                   >
-                    <Text style={{ fontSize: 13, color: colors.textPrimary }}>Close</Text>
+                    <Text style={{ fontSize: 13, color: colors.textPrimary }}>{t.close}</Text>
                   </TouchableOpacity>
                 </>
               )}
@@ -513,7 +499,7 @@ function JournalSection({ colors, topEmotion, notify }: {
       {themes.length > 0 && (
         <View style={{ marginTop: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
           <Text style={{ fontSize: 10, fontWeight: "700", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
-            Themes in your reflections
+            {t.journalThemesTitle}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {themes.map((theme) => (
@@ -523,7 +509,7 @@ function JournalSection({ colors, topEmotion, notify }: {
             ))}
           </View>
           <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 8 }}>
-            Words that appear often across your reflections.
+            {t.journalThemesNote}
           </Text>
         </View>
       )}
@@ -556,6 +542,7 @@ async function saveFutureLetters(letters: FutureLetter[]): Promise<void> {
 }
 
 function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> }) {
+  const { t } = useScreenText("trends", EN_TRENDS);
   const [letters, setLetters] = useState<FutureLetter[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [body, setBody] = useState("");
@@ -589,9 +576,9 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
   }
 
   function handleDelete(id: string) {
-    appAlert("Delete this letter?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => {
+    appAlert(t.futureDeleteTitle, t.cannotUndo, [
+      { text: t.cancel, style: "cancel" },
+      { text: t.delete, style: "destructive", onPress: () => {
         const updated = letters.filter((l) => l.id !== id);
         setLetters(updated);
         saveFutureLetters(updated);
@@ -607,17 +594,17 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
         <View>
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 1 }}>
-            Letter to future self
+            {t.futureTitle}
           </Text>
           <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2, opacity: 0.7 }}>
-            Write a note that unlocks on a future date.
+            {t.futureSub}
           </Text>
         </View>
         <TouchableOpacity
           onPress={() => setShowForm((v) => !v)}
           style={{ borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingHorizontal: 12, paddingVertical: 6 }}
         >
-          <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showForm ? "Cancel" : "+ Write"}</Text>
+          <Text style={{ fontSize: 12, color: colors.textPrimary }}>{showForm ? t.cancel : t.futureWrite}</Text>
         </TouchableOpacity>
       </View>
 
@@ -626,14 +613,14 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
           <TextInput
             value={body}
             onChangeText={setBody}
-            placeholder="Dear future me…"
+            placeholder={t.futurePlaceholder}
             placeholderTextColor={colors.textSecondary}
             multiline
             returnKeyType="default"
             numberOfLines={5}
             style={{ fontSize: 13, color: colors.textPrimary, minHeight: 90, textAlignVertical: "top", marginBottom: 12 }}
           />
-          <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>Unlock in:</Text>
+          <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>{t.futureUnlockIn}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
             {[7, 30, 90, 180, 365].map((d) => (
               <TouchableOpacity
@@ -646,7 +633,7 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
                 }}
               >
                 <Text style={{ fontSize: 11, color: days === d ? colors.primary : colors.textSecondary }}>
-                  {d === 365 ? "1 yr" : `${d}d`}
+                  {d === 365 ? t.futureOneYear : fmt(t.futureDaysShort, { n: d })}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -656,7 +643,7 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
             disabled={!body.trim()}
             style={{ borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: body.trim() ? colors.primary : colors.surfaceSoft, alignSelf: "flex-end", opacity: body.trim() ? 1 : 0.5 }}
           >
-            <Text style={{ fontSize: 12, fontWeight: "700", color: body.trim() ? "#fff" : colors.textSecondary }}>Seal letter 🔒</Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: body.trim() ? "#fff" : colors.textSecondary }}>{t.futureSeal}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -664,18 +651,18 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
       {unlocked.map((l) => (
         <View key={l.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: "rgba(52,211,153,0.35)", backgroundColor: "rgba(52,211,153,0.06)", padding: 14, marginBottom: 8 }}>
           <Text style={{ fontSize: 11, fontWeight: "600", color: colors.success, marginBottom: 6 }}>
-            ✉ Unlocked · written {Math.round((now - l.createdAt) / 86_400_000)} days ago
+            {fmt(t.futureUnlocked, { n: Math.round((now - l.createdAt) / 86_400_000) })}
           </Text>
           {revealedId === l.id ? (
             <>
               <Text style={{ fontSize: 13, color: colors.textPrimary, lineHeight: 20 }}>{l.body}</Text>
               <TouchableOpacity onPress={() => handleDelete(l.id)} style={{ marginTop: 8 }}>
-                <Text style={{ fontSize: 11, color: "rgba(248,113,113,0.8)" }}>Delete</Text>
+                <Text style={{ fontSize: 11, color: "rgba(248,113,113,0.8)" }}>{t.delete}</Text>
               </TouchableOpacity>
             </>
           ) : (
             <TouchableOpacity onPress={() => setRevealedId(l.id)}>
-              <Text style={{ fontSize: 12, color: colors.primary }}>Open letter →</Text>
+              <Text style={{ fontSize: 12, color: colors.primary }}>{t.futureOpen}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -686,13 +673,13 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
         return (
           <View key={l.id} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 }}>
             <View>
-              <Text style={{ fontSize: 12, color: colors.textPrimary }}>🔒 Sealed letter</Text>
+              <Text style={{ fontSize: 12, color: colors.textPrimary }}>{t.futureSealed}</Text>
               <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                Unlocks in {daysLeft} day{daysLeft !== 1 ? "s" : ""}
+                {fmt(daysLeft !== 1 ? t.futureUnlocksIn : t.futureUnlocksInOne, { n: daysLeft })}
               </Text>
             </View>
             <TouchableOpacity onPress={() => handleDelete(l.id)}>
-              <Text style={{ fontSize: 11, color: "rgba(248,113,113,0.8)" }}>Delete</Text>
+              <Text style={{ fontSize: 11, color: "rgba(248,113,113,0.8)" }}>{t.delete}</Text>
             </TouchableOpacity>
           </View>
         );
@@ -700,7 +687,7 @@ function FutureLetterSection({ colors }: { colors: ReturnType<typeof useColors> 
 
       {letters.length === 0 && !showForm && (
         <Text style={{ fontSize: 12, color: colors.textSecondary, fontStyle: "italic" }}>
-          No letters yet — write one now.
+          {t.futureEmpty}
         </Text>
       )}
     </View>
@@ -742,25 +729,27 @@ type EmotionBucket =
   | "joy"
   | "neutral";
 
-const EMOTION_META: Record<EmotionBucket, { emoji: string; icon: string; iconColor: string; color: string; label: string }> = {
-  sadness:  { emoji: "💙", icon: "sad-outline",          iconColor: "#60a5fa", color: "rgba(37,99,235,0.70)",   label: "Sad" },
-  stressed: { emoji: "💛", icon: "flash-outline",         iconColor: "#facc15", color: "rgba(202,138,4,0.70)",   label: "Stressed" },
-  anger:    { emoji: "❤️", icon: "flame-outline",         iconColor: "#f87171", color: "rgba(220,38,38,0.70)",   label: "Angry" },
-  confused: { emoji: "🟣", icon: "help-circle-outline",   iconColor: "#c084fc", color: "rgba(124,58,237,0.70)",  label: "Confused" },
-  hopeful:  { emoji: "💚", icon: "leaf-outline",          iconColor: "#4ade80", color: "rgba(5,150,105,0.70)",   label: "Hopeful" },
-  joy:      { emoji: "😄", icon: "happy-outline",         iconColor: "#facc15", color: "rgba(250,204,21,0.80)",  label: "Joy" },
-  neutral:  { emoji: "⚪️", icon: "remove-circle-outline", iconColor: "#94a3b8", color: "rgba(100,116,139,0.55)", label: "Neutral" },
+// `label` = the en.json key of the shown name (emoLabel); ids are unchanged.
+const EMOTION_META: Record<EmotionBucket, { emoji: string; icon: string; iconColor: string; color: string; label: TrendsKey }> = {
+  sadness:  { emoji: "💙", icon: "sad-outline",          iconColor: "#60a5fa", color: "rgba(37,99,235,0.70)",   label: "emotionSadness" },
+  stressed: { emoji: "💛", icon: "flash-outline",         iconColor: "#facc15", color: "rgba(202,138,4,0.70)",   label: "emotionStressed" },
+  anger:    { emoji: "❤️", icon: "flame-outline",         iconColor: "#f87171", color: "rgba(220,38,38,0.70)",   label: "emotionAnger" },
+  confused: { emoji: "🟣", icon: "help-circle-outline",   iconColor: "#c084fc", color: "rgba(124,58,237,0.70)",  label: "emotionConfused" },
+  hopeful:  { emoji: "💚", icon: "leaf-outline",          iconColor: "#4ade80", color: "rgba(5,150,105,0.70)",   label: "emotionHopeful" },
+  joy:      { emoji: "😄", icon: "happy-outline",         iconColor: "#facc15", color: "rgba(250,204,21,0.80)",  label: "emotionJoy" },
+  neutral:  { emoji: "⚪️", icon: "remove-circle-outline", iconColor: "#94a3b8", color: "rgba(100,116,139,0.55)", label: "emotionNeutral" },
 };
+const emoLabel = (t: TT, b: EmotionBucket) => t[EMOTION_META[b].label];
 
 // 6-axis radar — joy(top), hopeful(top-right), sadness(bottom-right),
 // stressed(bottom), anger(bottom-left), confused(top-left)
-const RADAR_AXES: { key: EmotionBucket; label: string; angleDeg: number }[] = [
-  { key: "joy",      label: "Joy",      angleDeg: -90  },
-  { key: "hopeful",  label: "Hopeful",  angleDeg: -30  },
-  { key: "sadness",  label: "Sad",      angleDeg:  30  },
-  { key: "stressed", label: "Stressed", angleDeg:  90  },
-  { key: "anger",    label: "Angry",    angleDeg:  150 },
-  { key: "confused", label: "Confused", angleDeg: -150 },
+const RADAR_AXES: { key: EmotionBucket; angleDeg: number }[] = [
+  { key: "joy",      angleDeg: -90  },
+  { key: "hopeful",  angleDeg: -30  },
+  { key: "sadness",  angleDeg:  30  },
+  { key: "stressed", angleDeg:  90  },
+  { key: "anger",    angleDeg:  150 },
+  { key: "confused", angleDeg: -150 },
 ];
 
 const EmotionRadarChart = React.memo(function EmotionRadarChart({
@@ -772,6 +761,7 @@ const EmotionRadarChart = React.memo(function EmotionRadarChart({
   maxCount: number;
   colors: ReturnType<typeof useColors>;
 }) {
+  const { t } = useScreenText("trends", EN_TRENDS);
   const SIZE = 220;
   const CX = SIZE / 2;
   const CY = SIZE / 2;
@@ -842,13 +832,13 @@ const EmotionRadarChart = React.memo(function EmotionRadarChart({
       })}
 
       {/* Axis labels */}
-      {RADAR_AXES.map(({ key, label, angleDeg }, i) => {
+      {RADAR_AXES.map(({ key, angleDeg }, i) => {
         const pos = toXY(angleDeg, MAX_R + 22);
         const meta = EMOTION_META[key];
         return (
           <View key={i} style={{ position: "absolute", left: pos.x - 26, top: pos.y - 10, width: 52, alignItems: "center" }}>
             <Ionicons name={meta.icon as any} size={10} color={meta.iconColor} />
-            <Text style={{ fontSize: 9, color: colors.textSecondary, textAlign: "center" }}>{label}</Text>
+            <Text style={{ fontSize: 9, color: colors.textSecondary, textAlign: "center" }}>{emoLabel(t, key)}</Text>
           </View>
         );
       })}
@@ -874,6 +864,7 @@ const MoodLineChart = React.memo(function MoodLineChart({
   data: { key: string; dominant: EmotionBucket; count: number }[];
   colors: ReturnType<typeof useColors>;
 }) {
+  const { t, lang } = useScreenText("trends", EN_TRENDS);
   const { width: screenW } = useWindowDimensions();
   const W = screenW - 56; // 16px scroll padding each side + 12px card padding each side
   const H = 120;
@@ -888,7 +879,7 @@ const MoodLineChart = React.memo(function MoodLineChart({
     return (
       <View style={{ height: H, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ fontSize: 11, color: colors.textSecondary, fontStyle: "italic" }}>
-          Chat on more days to see your mood trend
+          {t.moodChartEmpty}
         </Text>
       </View>
     );
@@ -920,7 +911,7 @@ const MoodLineChart = React.memo(function MoodLineChart({
     <View style={{ width: W, alignSelf: "center" }}>
       <View style={{ width: W, height: H, position: "relative" }}>
         {/* Y-axis labels */}
-        {([["hi", 0.95], ["mid", 0.5], ["lo", 0.05]] as [string, number][]).map(([label, v], i) => {
+        {([[t.moodAxisHi, 0.95], [t.moodAxisMid, 0.5], [t.moodAxisLo, 0.05]] as [string, number][]).map(([label, v], i) => {
           const y = PAD_Y + (1 - v) * plotH;
           return (
             <View key={i}>
@@ -962,7 +953,7 @@ const MoodLineChart = React.memo(function MoodLineChart({
           const d = new Date();
           d.setHours(0, 0, 0, 0);
           d.setDate(d.getDate() - (n - 1 - idx));
-          const label = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+          const label = fmtDate(d, lang, { day: "numeric", month: "short" });
           const x = PAD_X + (idx / (n - 1)) * plotW;
           return (
             <Text
@@ -990,12 +981,13 @@ function mapEmotionToKey(raw?: string): EmotionBucket {
   return "neutral";
 }
 
-function dayLabel(date: Date): string {
+function dayLabel(date: Date, t: TT, lang: string, short = false): string {
   const today = new Date();
   const diff = Math.floor((today.getTime() - date.getTime()) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  return date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" });
+  if (diff === 0) return t.today;
+  if (diff === 1) return t.yesterday;
+  // short = the weekday alone (the 7-day dots); was the first word of "Wed 31".
+  return fmtDate(date, lang, short ? { weekday: "short" } : { weekday: "short", day: "numeric" });
 }
 
 function toDateKey(ts: number): string {
@@ -1029,38 +1021,7 @@ function computeStreak(activeDays: Set<string>): number {
 
 // ── EN-4: 30-Day Reflection Challenge ────────────────────────────────────────
 const CHALLENGE_KEY_MOBILE = "imotara.challenge30.v1";
-const CHALLENGE_PROMPTS_MOBILE: string[] = [
-  "Write about one thing that made you feel alive this week.",
-  "Describe a moment when you felt truly understood.",
-  "What emotion do you avoid most — and why?",
-  "Write about a person who shaped how you see yourself.",
-  "What does 'home' feel like emotionally?",
-  "Describe a small joy you noticed today.",
-  "What are you holding onto that might be time to release?",
-  "Write about a time you surprised yourself.",
-  "What does your inner critic say — and what does it need?",
-  "Describe a feeling you haven't had words for until now.",
-  "What do you wish someone had told you during a hard time?",
-  "Write about a relationship that changed you.",
-  "What are you most grateful for that you rarely say out loud?",
-  "Describe a moment when silence felt comforting.",
-  "What does 'enough' feel like to you?",
-  "Write about a fear quietly guiding your decisions.",
-  "When did you last feel proud of yourself just for trying?",
-  "What part of your story do you still need to make peace with?",
-  "Describe a time asking for help was hard — and what happened.",
-  "What does rest feel like versus escape for you?",
-  "Write about a boundary you set — or wish you had.",
-  "What do you keep returning to in your thoughts?",
-  "Describe a version of yourself you've outgrown.",
-  "What is one thing your body has been trying to tell you?",
-  "Write about a moment of deep connection with something larger than yourself.",
-  "What would you tell your younger self about a hard time?",
-  "Describe the shape of your loneliness, if any.",
-  "What are you learning about yourself through difficulty?",
-  "Write about one thing you want to feel more of.",
-  "What would it mean to be gentle with yourself today?",
-];
+const CHALLENGE_PROMPT_KEYS = promptKeys("challengePrompt", 30);
 
 type ChallengeStateMobile = { startDate: string; completedDays: number[] };
 
@@ -1086,6 +1047,7 @@ function getChallengeDayMobile(startDate: string): number {
 }
 
 function ChallengeWidget({ colors }: { colors: any }) {
+  const { t } = useScreenText("trends", EN_TRENDS);
   const [challenge, setChallenge] = useState<ChallengeStateMobile | null>(null);
 
   useEffect(() => {
@@ -1114,21 +1076,21 @@ function ChallengeWidget({ colors }: { colors: any }) {
   const isComplete = dayIndex >= 30;
   const todayDone = challenge.completedDays.includes(dayIndex);
   const totalDone = challenge.completedDays.length;
-  const prompt = CHALLENGE_PROMPTS_MOBILE[currentDay] ?? CHALLENGE_PROMPTS_MOBILE[29];
+  const prompt = t[CHALLENGE_PROMPT_KEYS[currentDay] ?? CHALLENGE_PROMPT_KEYS[29]];
 
   return (
     <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, marginBottom: 12, marginTop: 4 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
         <View>
-          <Text style={{ fontSize: 9, fontWeight: "700", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 2 }}>30-Day Challenge</Text>
+          <Text style={{ fontSize: 9, fontWeight: "700", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 2 }}>{t.challengeTitle}</Text>
           <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary }}>
-            {isComplete ? "Challenge complete 🎉" : `Day ${currentDay + 1} of 30`}
+            {isComplete ? t.challengeComplete : fmt(t.challengeDay, { n: currentDay + 1 })}
           </Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ fontSize: 11, color: colors.textSecondary }}>{totalDone}/30</Text>
           <TouchableOpacity onPress={startChallenge}>
-            <Text style={{ fontSize: 10, color: colors.textSecondary, textDecorationLine: "underline" }}>Restart</Text>
+            <Text style={{ fontSize: 10, color: colors.textSecondary, textDecorationLine: "underline" }}>{t.challengeRestart}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1156,7 +1118,7 @@ function ChallengeWidget({ colors }: { colors: any }) {
       {!isComplete && (
         <>
           <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 18, fontStyle: "italic", marginBottom: 10 }}>
-            &ldquo;{prompt}&rdquo;
+            {fmt(t.quotedCurly, { text: prompt })}
           </Text>
           {!todayDone ? (
             <TouchableOpacity
@@ -1164,10 +1126,10 @@ function ChallengeWidget({ colors }: { colors: any }) {
               style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: "rgba(16,185,129,0.35)", backgroundColor: "rgba(16,185,129,0.1)" }}
             >
               <Ionicons name="checkmark-outline" size={13} color={colors.successSoft} />
-              <Text style={{ fontSize: 11, fontWeight: "600", color: colors.successSoft }}>Mark today done</Text>
+              <Text style={{ fontSize: 11, fontWeight: "600", color: colors.successSoft }}>{t.challengeMark}</Text>
             </TouchableOpacity>
           ) : (
-            <Text style={{ fontSize: 11, color: colors.successSoft }}>✓ Today&apos;s reflection marked complete</Text>
+            <Text style={{ fontSize: 11, color: colors.successSoft }}>{t.challengeMarked}</Text>
           )}
         </>
       )}
@@ -1178,6 +1140,7 @@ function ChallengeWidget({ colors }: { colors: any }) {
 // ── Letters from Imotara ─────────────────────────────────────────────────────
 
 function LettersFromImotara({ colors, companionGender, lang }: { colors: any; companionGender?: string; lang?: string }) {
+  const { t } = useScreenText("trends", EN_TRENDS);
   const [letters, setLetters] = useState<CompanionLetter[]>([]);
   const [expanded, setExpanded] = useState(false);
 
@@ -1199,10 +1162,10 @@ function LettersFromImotara({ colors, companionGender, lang }: { colors: any; co
       >
         <View>
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, textTransform: "uppercase", letterSpacing: 1 }}>
-            Letters from Imotara
+            {t.lettersTitle}
           </Text>
           <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-            {letters.length} letter{letters.length !== 1 ? "s" : ""} · tap to read, react, or reply
+            {fmt(letters.length !== 1 ? t.lettersCount : t.lettersCountOne, { n: letters.length })}
           </Text>
         </View>
         <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.textSecondary} />
@@ -1292,6 +1255,7 @@ export default function TrendsScreen() {
 
 function TrendsScreenContent() {
   const colors = useColors();
+  const { t, lang } = useScreenText("trends", EN_TRENDS);
   const toastRef = useRef<ToastHandle>(null);
   const notify = useCallback(
     (message: string, kind: "error" | "info" | "success" = "error") => toastRef.current?.show(message, kind),
@@ -1442,10 +1406,10 @@ function TrendsScreenContent() {
       const freq: Partial<Record<EmotionBucket, number>> = {};
       for (const e of emotions) freq[e] = (freq[e] ?? 0) + 1;
       const dominant = (Object.entries(freq).sort((a, b) => (b[1] as number) - (a[1] as number))[0]?.[0] ?? "neutral") as EmotionBucket;
-      result.push({ date: d, key, emotions, dominant, label: dayLabel(d) });
+      result.push({ date: d, key, emotions, dominant, label: dayLabel(d, t, lang), short: dayLabel(d, t, lang, true) });
     }
     return result;
-  }, [byDay]);
+  }, [byDay, t, lang]);
 
   // Overall week summary
   const weekEmotions = recent.map((m) => mapEmotionToKey(m.emotion ?? m.moodHint));
@@ -1506,43 +1470,44 @@ function TrendsScreenContent() {
   // ---- Journal export ----
   const handleExportJournal = async () => {
     if (userMsgs.length === 0) {
-      notify("Start chatting and your journal will appear here.", "info");
+      notify(t.exportEmpty, "info");
       return;
     }
     const lines: string[] = [];
-    lines.push("── Imotara Emotion Journal ──");
-    lines.push(`Exported: ${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}`);
+    lines.push(t.exportHeading);
+    lines.push(fmt(t.exportDate, { date: fmtDate(new Date(), lang, { day: "numeric", month: "long", year: "numeric" }) }));
     lines.push("");
 
     if (topEmotion) {
-      lines.push(`This week's dominant feeling: ${EMOTION_META[topEmotion].emoji} ${EMOTION_META[topEmotion].label}`);
-      lines.push(`Messages in last 7 days: ${recent.length}`);
-      lines.push(`Current streak: ${streak} day${streak !== 1 ? "s" : ""}`);
+      lines.push(fmt(t.exportDominant, { emoji: EMOTION_META[topEmotion].emoji, label: emoLabel(t, topEmotion) }));
+      lines.push(fmt(t.exportMessages, { n: recent.length }));
+      lines.push(fmt(streak !== 1 ? t.exportStreak : t.exportStreakOne, { n: streak }));
       lines.push("");
     }
 
-    lines.push("── 7-Day Mood Summary ──");
+    lines.push(t.exportSummaryHeading);
     for (const day of days) {
       if (day.emotions.length === 0) {
-        lines.push(`${day.label}: —`);
+        lines.push(fmt(t.exportDayEmpty, { day: day.label }));
       } else {
         const meta = EMOTION_META[day.dominant];
-        lines.push(`${day.label}: ${meta.emoji} ${meta.label} (${day.emotions.length} check-in${day.emotions.length !== 1 ? "s" : ""})`);
+        const n = day.emotions.length;
+        lines.push(fmt(n !== 1 ? t.exportDay : t.exportDayOne, { day: day.label, emoji: meta.emoji, label: emoLabel(t, day.dominant), n }));
       }
     }
 
     lines.push("");
-    lines.push("── Emotion Frequency ──");
+    lines.push(t.exportFreqHeading);
     for (const [emotion, count] of sorted) {
       const meta = EMOTION_META[emotion as EmotionBucket];
-      lines.push(`${meta.emoji} ${meta.label}: ${count}x`);
+      lines.push(fmt(t.exportFreqLine, { emoji: meta.emoji, label: emoLabel(t, emotion as EmotionBucket), n: count }));
     }
 
     lines.push("");
-    lines.push("Generated by Imotara — your private emotional companion.");
+    lines.push(t.exportFooter);
 
     try {
-      await Share.share({ message: lines.join("\n"), title: "Imotara Journal" });
+      await Share.share({ message: lines.join("\n"), title: t.shareTitle });
     } catch {
       // user cancelled share
     }
@@ -1560,16 +1525,16 @@ function TrendsScreenContent() {
         <View style={{ alignItems: "center", paddingTop: 24 }}>
           <Ionicons name="stats-chart-outline" size={32} color={colors.textSecondary} style={{ marginBottom: 16 }} />
           <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary, textAlign: "center", marginBottom: 8 }}>
-            No data yet
+            {t.emptyTitle}
           </Text>
           <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center", marginBottom: 20 }}>
-            Log a check-in above or start a few conversations and your trends will appear here.
+            {t.emptyBody}
           </Text>
           <TouchableOpacity
             onPress={() => navigation.navigate("Chat")}
             style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(99,102,241,0.5)", backgroundColor: "rgba(99,102,241,0.12)" }}
           >
-            <Text style={{ fontSize: 13, color: colors.indigoSoft, fontWeight: "600" }}>Start a conversation →</Text>
+            <Text style={{ fontSize: 13, color: colors.indigoSoft, fontWeight: "600" }}>{t.emptyCta}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -1610,18 +1575,18 @@ function TrendsScreenContent() {
       {/* Milestone — theme resolved */}
       {pendingInsights.milestone && (
         <View style={{ marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: isDark ? "rgba(52,211,153,0.3)" : "rgba(16,185,129,0.35)", backgroundColor: isDark ? "rgba(6,78,59,0.35)" : "rgba(209,250,229,0.85)", padding: 14 }}>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#6ee7b7" : "#065f46", marginBottom: 4 }}>You closed a loop ✦</Text>
+          <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#6ee7b7" : "#065f46", marginBottom: 4 }}>{t.milestoneTitle}</Text>
           <Text style={{ fontSize: 13, color: isDark ? "rgba(209,250,229,0.85)" : "#047857", lineHeight: 19 }}>
-            The theme of{" "}
-            <Text style={{ fontStyle: "italic", color: isDark ? "#a7f3d0" : "#059669" }}>{pendingInsights.milestone.themeName}</Text>
-            {" "}that kept returning — it looks like you found some resolution. That's real growth.
+            {fmtNodes(t.milestoneBody, {
+              theme: <Text style={{ fontStyle: "italic", color: isDark ? "#a7f3d0" : "#059669" }}>{pendingInsights.milestone.themeName}</Text>,
+            })}
           </Text>
           <TouchableOpacity
             onPress={() => { clearPendingInsight("milestone").catch(() => {}); setPendingInsights((p) => { const n = { ...p }; delete n.milestone; return n; }); }}
             style={{ alignSelf: "flex-end", marginTop: 8 }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={{ fontSize: 11, color: isDark ? "#6ee7b7" : "#059669" }}>Dismiss</Text>
+            <Text style={{ fontSize: 11, color: isDark ? "#6ee7b7" : "#059669" }}>{t.dismiss}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -1631,7 +1596,7 @@ function TrendsScreenContent() {
         <View style={{ marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: isDark ? "rgba(99,102,241,0.2)" : "rgba(99,102,241,0.3)", backgroundColor: isDark ? "rgba(30,27,75,0.5)" : "rgba(238,242,255,0.85)", paddingHorizontal: 14, paddingVertical: 10 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Text style={{ flex: 1, fontSize: 12, color: isDark ? "rgba(196,181,253,0.85)" : "#4338ca", lineHeight: 18 }}>{pendingInsights.weeklyRecap}</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss weekly recap" onPress={() => { clearPendingInsight("weeklyRecap").catch(() => {}); setPendingInsights((p) => { const n = { ...p }; delete n.weeklyRecap; return n; }); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.dismissRecapA11y} onPress={() => { clearPendingInsight("weeklyRecap").catch(() => {}); setPendingInsights((p) => { const n = { ...p }; delete n.weeklyRecap; return n; }); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="close-outline" size={16} color={isDark ? "rgba(165,180,252,0.6)" : "rgba(67,56,202,0.5)"} />
             </TouchableOpacity>
           </View>
@@ -1643,9 +1608,11 @@ function TrendsScreenContent() {
         <View style={{ marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: isDark ? "rgba(99,102,241,0.2)" : "rgba(99,102,241,0.3)", backgroundColor: isDark ? "rgba(30,27,75,0.5)" : "rgba(238,242,255,0.85)", paddingHorizontal: 14, paddingVertical: 10 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Text style={{ flex: 1, fontSize: 12, color: isDark ? "rgba(196,181,253,0.85)" : "#4338ca", lineHeight: 18 }}>
-              <Text style={{ fontWeight: "600", color: isDark ? "#a5b4fc" : "#4f46e5" }}>{pendingInsights.collectivePulse.heavyPercent}% of people</Text> are carrying something heavy today. You're not alone.
+              {fmtNodes(t.pulseBody, {
+                people: <Text style={{ fontWeight: "600", color: isDark ? "#a5b4fc" : "#4f46e5" }}>{fmt(t.pulsePeople, { n: pendingInsights.collectivePulse.heavyPercent })}</Text>,
+              })}
             </Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss collective pulse" onPress={() => { clearPendingInsight("collectivePulse").catch(() => {}); setPendingInsights((p) => { const n = { ...p }; delete n.collectivePulse; return n; }); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.dismissPulseA11y} onPress={() => { clearPendingInsight("collectivePulse").catch(() => {}); setPendingInsights((p) => { const n = { ...p }; delete n.collectivePulse; return n; }); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="close-outline" size={16} color={isDark ? "rgba(165,180,252,0.6)" : "rgba(67,56,202,0.5)"} />
             </TouchableOpacity>
           </View>
@@ -1672,14 +1639,14 @@ function TrendsScreenContent() {
         <Ionicons name={(streak >= 7 ? "flame" : streak >= 3 ? "flash" : "chatbubble") as any} size={36} color={streak >= 7 ? "#f97316" : streak >= 3 ? "#facc15" : "#60a5fa"} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 22, fontWeight: "800", color: streak >= 3 ? "#fbbf24" : colors.textPrimary }}>
-            {streak} day{streak !== 1 ? "s" : ""} in a row
+            {fmt(streak !== 1 ? t.streak : t.streakOne, { n: streak })}
           </Text>
           <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
             {streak === 0
-              ? "Start chatting to begin your streak"
+              ? t.streakStart
               : chattedToday
-              ? "Keep going — you chatted today!"
-              : "Chat today to keep your streak alive"}
+              ? t.streakKeepGoing
+              : t.streakChatToday}
           </Text>
         </View>
       </View>
@@ -1696,10 +1663,10 @@ function TrendsScreenContent() {
           <Text style={{ fontSize: 28 }}>{journalStreak >= 7 ? "📖🔥" : journalStreak >= 3 ? "📖⚡" : "📖"}</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 14, fontWeight: "700", color: journalStreak >= 3 ? "#34d399" : colors.textPrimary }}>
-              {journalStreak}-day journal streak
+              {fmt(t.journalStreak, { n: journalStreak })}
             </Text>
             <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-              {journalStreak >= 7 ? "Exceptional — you've built a real reflection habit!" : journalStreak >= 3 ? "Great consistency in your reflections!" : "Write today to extend your streak"}
+              {journalStreak >= 7 ? t.journalStreakGreat : journalStreak >= 3 ? t.journalStreakGood : t.journalStreakWrite}
             </Text>
           </View>
         </View>
@@ -1709,11 +1676,10 @@ function TrendsScreenContent() {
       {socialProof && (
         <View style={{ borderRadius: 14, borderWidth: 1, borderColor: "rgba(56,189,248,0.2)", backgroundColor: "rgba(8,47,73,0.4)", paddingHorizontal: 14, paddingVertical: 10, marginBottom: 16 }}>
           <Text style={{ fontSize: 12, color: "rgba(186,230,253,0.8)", lineHeight: 18 }}>
-            You{"'"}ve been reflecting{" "}
-            <Text style={{ color: colors.sky, fontWeight: "600" }}>{socialProof.userActiveDays} day{socialProof.userActiveDays !== 1 ? "s" : ""} this week</Text>
-            {" "}— more consistently than{" "}
-            <Text style={{ color: colors.sky, fontWeight: "600" }}>{socialProof.percentileBetter}%</Text>
-            {" "}of Imotara users.
+            {fmtNodes(t.socialBody, {
+              days: <Text style={{ color: colors.sky, fontWeight: "600" }}>{fmt(socialProof.userActiveDays !== 1 ? t.socialDays : t.socialDaysOne, { n: socialProof.userActiveDays })}</Text>,
+              pct: <Text style={{ color: colors.sky, fontWeight: "600" }}>{socialProof.percentileBetter}%</Text>,
+            })}
           </Text>
         </View>
       )}
@@ -1734,10 +1700,10 @@ function TrendsScreenContent() {
               <Text style={{ fontSize: 16, color: colors.warning }}>✦</Text>
               <View>
                 <Text style={{ fontSize: 10, fontWeight: "700", color: colors.warning, textTransform: "uppercase", letterSpacing: 0.8 }}>
-                  Year in Review
+                  {t.yearTitle}
                 </Text>
                 <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textPrimary }}>
-                  Your {yearReview?.year ?? reviewYear()} emotional journey
+                  {fmt(t.yearJourney, { year: yearReview?.year ?? reviewYear() })}
                 </Text>
               </View>
             </View>
@@ -1754,7 +1720,7 @@ function TrendsScreenContent() {
                 }}
               >
                 <Text style={{ fontSize: 11, fontWeight: "600", color: colors.warning }}>
-                  {yearReviewExpanded ? "Collapse" : "Read →"}
+                  {yearReviewExpanded ? t.yearCollapse : t.yearRead}
                 </Text>
               </TouchableOpacity>
             )}
@@ -1763,12 +1729,12 @@ function TrendsScreenContent() {
           {/* Stats */}
           {yearReview && (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(251,191,36,0.15)", marginBottom: yearReviewExpanded ? 8 : 0 }}>
-              <Text style={{ fontSize: 11, color: colors.textSecondary }}>{yearReview.totalMessages} conversations</Text>
+              <Text style={{ fontSize: 11, color: colors.textSecondary }}>{fmt(t.yearConversations, { n: yearReview.totalMessages })}</Text>
               <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                Dominant tone: <Text style={{ color: colors.textPrimary, textTransform: "capitalize" }}>{yearReview.dominantEmotion}</Text>
+                {fmtNodes(t.yearTone, { tone: <Text style={{ color: colors.textPrimary, textTransform: "capitalize" }}>{yearReview.dominantEmotion}</Text> })}
               </Text>
               <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                Most active: <Text style={{ color: colors.textPrimary }}>{yearReview.peakMonth}</Text>
+                {fmtNodes(t.yearActive, { month: <Text style={{ color: colors.textPrimary }}>{yearReview.peakMonth}</Text> })}
               </Text>
             </View>
           )}
@@ -1776,7 +1742,7 @@ function TrendsScreenContent() {
           {/* Loading */}
           {yearReviewLoading && !yearReview && (
             <Text style={{ fontSize: 12, color: colors.textSecondary, fontStyle: "italic" }}>
-              Composing your year in review…
+              {t.yearLoading}
             </Text>
           )}
 
@@ -1801,7 +1767,7 @@ function TrendsScreenContent() {
                   paddingVertical: 5,
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: "600", color: colors.warning }}>Share ↗</Text>
+                <Text style={{ fontSize: 11, fontWeight: "600", color: colors.warning }}>{t.share}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -1819,7 +1785,7 @@ function TrendsScreenContent() {
           gap: 6,
         }}
       >
-        <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600" }}>Export journal</Text>
+        <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600" }}>{t.exportJournal}</Text>
         <Text style={{ fontSize: 14 }}>↗</Text>
       </TouchableOpacity>
 
@@ -1836,21 +1802,21 @@ function TrendsScreenContent() {
           }}
         >
           <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>
-            This week
+            {t.weekTitle}
           </Text>
           <Ionicons name={EMOTION_META[topEmotion].icon as any} size={24} color={EMOTION_META[topEmotion].iconColor} style={{ marginBottom: 4 }} />
           <Text style={{ fontSize: 15, fontWeight: "700", color: colors.textPrimary }}>
-            Your most common feeling: {EMOTION_META[topEmotion].label}
+            {fmt(t.weekCommon, { label: emoLabel(t, topEmotion) })}
           </Text>
           <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
-            Based on {recent.length} message{recent.length !== 1 ? "s" : ""} in the last 7 days
+            {fmt(recent.length !== 1 ? t.weekBased : t.weekBasedOne, { n: recent.length })}
           </Text>
         </View>
       )}
 
       {/* Emotion frequency bars */}
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
-        Frequency this week
+        {t.freqTitle}
       </Text>
       {sorted.map(([emotion, count]) => {
         const meta = EMOTION_META[emotion];
@@ -1859,8 +1825,8 @@ function TrendsScreenContent() {
           <View key={emotion} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
               <Ionicons name={meta.icon as any} size={16} color={meta.iconColor} style={{ marginRight: 8 }} />
-              <Text style={{ fontSize: 13, color: colors.textPrimary, flex: 1 }}>{meta.label}</Text>
-              <Text style={{ fontSize: 12, color: colors.textSecondary }}>{count}x</Text>
+              <Text style={{ fontSize: 13, color: colors.textPrimary, flex: 1 }}>{emoLabel(t, emotion)}</Text>
+              <Text style={{ fontSize: 12, color: colors.textSecondary }}>{fmt(t.timesCount, { n: count })}</Text>
             </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: "rgba(148,163,184,0.15)", overflow: "hidden" }}>
               <View
@@ -1902,10 +1868,9 @@ function TrendsScreenContent() {
         >
           <Ionicons name="sparkles-outline" size={16} color={colors.accent ?? colors.textSecondary} />
           <Text style={{ flex: 1, fontSize: 11, lineHeight: 16, color: colors.textSecondary }}>
-            Emotion insights are an <Text style={{ fontWeight: "700", color: colors.textPrimary }}>Imotara Plus</Text> feature.
-            You&apos;re seeing a preview — upgrade to keep full access.
+            {fmtNodes(t.upsellBody, { plus: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>Imotara Plus</Text> })}
           </Text>
-          <Text style={{ fontSize: 11, fontWeight: "700", color: colors.accent ?? colors.textPrimary }}>Upgrade →</Text>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: colors.accent ?? colors.textPrimary }}>{t.upsellCta}</Text>
         </TouchableOpacity>
       )}
 
@@ -1913,10 +1878,10 @@ function TrendsScreenContent() {
       {sorted.length > 0 && (
         <View style={{ marginTop: 24 }}>
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 4, textTransform: "uppercase", letterSpacing: 1 }}>
-            Emotion Radar
+            {t.radarTitle}
           </Text>
           <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 12 }}>
-            How your emotions spread this week
+            {t.radarSub}
           </Text>
           <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingVertical: 12, alignItems: "center" }}>
             <EmotionRadarChart weekFreq={weekFreq} maxCount={maxCount} colors={colors} />
@@ -1926,7 +1891,7 @@ function TrendsScreenContent() {
 
       {/* 7-day dot calendar */}
       <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginTop: 24, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
-        7-day mood
+        {t.sevenDayTitle}
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         {days.map((day) => {
@@ -1952,7 +1917,7 @@ function TrendsScreenContent() {
                   : <Ionicons name={meta.icon as any} size={14} color="#fff" />}
               </View>
               <Text style={{ fontSize: 9, color: colors.textSecondary, textAlign: "center" }}>
-                {day.label.split(" ")[0]}
+                {day.short}
               </Text>
               {day.emotions.length > 0 && (
                 <Text style={{ fontSize: 9, color: colors.textSecondary }}>
@@ -1972,8 +1937,8 @@ function TrendsScreenContent() {
         const weekStart = new Date(now);
         weekStart.setDate(now.getDate() - dayOfWeek);
         weekStart.setHours(0, 0, 0, 0);
-        const weekStartLabel = weekStart.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-        const weekEndLabel = now.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        const weekStartLabel = fmtDate(weekStart, lang, { day: "numeric", month: "short" });
+        const weekEndLabel = fmtDate(now, lang, { day: "numeric", month: "short" });
 
         // Positive emotions ratio
         const positiveCount = weekEmotions.filter(
@@ -1986,23 +1951,23 @@ function TrendsScreenContent() {
         // Insight line
         let insight = "";
         if (topEmotion === "hopeful" || topEmotion === "joy") {
-          insight = "You had a positive week overall. Keep nurturing what's working.";
+          insight = t.insightPositive;
         } else if (topEmotion === "sadness") {
-          insight = "This week felt heavy. Be gentle with yourself — one step at a time.";
+          insight = t.insightSadness;
         } else if (topEmotion === "stressed") {
-          insight = "Stress dominated this week. Consider a breathing break when it peaks.";
+          insight = t.insightStressed;
         } else if (topEmotion === "anger") {
-          insight = "Frustration showed up often. Your feelings are valid.";
+          insight = t.insightAnger;
         } else if (topEmotion === "confused") {
-          insight = "Uncertainty was present this week. Clarity often comes with rest.";
+          insight = t.insightConfused;
         } else {
-          insight = "You showed up and reflected. That matters.";
+          insight = t.insightDefault;
         }
 
         return (
           <View style={{ marginTop: 28 }}>
             <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
-              Weekly report
+              {t.reportTitle}
             </Text>
             <View style={{
               borderRadius: 16,
@@ -2012,7 +1977,7 @@ function TrendsScreenContent() {
               padding: 16,
             }}>
               <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>
-                {weekStartLabel} — {weekEndLabel}
+                {fmt(t.dateRange, { start: weekStartLabel, end: weekEndLabel })}
               </Text>
 
               {/* Dominant emotion */}
@@ -2020,11 +1985,11 @@ function TrendsScreenContent() {
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
                   <Ionicons name={EMOTION_META[topEmotion].icon as any} size={28} color={EMOTION_META[topEmotion].iconColor} style={{ marginRight: 10 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>Most felt</Text>
-                    <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>{EMOTION_META[topEmotion].label}</Text>
+                    <Text style={{ fontSize: 13, color: colors.textSecondary }}>{t.reportMostFelt}</Text>
+                    <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>{emoLabel(t, topEmotion)}</Text>
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Positive</Text>
+                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>{t.reportPositive}</Text>
                     <Text style={{ fontSize: 20, fontWeight: "800", color: positiveRatio >= 50 ? "#22c55e" : colors.textSecondary }}>
                       {positiveRatio}%
                     </Text>
@@ -2048,7 +2013,7 @@ function TrendsScreenContent() {
                     }}
                   >
                     <Ionicons name={EMOTION_META[emotion as EmotionBucket].icon as any} size={12} color="#fff" />
-                    <Text style={{ fontSize: 11, color: "#fff", fontWeight: "600" }}>{count}x</Text>
+                    <Text style={{ fontSize: 11, color: "#fff", fontWeight: "600" }}>{fmt(t.timesCount, { n: count })}</Text>
                   </View>
                 ))}
               </View>
@@ -2068,10 +2033,10 @@ function TrendsScreenContent() {
       {moodChartEnabled && (
       <View style={{ marginTop: 28 }}>
         <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 4, textTransform: "uppercase", letterSpacing: 1 }}>
-          30-Day Mood Trend
+          {t.trendTitle}
         </Text>
         <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 12 }}>
-          How your emotional tone has shifted this month
+          {t.trendSub}
         </Text>
         <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
           <MoodLineChart data={moodTrend30} colors={colors} />
@@ -2082,12 +2047,12 @@ function TrendsScreenContent() {
       {/* 12-week mood heatmap */}
       <View style={{ marginTop: 28 }}>
         <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
-          12-Week Mood Map
+          {t.mapTitle}
         </Text>
         <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 12 }}>
           {/* Day-of-week labels */}
           <View style={{ flexDirection: "row", marginBottom: 4 }}>
-            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+            {weekdayInitials(lang).map((d, i) => (
               <View key={i} style={{ flex: 1, alignItems: "center" }}>
                 <Text style={{ fontSize: 9, color: colors.textSecondary }}>{d}</Text>
               </View>
@@ -2118,7 +2083,7 @@ function TrendsScreenContent() {
             {(["sadness", "stressed", "anger", "confused", "hopeful", "joy"] as EmotionBucket[]).map((e) => (
               <View key={e} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: EMOTION_META[e].color }} />
-                <Text style={{ fontSize: 9, color: colors.textSecondary }}>{EMOTION_META[e].label}</Text>
+                <Text style={{ fontSize: 9, color: colors.textSecondary }}>{emoLabel(t, e)}</Text>
               </View>
             ))}
           </View>
@@ -2127,89 +2092,14 @@ function TrendsScreenContent() {
 
       {/* Emotion-aware reflection prompt — daily rotation from deep banks */}
       {(() => {
-        const GENERAL_PROMPTS = [
-          "What has been weighing on your mind most this week?",
-          "What's one thing you're proud of that you haven't said out loud yet?",
-          "If your feelings this week had a shape, what would it look like?",
-          "What does your body feel like carrying right now — heavy, light, tight, open?",
-          "What would you tell a close friend who felt exactly what you're feeling today?",
-          "What are you holding on to that you could gently release?",
-          "What small moment brought you unexpected comfort recently?",
-          "What does 'rest' truly mean for you right now?",
-          "What pattern do you keep noticing in yourself lately?",
-          "If next week had one theme, what theme would you choose for it?",
-          "What emotion has been hardest to admit to yourself lately?",
-          "What would feel like progress to you by this time next week?",
-          "What are you grateful for that you usually take for granted?",
-          "What would you do differently if you weren't afraid of judgment?",
-          "What is your inner voice saying most loudly right now?",
-        ];
+        const GENERAL_PROMPTS = promptKeys("reflectPrompt", 15).map((k) => t[k]);
 
-        const EMOTION_PROMPT_BANKS: Record<string, string[]> = {
-          sadness: [
-            "Is there something you need to grieve or let go of right now?",
-            "What do you need most when you're feeling this low — and are you giving that to yourself?",
-            "When did this sadness start — and what was happening around that time?",
-            "What would a small act of self-kindness look like for you today?",
-            "What would it mean for this feeling to slowly lift — what would feel different?",
-          ],
-          stressed: [
-            "What's taking the most energy from you — and what could you release today?",
-            "Which of your worries are within your control, and which are not?",
-            "What does your body do when stress builds — and what does it need?",
-            "If you could press pause on one obligation today, which would it be?",
-            "What would 'just enough' look like for you instead of 'everything at once'?",
-          ],
-          anger: [
-            "What is underneath the frustration you're feeling?",
-            "What boundary feels like it was crossed — and how do you want to respond?",
-            "What would you want the person or situation to understand about your experience?",
-            "Where does this anger live in your body, and what does it need?",
-            "What would it feel like to express this feeling without it controlling you?",
-          ],
-          confused: [
-            "What feels most unclear — and what one thing might bring a little more clarity?",
-            "What do you already know, even if the bigger picture isn't clear yet?",
-            "What would you need to feel less lost — information, space, or someone to talk to?",
-            "If you trusted your instincts right now, what would they be pointing toward?",
-            "What decision or situation feels most tangled, and what would untangling look like?",
-          ],
-          hopeful: [
-            "What possibility are you most looking forward to, and what's one step toward it?",
-            "What has changed recently that makes this hope feel real?",
-            "What would you want your future self to remember about how you feel right now?",
-            "What are you quietly looking forward to that you haven't told anyone?",
-            "How does hope feel different in your body compared to your usual state?",
-          ],
-          joy: [
-            "What created this feeling of lightness — and how can you keep more of it?",
-            "Who or what contributed most to how good you've been feeling?",
-            "What would you want to bottle up from right now to open on a harder day?",
-            "How has this positive feeling changed how you see things around you?",
-            "What does thriving look like for you — and are you closer to it than you realize?",
-          ],
-          anxious: [
-            "What is your anxiety trying to protect you from right now?",
-            "What's the worst-case you keep imagining — and how likely is it really?",
-            "What small, grounding action could bring you back to the present moment?",
-            "What would you need to feel even 10% safer right now?",
-            "What has helped you through anxious stretches before?",
-          ],
-          lonely: [
-            "What kind of connection do you most need right now — deep, easy, or just presence?",
-            "Who in your life would want to know you're feeling this way?",
-            "What makes loneliness harder than usual right now?",
-            "What does 'feeling seen' look like for you — and when did you last experience it?",
-            "What would you say if you could be completely honest with someone you trust?",
-          ],
-          grateful: [
-            "What recent moment of appreciation surprised you?",
-            "Who showed up for you lately in a way you haven't thanked yet?",
-            "How has gratitude changed what you notice in your daily life?",
-            "What ordinary thing would you miss deeply if it were gone?",
-            "How might you pass this sense of appreciation along to someone else?",
-          ],
-        };
+        // anxious / lonely / grateful: kept as before (topEmotion is never one of them today).
+        const EMOTION_PROMPT_BANKS: Record<string, string[]> = Object.fromEntries(
+          (["sadness", "stressed", "anger", "confused", "hopeful", "joy", "anxious", "lonely", "grateful"] as const).map(
+            (e) => [e, promptKeys(`reflectPrompt${cap(e)}`, 5).map((k) => t[k])],
+          ),
+        );
 
         const dayIndex = Math.floor(Date.now() / 86400000);
         let bank: string[] | undefined;
@@ -2225,7 +2115,7 @@ function TrendsScreenContent() {
         return (
           <View style={{ marginTop: 28 }}>
             <Text style={{ fontSize: 13, fontWeight: "600", color: colors.textSecondary, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
-              Reflect on this
+              {t.reflectTitle}
             </Text>
             <View style={{
               borderRadius: 16,
@@ -2236,10 +2126,10 @@ function TrendsScreenContent() {
             }}>
               {meta && <Ionicons name={meta.icon as any} size={18} color={meta.iconColor} style={{ marginBottom: 8 }} />}
               <Text style={{ fontSize: 14, color: colors.textPrimary, lineHeight: 22, fontStyle: "italic" }}>
-                "{prompt}"
+                {fmt(t.quoted, { text: prompt })}
               </Text>
               <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 10 }}>
-                {bank ? "Based on your recent emotional pattern." : "A daily prompt to spark reflection."} Take a moment to write this out in your next chat.
+                {bank ? t.reflectFootBank : t.reflectFootGeneral}
               </Text>
             </View>
           </View>
