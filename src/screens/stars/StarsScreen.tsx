@@ -20,6 +20,8 @@ import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
 import { setPendingChatDraft, takePendingStarsDraft } from "../../lib/chatDraft";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
 import { useTheme } from "../../theme/ThemeContext";
+import { useSettings } from "../../state/SettingsContext";
+import { menuStrings } from "../../navigation/menuStrings";
 import { useTvMicInput } from "../../hooks/useTvMicInput";
 
 // #334 TV (owner 26 Dec 2026, mock-up option A): on a TV the page shows its remote-friendly layout and asks
@@ -39,10 +41,13 @@ export type StarsPageEvent =
     | { type: "voice"; lang: string }
     | { type: "voiceStop" };
 
-/** Owner 31 Dec 2026: the page follows the APP's light/dark choice (never mixed). TV is always dark. */
-export function starsPageUrl(isTV: boolean = Platform.isTV === true, theme?: "light" | "dark"): string {
-    if (isTV) return buildApiUrl("/embed/stars?tv=1");
-    return buildApiUrl(theme ? `/embed/stars?theme=${theme}` : "/embed/stars");
+/** Owner 31 Dec 2026: the page follows the APP's light/dark choice (never mixed). TV is always dark.
+ *  #362/#367 (owner 31 Dec 2026, one language everywhere): and the APP's language (two-letter code only; anything
+ *  else ⇒ none, the page's own default) — without it the page opened in English inside a Bengali app. */
+export function starsPageUrl(isTV: boolean = Platform.isTV === true, theme?: "light" | "dark", lang?: string | null): string {
+    const l = String(lang ?? "").trim().toLowerCase();
+    const q = [isTV ? "tv=1" : "", /^[a-z]{2}$/.test(l) ? `lang=${l}` : "", !isTV && theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
+    return buildApiUrl(q ? `/embed/stars?${q}` : "/embed/stars");
 }
 
 /** The sign-in to use: a real account first, else the guest identity. */
@@ -122,7 +127,9 @@ function StarsForOnePerson() {
     const webRef = useRef<WebHandle | null>(null);
     const { isDark } = useTheme() as any;
     const dark = Platform.isTV || isDark !== false;
-    const startUrl = useMemo(() => starsPageUrl(Platform.isTV === true, dark ? "dark" : "light"), [dark]);
+    const { toneContext } = useSettings() as any;
+    const lang = toneContext?.user?.preferredLang;
+    const startUrl = useMemo(() => starsPageUrl(Platform.isTV === true, dark ? "dark" : "light", lang), [dark, lang]);
     const bg = dark ? "#0b0b10" : "#f8fafc";
     const origin = useMemo(() => originOf(startUrl), [startUrl]);
     const [failed, setFailed] = useState(false);
@@ -183,7 +190,7 @@ function StarsForOnePerson() {
     return (
         <View style={{ flex: 1, backgroundColor: bg, paddingTop: topInset }}>
             {!Platform.isTV && <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
-                <Text style={{ flex: 1, color: dark ? "#f4f4f5" : "#18181b", fontSize: 16, fontWeight: "600" }}>✨ Your stars</Text>
+                <Text style={{ flex: 1, color: dark ? "#f4f4f5" : "#18181b", fontSize: 16, fontWeight: "600" }} testID="stars-title">✨ {menuStrings(lang).stars}</Text>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Reload" onPress={() => { setFailed(false); webRef.current?.reload(); }} style={{ padding: 4 }}>
                     <Ionicons name="refresh" size={18} color={dark ? "#a1a1aa" : "#52525b"} />
                 </TouchableOpacity>

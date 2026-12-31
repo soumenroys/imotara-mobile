@@ -25,6 +25,13 @@ describe("pages inside the app follow the app's light/dark", () => {
     it("phones pass the theme", () => {
         expect(starsPageUrl(false, "light")).toBe(`${O}/embed/stars?theme=light`);
         expect(starsPageUrl(false, "dark")).toBe(`${O}/embed/stars?theme=dark`);
+        // #367 check (owner 31 Dec 2026): Stars opened in English inside a Bengali app ⇒ it gets the app's language too
+        expect(starsPageUrl(false, "light", "bn")).toBe(`${O}/embed/stars?lang=bn&theme=light`);
+        expect(starsPageUrl(true, "dark", "hi")).toBe(`${O}/embed/stars?tv=1&lang=hi`);
+        expect(starsPageUrl(false, "dark", "auto")).toBe(`${O}/embed/stars?theme=dark`);
+        expect(read("screens/stars/StarsScreen.tsx")).toMatch(/starsPageUrl\(Platform\.isTV === true, dark \? "dark" : "light", lang\), \[dark, lang\]/);
+        // and the app's own heading above the page is in the app's language too (was English "Your stars")
+        expect(read("screens/stars/StarsScreen.tsx")).toMatch(/✨ \{menuStrings\(lang\)\.stars\}/);
         expect(yogaPageUrl("bn", false, "light")).toBe(`${O}/embed/yoga?lang=bn&theme=light`);
         expect(storiesPageUrl("hi", false, "dark")).toBe(`${O}/embed/stories?lang=hi&theme=dark`);
     });

@@ -7,6 +7,7 @@ jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("../config/api", () => ({ buildApiUrl: (p: string) => `https://www.imotara.com${p}` }));
 jest.mock("../lib/fetchWithTimeout", () => ({ fetchWithTimeout: jest.fn() }));
 jest.mock("../auth/AuthContext", () => ({ useAuth: () => ({}) }));
+jest.mock("../state/SettingsContext", () => ({ useSettings: () => ({}) }));
 jest.mock("../screens/connect/calls/CallScreenModal", () => ({
     originOf: (u: string) => { const m = u.match(/^(https?:\/\/[^/?#]+)/i); return m ? m[1].toLowerCase() : ""; },
     tokenScript: () => "",
