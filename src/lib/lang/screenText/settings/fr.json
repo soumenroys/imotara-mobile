@@ -520,5 +520,13 @@
   "howFooter1": "Vous n'avez pas besoin de savoir quoi dire.",
   "howFooter2": "Lancez-vous — Imotara vous accompagne là où vous en êtes.",
   "searchPlaceholder": "Rechercher un réglage ou décrire ce qu'il vous faut...",
-  "searchNoResults": "Aucun réglage trouvé pour « {query} »"
+  "searchNoResults": "Aucun réglage trouvé pour « {query} »",
+  "panelPlanTitle": "Formule et soutien",
+  "currentPlanLabel": "Formule actuelle",
+  "planFreeHint": "Passez à une formule supérieure pour des réponses illimitées, un historique illimité et le choix de la voix.",
+  "sectionUpgrade": "Évoluer",
+  "sectionInsights": "Aperçus",
+  "voicePreviewYours": "🔊 Écouter votre voix",
+  "preferredLanguage": "Langue préférée",
+  "companionPersona": "Style du compagnon"
 }

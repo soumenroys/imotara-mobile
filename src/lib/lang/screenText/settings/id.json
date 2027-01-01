@@ -520,5 +520,13 @@
   "howFooter1": "Kamu tidak harus tahu apa yang mau dikatakan.",
   "howFooter2": "Mulai saja — Imotara menemuimu di mana pun kamu berada.",
   "searchPlaceholder": "Cari pengaturan atau jelaskan yang kamu perlukan...",
-  "searchNoResults": "Tidak ada pengaturan untuk \"{query}\""
+  "searchNoResults": "Tidak ada pengaturan untuk \"{query}\"",
+  "panelPlanTitle": "Paket & Dukungan",
+  "currentPlanLabel": "Paket saat ini",
+  "planFreeHint": "Tingkatkan untuk balasan tanpa batas, riwayat tanpa batas, dan pilihan suara.",
+  "sectionUpgrade": "Tingkatkan",
+  "sectionInsights": "Wawasan",
+  "voicePreviewYours": "🔊 Dengar suaramu",
+  "preferredLanguage": "Bahasa pilihan",
+  "companionPersona": "Karakter pendamping"
 }

@@ -520,5 +520,13 @@
   "howFooter1": "ఏం చెప్పాలో మీకు తెలియాల్సిన అవసరం లేదు.",
   "howFooter2": "ఊరికే మొదలుపెట్టండి — మీరు ఎక్కడ ఉన్నారో అక్కడే Imotara మిమ్మల్ని కలుస్తుంది.",
   "searchPlaceholder": "సెట్టింగ్‌లు వెతకండి లేదా మీకు ఏం కావాలో వివరించండి...",
-  "searchNoResults": "“{query}” కోసం సెట్టింగ్‌లు ఏవీ లేవు"
+  "searchNoResults": "“{query}” కోసం సెట్టింగ్‌లు ఏవీ లేవు",
+  "panelPlanTitle": "ప్లాన్ & సహాయం",
+  "currentPlanLabel": "ప్రస్తుత ప్లాన్",
+  "planFreeHint": "అపరిమిత జవాబులు, అపరిమిత చరిత్ర, మీకు నచ్చిన గొంతు కోసం అప్‌గ్రేడ్ చేయండి.",
+  "sectionUpgrade": "అప్‌గ్రేడ్",
+  "sectionInsights": "విశ్లేషణలు",
+  "voicePreviewYours": "🔊 మీ గొంతు వినండి",
+  "preferredLanguage": "ఇష్టమైన భాష",
+  "companionPersona": "తోడు స్వభావం"
 }

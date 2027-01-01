@@ -520,5 +520,13 @@
   "howFooter1": "You do not have to know what to say.",
   "howFooter2": "Just start — Imotara meets you where you are.",
   "searchPlaceholder": "Search settings or describe what you need...",
-  "searchNoResults": "No settings found for \"{query}\""
+  "searchNoResults": "No settings found for \"{query}\"",
+  "panelPlanTitle": "Plan & Support",
+  "currentPlanLabel": "Current plan",
+  "planFreeHint": "Upgrade for unlimited replies, unlimited history and your choice of voice.",
+  "sectionUpgrade": "Upgrade",
+  "sectionInsights": "Insights",
+  "voicePreviewYours": "🔊 Preview your voice",
+  "preferredLanguage": "Preferred language",
+  "companionPersona": "Companion persona"
 }

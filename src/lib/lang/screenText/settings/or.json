@@ -520,5 +520,13 @@
   "howFooter1": "କ’ଣ କହିବେ ତାହା ଆପଣଙ୍କୁ ଜାଣିବା ଦରକାର ନାହିଁ।",
   "howFooter2": "କେବଳ ଆରମ୍ଭ କରନ୍ତୁ — ଆପଣ ଯେଉଁଠି ଅଛନ୍ତି Imotara ସେଇଠି ଆପଣଙ୍କୁ ଭେଟେ।",
   "searchPlaceholder": "ସେଟିଂସ୍ ଖୋଜନ୍ତୁ କିମ୍ବା ଆପଣଙ୍କୁ କ’ଣ ଦରକାର ବର୍ଣ୍ଣନା କରନ୍ତୁ...",
-  "searchNoResults": "“{query}” ପାଇଁ କୌଣସି ସେଟିଂସ୍ ମିଳିଲା ନାହିଁ"
+  "searchNoResults": "“{query}” ପାଇଁ କୌଣସି ସେଟିଂସ୍ ମିଳିଲା ନାହିଁ",
+  "panelPlanTitle": "ପ୍ଲାନ୍ ଓ ସହାୟତା",
+  "currentPlanLabel": "ବର୍ତ୍ତମାନର ପ୍ଲାନ୍",
+  "planFreeHint": "ଅସୀମିତ ଉତ୍ତର, ଅସୀମିତ ଇତିହାସ ଓ ଆପଣଙ୍କ ପସନ୍ଦର ସ୍ୱର ପାଇଁ ଅପଗ୍ରେଡ୍ କରନ୍ତୁ।",
+  "sectionUpgrade": "ଅପଗ୍ରେଡ୍",
+  "sectionInsights": "ଅନ୍ତର୍ଦୃଷ୍ଟି",
+  "voicePreviewYours": "🔊 ଆପଣଙ୍କ ସ୍ୱର ଶୁଣନ୍ତୁ",
+  "preferredLanguage": "ପସନ୍ଦର ଭାଷା",
+  "companionPersona": "ସାଥୀଙ୍କ ସ୍ୱଭାବ"
 }

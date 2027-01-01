@@ -520,5 +520,13 @@
   "howFooter1": "לא צריך לדעת מה להגיד.",
   "howFooter2": "פשוט להתחיל — Imotara פוגשת אותך בדיוק במקום שלך.",
   "searchPlaceholder": "חיפוש בהגדרות או תיאור של מה שצריך...",
-  "searchNoResults": "לא נמצאו הגדרות עבור \"{query}\""
+  "searchNoResults": "לא נמצאו הגדרות עבור \"{query}\"",
+  "panelPlanTitle": "תוכנית ותמיכה",
+  "currentPlanLabel": "התוכנית הנוכחית",
+  "planFreeHint": "שדרוג נותן תשובות ללא הגבלה, היסטוריה ללא הגבלה ובחירת קול.",
+  "sectionUpgrade": "שדרוג",
+  "sectionInsights": "תובנות",
+  "voicePreviewYours": "🔊 השמעת הקול שלך",
+  "preferredLanguage": "שפה מועדפת",
+  "companionPersona": "אופי המלווה"
 }

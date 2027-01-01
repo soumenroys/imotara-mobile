@@ -17,6 +17,9 @@ import { normaliseTier, prettyTier, type LicenseTier } from "../../licensing/fea
 import { orgBillingTypeMeta } from "../../lib/imotara/orgBilling";
 import { tvNotFocusable } from "../../lib/tv/tvFocus";
 import { appAlert } from "../../lib/tv/appAlert";
+// #372 (owner 02 Jan 2027): the panel follows the ONE Imotara language — same words as Settings.
+import SETTINGS_EN from "../../lib/lang/screenText/settings/en.json";
+import { useScreenText, fmt } from "../../lib/lang/screenText";
 
 type DonationItem = { id: string; label: string; amount: number };
 const DONATE_PRESETS = DONATION_PRESETS as readonly DonationItem[];
@@ -77,6 +80,7 @@ export function PlanSupportQuickPanel({
   orgId, orgName, orgRole, orgBillingType,
 }: Props) {
   const tokensOnNow = useTokensOn(); // #361 step 28
+  const { t } = useScreenText("settings", SETTINGS_EN);
   const colors = useColors();
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -138,7 +142,7 @@ export function PlanSupportQuickPanel({
       const base = getApiBaseUrl();
       await Linking.openURL(`${base}/donate`);
     } catch {
-      appAlert("Error", "Could not open donation page. Please try again.");
+      appAlert(t.error, t.donateOpenFailed);
     } finally {
       setDonating(false);
     }
@@ -187,7 +191,7 @@ export function PlanSupportQuickPanel({
           justifyContent: "space-between",
         }}>
           <Text style={{ fontSize: 17, fontWeight: "700", color: colors.textPrimary }}>
-            Plan & Support
+            {t.panelPlanTitle}
           </Text>
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Text style={{ fontSize: 22, color: colors.textSecondary, lineHeight: 26 }}>×</Text>
@@ -200,10 +204,10 @@ export function PlanSupportQuickPanel({
           showsVerticalScrollIndicator={false}
         >
           {/* ── Your Plan ── */}
-          <SectionTitle label="Your plan" colors={colors} />
+          <SectionTitle label={t.sectionPlan} colors={colors} />
           <Card colors={colors}>
             <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 2 }}>
-              Current plan
+              {t.currentPlanLabel}
             </Text>
             <Text style={{ fontSize: 18, fontWeight: "700", color: colors.textPrimary, marginBottom: 6 }}>
               {tierLabel}
@@ -215,8 +219,9 @@ export function PlanSupportQuickPanel({
                 <View style={{ marginTop: 2, marginBottom: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSoft, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Text style={{ fontSize: 11, color: colors.primary }}>{icon}</Text>
                   <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1 }}>
-                    Managed by{" "}
+                    {t.managedBy.split("{org}")[0]}
                     <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{orgName}</Text>
+                    {t.managedBy.split("{org}")[1] ?? ""}
                     {label ? <Text style={{ color: colors.textSecondary }}> · {label}</Text> : null}
                     {orgRole ? <Text style={{ color: colors.textSecondary }}> · {orgRole}</Text> : null}
                   </Text>
@@ -226,12 +231,12 @@ export function PlanSupportQuickPanel({
             {licenseExpiresAt ? (
               <Text style={{ fontSize: 12, color: colors.textSecondary }}>
                 {new Date(licenseExpiresAt).getTime() > Date.now()
-                  ? `Renews ${new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-                  : `Expired ${new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`}
+                  ? fmt(t.planRenews, { date: new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) })
+                  : fmt(t.planExpired, { date: new Date(licenseExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) })}
               </Text>
             ) : isFree ? (
               <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                Upgrade for unlimited replies, unlimited history and your choice of voice.
+                {t.planFreeHint}
               </Text>
             ) : null}
           </Card>
@@ -239,13 +244,13 @@ export function PlanSupportQuickPanel({
           {/* ── Upgrade — hidden for org members, their plan is managed by their org ── */}
           {!orgId && (
             <>
-              <SectionTitle label="Upgrade" colors={colors} />
+              <SectionTitle label={t.sectionUpgrade} colors={colors} />
               <Card colors={colors}>
                 <Text style={{ fontSize: 14, fontWeight: "600", color: colors.textPrimary, marginBottom: 4 }}>
-                  Upgrade your plan
+                  {t.upgradeTitle}
                 </Text>
                 <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                  Unlock unlimited replies, unlimited history, your choice of voice, and more.
+                  {t.upgradeBody}
                 </Text>
                 <TouchableOpacity
                   onPress={() => { if (tokensOnNow) setShowTokens(true); else setShowUpgrade(true); }}
@@ -258,7 +263,7 @@ export function PlanSupportQuickPanel({
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: "700", color: colors.primary }}>
-                    View plans →
+                    {t.upgradeViewPlans}
                   </Text>
                 </TouchableOpacity>
               </Card>
@@ -266,11 +271,11 @@ export function PlanSupportQuickPanel({
           )}
 
           {/* ── Emotion Insights ── */}
-          <SectionTitle label="Insights" colors={colors} />
+          <SectionTitle label={t.sectionInsights} colors={colors} />
           <Card colors={colors}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
               <Text style={{ fontSize: 14, fontWeight: "500", color: colors.textPrimary }}>
-                Emotion Insights
+                {t.emotionInsightsTitle}
               </Text>
               <Switch
                 value={emotionInsightsEnabled}
@@ -280,18 +285,18 @@ export function PlanSupportQuickPanel({
               />
             </View>
             <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-              Imotara gives deeper emotional reflections and gentle prompts when enabled.
+              {t.emotionInsightsBody}
             </Text>
           </Card>
 
           {/* ── Support ── (#361 step 28: not on the TV while tokens are on) */}
-          {!(Platform.isTV && tokensOnNow) && <SectionTitle label="Support Imotara" colors={colors} />}
+          {!(Platform.isTV && tokensOnNow) && <SectionTitle label={t.supportTitle.replace(/\s*🇮🇳/u, "")} colors={colors} />}
           {!(Platform.isTV && tokensOnNow) && <Card colors={colors}>
             <Text style={{ fontSize: 14, fontWeight: "500", color: colors.textPrimary, marginBottom: 6 }}>
-              Support Imotara 🇮🇳
+              {t.supportTitle}
             </Text>
             <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
-              Privacy-first, built in India. Leave a tip to support development — all features stay free.
+              {t.supportBody}
             </Text>
 
             {Platform.OS === "ios" ? (

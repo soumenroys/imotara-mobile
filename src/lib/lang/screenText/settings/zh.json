@@ -520,5 +520,13 @@
   "howFooter1": "你不需要知道该说什么。",
   "howFooter2": "直接开始 —— Imotara 会在你所在的地方与你相遇。",
   "searchPlaceholder": "搜索设置，或描述你需要什么…",
-  "searchNoResults": "没有找到与“{query}”相关的设置"
+  "searchNoResults": "没有找到与“{query}”相关的设置",
+  "panelPlanTitle": "方案与支持",
+  "currentPlanLabel": "当前方案",
+  "planFreeHint": "升级后可无限回复、无限保存记录，并可选择声音。",
+  "sectionUpgrade": "升级",
+  "sectionInsights": "洞察",
+  "voicePreviewYours": "🔊 试听你的声音",
+  "preferredLanguage": "偏好语言",
+  "companionPersona": "陪伴者风格"
 }

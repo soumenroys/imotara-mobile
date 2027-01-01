@@ -520,5 +520,13 @@
   "howFooter1": "آپ کو یہ جاننے کی ضرورت نہیں کہ کیا کہنا ہے۔",
   "howFooter2": "بس شروع کریں — Imotara آپ سے وہیں ملتا ہے جہاں آپ ہیں۔",
   "searchPlaceholder": "ترتیبات تلاش کریں یا بتائیں آپ کو کیا چاہیے...",
-  "searchNoResults": "\"{query}\" کے لیے کوئی ترتیب نہیں ملی"
+  "searchNoResults": "\"{query}\" کے لیے کوئی ترتیب نہیں ملی",
+  "panelPlanTitle": "پلان اور سپورٹ",
+  "currentPlanLabel": "موجودہ پلان",
+  "planFreeHint": "لامحدود جوابات، لامحدود ہسٹری اور اپنی پسند کی آواز کے لیے اپ گریڈ کریں۔",
+  "sectionUpgrade": "اپ گریڈ",
+  "sectionInsights": "بصیرت",
+  "voicePreviewYours": "🔊 اپنی آواز سنیں",
+  "preferredLanguage": "پسندیدہ زبان",
+  "companionPersona": "ساتھی کا مزاج"
 }

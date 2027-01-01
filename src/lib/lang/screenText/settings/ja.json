@@ -520,5 +520,13 @@
   "howFooter1": "何を言えばいいか、わからなくても大丈夫です。",
   "howFooter2": "とにかく始めてみてください — Imotara は今のあなたのところに寄り添います。",
   "searchPlaceholder": "設定を検索、またはしたいことを入力…",
-  "searchNoResults": "「{query}」に当てはまる設定はありません"
+  "searchNoResults": "「{query}」に当てはまる設定はありません",
+  "panelPlanTitle": "プランとサポート",
+  "currentPlanLabel": "現在のプラン",
+  "planFreeHint": "アップグレードすると、返信と履歴が無制限になり、声も選べます。",
+  "sectionUpgrade": "アップグレード",
+  "sectionInsights": "インサイト",
+  "voicePreviewYours": "🔊 あなたの声を試聴",
+  "preferredLanguage": "使う言語",
+  "companionPersona": "コンパニオンの人柄"
 }

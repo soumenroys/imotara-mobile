@@ -520,5 +520,13 @@
   "howFooter1": "لا يلزمك أن تعرف ماذا تقول.",
   "howFooter2": "ابدأ فقط — Imotara يلاقيك حيث أنت.",
   "searchPlaceholder": "ابحث في الإعدادات أو صِف ما تحتاجه...",
-  "searchNoResults": "لا توجد إعدادات تطابق \"{query}\""
+  "searchNoResults": "لا توجد إعدادات تطابق \"{query}\"",
+  "panelPlanTitle": "الخطة والدعم",
+  "currentPlanLabel": "الخطة الحالية",
+  "planFreeHint": "رقِّ خطتك لردود غير محدودة وسجل غير محدود واختيار الصوت.",
+  "sectionUpgrade": "ترقية",
+  "sectionInsights": "رؤى",
+  "voicePreviewYours": "🔊 معاينة صوتك",
+  "preferredLanguage": "اللغة المفضلة",
+  "companionPersona": "شخصية الرفيق"
 }

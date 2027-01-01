@@ -520,5 +520,13 @@
   "howFooter1": "কী বলবে, সেটা জানার দরকার নেই।",
   "howFooter2": "শুধু শুরু করো — তুমি যেখানে আছ, Imotara সেখানেই তোমার পাশে।",
   "searchPlaceholder": "সেটিংসে খোঁজো বা কী দরকার লেখো...",
-  "searchNoResults": "\"{query}\"-এর জন্য কোনো সেটিং পাওয়া যায়নি"
+  "searchNoResults": "\"{query}\"-এর জন্য কোনো সেটিং পাওয়া যায়নি",
+  "panelPlanTitle": "প্ল্যান ও সহায়তা",
+  "currentPlanLabel": "এখনকার প্ল্যান",
+  "planFreeHint": "আপগ্রেড করলে পাবে সীমাহীন উত্তর, সীমাহীন ইতিহাস আর নিজের পছন্দের কণ্ঠ।",
+  "sectionUpgrade": "আপগ্রেড",
+  "sectionInsights": "ঝলক",
+  "voicePreviewYours": "🔊 তোমার কণ্ঠ শুনে দেখো",
+  "preferredLanguage": "পছন্দের ভাষা",
+  "companionPersona": "সঙ্গীর ধরন"
 }

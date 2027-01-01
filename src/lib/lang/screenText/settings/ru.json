@@ -520,5 +520,13 @@
   "howFooter1": "Не обязательно знать, что сказать.",
   "howFooter2": "Просто начните — Imotara встретит вас там, где вы сейчас.",
   "searchPlaceholder": "Ищите в настройках или опишите, что вам нужно...",
-  "searchNoResults": "По запросу «{query}» настройки не найдены"
+  "searchNoResults": "По запросу «{query}» настройки не найдены",
+  "panelPlanTitle": "Тариф и поддержка",
+  "currentPlanLabel": "Текущий тариф",
+  "planFreeHint": "Улучшите тариф: безлимитные ответы, безлимитная история и выбор голоса.",
+  "sectionUpgrade": "Улучшить",
+  "sectionInsights": "Анализ",
+  "voicePreviewYours": "🔊 Послушать ваш голос",
+  "preferredLanguage": "Предпочитаемый язык",
+  "companionPersona": "Характер компаньона"
 }

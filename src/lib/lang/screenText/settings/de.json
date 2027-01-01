@@ -520,5 +520,13 @@
   "howFooter1": "Du musst nicht wissen, was du sagen sollst.",
   "howFooter2": "Fang einfach an – Imotara holt dich da ab, wo du gerade bist.",
   "searchPlaceholder": "Einstellungen durchsuchen oder beschreiben, was du brauchst...",
-  "searchNoResults": "Keine Einstellungen für „{query}“ gefunden"
+  "searchNoResults": "Keine Einstellungen für „{query}“ gefunden",
+  "panelPlanTitle": "Tarif & Unterstützung",
+  "currentPlanLabel": "Aktueller Tarif",
+  "planFreeHint": "Upgrade für unbegrenzte Antworten, unbegrenzten Verlauf und deine Wahl der Stimme.",
+  "sectionUpgrade": "Upgrade",
+  "sectionInsights": "Einblicke",
+  "voicePreviewYours": "🔊 Deine Stimme anhören",
+  "preferredLanguage": "Bevorzugte Sprache",
+  "companionPersona": "Art der Begleitung"
 }

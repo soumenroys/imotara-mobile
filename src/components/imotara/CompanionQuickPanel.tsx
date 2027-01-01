@@ -13,6 +13,10 @@ import { AVATAR_IMAGES, resolveAvatarImage } from "../../assets/avatarImages";
 import type { ToneContextPayload } from "../../api/aiClient";
 import { concreteLang } from "../../api/aiClient";
 import { nativeName } from "../../navigation/menuStrings";
+// #372 (owner 02 Jan 2027): the panel follows the ONE Imotara language — same words as Settings.
+import SETTINGS_EN from "../../lib/lang/screenText/settings/en.json";
+import { useScreenText, fmt } from "../../lib/lang/screenText";
+
 
 const PANEL_WIDTH = Math.min(Dimensions.get("window").width * 0.90, 420);
 
@@ -37,6 +41,7 @@ function AvatarPicker({
   gender, ageValue, onChange, name, disabled,
 }: { gender?: string; ageValue: number; onChange: (a: number) => void; name?: string; disabled?: boolean }) {
   const colors = useColors();
+  const { t } = useScreenText("settings", SETTINGS_EN);
   const canShow = (gender === "male" || gender === "female") && !disabled;
   const idx = AVATAR_AGES.indexOf(ageValue);
   const safeIdx = idx === -1 ? 2 : idx;
@@ -45,11 +50,10 @@ function AvatarPicker({
   if (!canShow) {
     return (
       <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>
-        Set Gender to{" "}
-        <Text style={{ fontWeight: "700", color: colors.textPrimary }}>Male</Text>
-        {" "}or{" "}
-        <Text style={{ fontWeight: "700", color: colors.textPrimary }}>Female</Text>
-        {" "}to choose an avatar.
+        {t.avatarChooseHint.split(/(\{male\}|\{female\})/).map((part, i) =>
+          part === "{male}" || part === "{female}"
+            ? <Text key={i} style={{ fontWeight: "700", color: colors.textPrimary }}>{part === "{male}" ? t.male : t.female}</Text>
+            : part)}
       </Text>
     );
   }
@@ -73,7 +77,7 @@ function AvatarPicker({
                 <Image source={AVATAR_IMAGES[gender!]?.[age]} style={{ width: 42, height: 42 }} resizeMode="cover" />
               </View>
               <Text style={{ fontSize: 9, color: active ? colors.primary : colors.textSecondary, fontWeight: active ? "700" : "400" }}>
-                {AVATAR_AGE_LABEL[age]}
+                {age === 6 ? t.ageUnder13 : AVATAR_AGE_LABEL[age]}
               </Text>
             </TouchableOpacity>
           );
@@ -130,6 +134,7 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
   const colors = useColors();
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { t } = useScreenText("settings", SETTINGS_EN);
   const slideAnim = useRef(new Animated.Value(-PANEL_WIDTH)).current;
 
   const [companionNameDraft, setCompanionNameDraft] = useState(toneContext?.companion?.name ?? "");
@@ -195,11 +200,16 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
   const mismatch = enabled && agT === "under_13" && ["mentor","elder","parent_like","partner_like"].includes(rel);
 
   const rsPreviews: Record<string, string> = {
-    comfort:  "“That sounds really hard. I’m here with you — take all the time you need.”",
-    reflect:  "“What do you think that feeling is trying to tell you?”",
-    motivate: "“You’re doing better than you think. One small step is all it takes today.”",
-    advise:   "“Here’s what might help: start with the smallest task, just to build momentum.”",
+    comfort:  t.respondSampleComfort,
+    reflect:  t.respondSampleReflect,
+    motivate: t.respondSampleMotivate,
+    advise:   t.respondSampleAdvise,
   };
+  const relLabel: Record<string, string> = {
+    prefer_not: t.relPreferNot, friend: t.relFriend, mentor: t.relMentor, elder: t.relElder, coach: t.relCoach,
+    sibling: t.relSibling, junior_buddy: t.relJuniorBuddy, parent_like: t.relParentLike, partner_like: t.relPartnerLike,
+  };
+  const cadenceLabel = (d: number) => (d === 7 ? t.cadence1w : d === 14 ? t.cadence2w : d === 30 ? t.cadenceMonthly : t.cadence2m);
 
   return (
     <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -230,7 +240,7 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
         >
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
-            <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>Your Companion</Text>
+            <Text style={{ fontSize: 16, fontWeight: "700", color: colors.textPrimary }}>{t.sectionCompanion}</Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}>
               <Text style={{ fontSize: 26, lineHeight: 28, color: colors.textSecondary }}>×</Text>
             </TouchableOpacity>
@@ -240,34 +250,34 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
 
             {/* ══ PERSONAL INFO ══ */}
             <Card>
-              <CardTitle>Personal info</CardTitle>
+              <CardTitle>{t.personalInfoTitle}</CardTitle>
               <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                Optional. Used to make wording feel more natural. Never shared.
+                {t.personalInfoBody}
               </Text>
 
-              <FieldLabel>Your name (optional)</FieldLabel>
+              <FieldLabel>{t.yourName}</FieldLabel>
               <TextInput
                 value={toneContext?.user?.name ?? ""}
                 onChangeText={(t) => setUser({ name: t })}
-                placeholder="e.g., Sam"
+                placeholder={t.yourNamePlaceholder}
                 placeholderTextColor={colors.textSecondary}
                 autoCorrect={false}
                 style={[styles.input, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.surface }]}
               />
 
-              <FieldLabel>Age range</FieldLabel>
+              <FieldLabel>{t.ageRange}</FieldLabel>
               <View style={styles.pills}>
                 {(["prefer_not","13_17","18_24","25_34","35_44","45_54","55_64","65_plus"] as const).map((id) => (
-                  <Pill key={id} label={id === "prefer_not" ? "Prefer not" : id.replace("_", "–")}
+                  <Pill key={id} label={id === "prefer_not" ? t.preferNotSay : id === "65_plus" ? "65+" : id.replace("_", "–")}
                     active={((toneContext?.user?.ageTone ?? toneContext?.user?.ageRange) || "prefer_not") === id}
                     onPress={() => setUser({ ageTone: id as any, ageRange: id as any, avatarAge: AGE_TO_AVATAR[id] ?? 26 })}
                   />
                 ))}
               </View>
 
-              <FieldLabel>Gender</FieldLabel>
+              <FieldLabel>{t.gender}</FieldLabel>
               <View style={styles.pills}>
-                {([["prefer_not","Prefer not"],["female","Female"],["male","Male"],["nonbinary","Non-binary"],["other","Other"]] as const).map(([id, label]) => (
+                {([["prefer_not",t.preferNotSay],["female",t.female],["male",t.male],["nonbinary",t.nonBinary],["other",t.other]] as const).map(([id, label]) => (
                   <Pill key={id} label={label}
                     active={(toneContext?.user?.gender || "prefer_not") === id}
                     onPress={() => setUser({ gender: id as any })}
@@ -275,7 +285,7 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
                 ))}
               </View>
 
-              <FieldLabel>Avatar appearance</FieldLabel>
+              <FieldLabel>{t.avatarAppearance}</FieldLabel>
               <AvatarPicker
                 gender={toneContext?.user?.gender}
                 ageValue={toneContext?.user?.avatarAge ?? 26}
@@ -290,10 +300,10 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
                 }}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}
               >
-                <Text style={{ fontSize: 12, color: colors.primary }}>{voicePreviewId === "u" ? "⏹ Stop preview" : "🔊 Preview your voice"}</Text>
+                <Text style={{ fontSize: 12, color: colors.primary }}>{voicePreviewId === "u" ? t.voicePreviewStop : t.voicePreviewYours}</Text>
               </TouchableOpacity>
 
-              <FieldLabel>Preferred language</FieldLabel>
+              <FieldLabel>{t.preferredLanguage}</FieldLabel>
               <View style={styles.pills}>
                 {(["en","hi","bn","ta","te","mr","gu","kn","ml","pa","or","ur","ar","zh","fr","de","he","id","ja","pt","ru","es"] as const).map((id) => (
                   <Pill key={id} label={nativeName(id) /* #364: each language in its own script, as the website */}
@@ -307,40 +317,40 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
             {/* ══ COMPANION PERSONA ══ */}
             <Card>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-                <CardTitle>Companion persona</CardTitle>
+                <CardTitle>{t.companionPersona}</CardTitle>
                 <Switch value={enabled} onValueChange={(v) => setComp({ enabled: v })}
                   trackColor={{ false: isDark ? "#4b5563" : "#94a3b8", true: colors.primary }}
                   thumbColor="#f9fafb"
                 />
               </View>
               <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 8 }}>
-                Guides wording and warmth — won't pretend to be a real person.
+                {fmt(t.toneIntro, { name: toneContext?.companion?.name?.trim() || "Imotara" })}
               </Text>
 
-              <FieldLabel>Companion name (optional)</FieldLabel>
+              <FieldLabel>{t.companionName}</FieldLabel>
               <TextInput
                 value={companionNameDraft}
                 onChangeText={setCompanionNameDraft}
                 onBlur={() => setComp({ name: companionNameDraft })}
-                placeholder="e.g. Imotara"
+                placeholder={t.companionNamePlaceholder}
                 placeholderTextColor={colors.textSecondary}
                 editable={enabled}
                 style={[styles.input, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.surface, opacity: enabled ? 1 : 0.4 }]}
               />
 
-              <FieldLabel>Relationship tone</FieldLabel>
+              <FieldLabel>{t.relationshipTone}</FieldLabel>
               <View style={styles.pills}>
-                {([["prefer_not","Prefer not"],["friend","Friend"],["mentor","Mentor"],["elder","Elder"],["coach","Coach"],["sibling","Sibling"],["junior_buddy","Junior buddy"],["parent_like","Parent-like"],["partner_like","Partner-like"]] as const).map(([id, label]) => (
-                  <Pill key={id} label={label} disabled={!enabled}
+                {(["prefer_not","friend","mentor","elder","coach","sibling","junior_buddy","parent_like","partner_like"] as const).map((id) => (
+                  <Pill key={id} label={relLabel[id]} disabled={!enabled}
                     active={(toneContext?.companion?.relationship || "prefer_not") === id}
                     onPress={() => setComp({ relationship: id })}
                   />
                 ))}
               </View>
 
-              <FieldLabel>Age tone</FieldLabel>
+              <FieldLabel>{t.ageTone}</FieldLabel>
               <View style={styles.pills}>
-                {([["prefer_not","Prefer not"],["under_13","Under 13"],["13_17","13–17"],["18_24","18–24"],["25_34","25–34"],["35_44","35–44"],["45_54","45–54"],["55_64","55–64"],["65_plus","65+"]] as const).map(([id, label]) => (
+                {([["prefer_not",t.preferNotSay],["under_13",t.ageUnder13],["13_17","13–17"],["18_24","18–24"],["25_34","25–34"],["35_44","35–44"],["45_54","45–54"],["55_64","55–64"],["65_plus","65+"]] as const).map(([id, label]) => (
                   <Pill key={id} label={label} disabled={!enabled}
                     active={((toneContext?.companion?.ageTone ?? toneContext?.companion?.ageRange) || "prefer_not") === id}
                     onPress={() => setComp({ ageTone: id as any, ageRange: id as any, avatarAge: AGE_TO_AVATAR[id] ?? 26 })}
@@ -350,20 +360,20 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
 
               {mismatch && (
                 <View style={{ borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10, borderColor: "rgba(251,191,36,0.55)", backgroundColor: "rgba(251,191,36,0.1)" }}>
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textPrimary, marginBottom: 4 }}>Heads up</Text>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textPrimary, marginBottom: 4 }}>{t.headsUp}</Text>
                   <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 17 }}>
-                    "Under 13" + this relationship makes replies feel awkward. Try "Junior buddy" or "Sibling".
+                    {fmt(t.toneMismatch, { rel: relLabel[rel] ?? rel })}
                   </Text>
                   <TouchableOpacity onPress={() => setComp({ relationship: "junior_buddy" })}
                     style={{ marginTop: 8, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primaryTint }}>
-                    <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textPrimary }}>Fix: Junior buddy</Text>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textPrimary }}>{t.fixJuniorBuddy}</Text>
                   </TouchableOpacity>
                 </View>
               )}
 
-              <FieldLabel>Gender tone</FieldLabel>
+              <FieldLabel>{t.genderTone}</FieldLabel>
               <View style={styles.pills}>
-                {([["prefer_not","Prefer not"],["female","Female"],["male","Male"],["nonbinary","Non-binary"],["other","Other"]] as const).map(([id, label]) => (
+                {([["prefer_not",t.preferNotSay],["female",t.female],["male",t.male],["nonbinary",t.nonBinary],["other",t.other]] as const).map(([id, label]) => (
                   <Pill key={id} label={label} disabled={!enabled}
                     active={(toneContext?.companion?.gender || "prefer_not") === id}
                     onPress={() => setComp({ gender: id as any })}
@@ -371,7 +381,7 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
                 ))}
               </View>
 
-              <FieldLabel>Avatar appearance</FieldLabel>
+              <FieldLabel>{t.avatarAppearance}</FieldLabel>
               <AvatarPicker
                 gender={toneContext?.companion?.gender}
                 ageValue={toneContext?.companion?.avatarAge ?? 26}
@@ -388,10 +398,10 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
                 disabled={!enabled}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4, opacity: enabled ? 1 : 0.4 }}
               >
-                <Text style={{ fontSize: 12, color: colors.primary }}>{voicePreviewId === "c" ? "⏹ Stop preview" : "🔊 Preview companion voice"}</Text>
+                <Text style={{ fontSize: 12, color: colors.primary }}>{voicePreviewId === "c" ? t.voicePreviewStop : t.voicePreview}</Text>
               </TouchableOpacity>
 
-              <FieldLabel>Voice speed  {ttsRate.toFixed(2)}×</FieldLabel>
+              <FieldLabel>{t.voiceSpeed}  {ttsRate.toFixed(2)}×</FieldLabel>
               <View style={styles.pills}>
                 {([0.5, 0.75, 0.95, 1.1, 1.25, 1.5] as const).map((v) => (
                   <Pill key={v} label={`${v}×`} active={Math.abs(ttsRate - v) < 0.01}
@@ -400,7 +410,7 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
                 ))}
               </View>
 
-              <FieldLabel>Voice pitch  {ttsPitch.toFixed(2)}</FieldLabel>
+              <FieldLabel>{t.voicePitch}  {ttsPitch.toFixed(2)}</FieldLabel>
               <View style={styles.pills}>
                 {([0.75, 0.9, 1.0, 1.1, 1.25] as const).map((v) => (
                   <Pill key={v} label={String(v)} active={Math.abs(ttsPitch - v) < 0.01}
@@ -409,9 +419,9 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
                 ))}
               </View>
 
-              <FieldLabel>Companion responds</FieldLabel>
+              <FieldLabel>{t.companionRespond}</FieldLabel>
               <View style={styles.pills}>
-                {([["auto","Let Imotara decide"],["comfort","Comfort me"],["reflect","Help me reflect"],["motivate","Motivate me"],["advise","Give advice"]] as const).map(([id, label]) => (
+                {([["auto",t.respondAuto],["comfort",t.respondComfort],["reflect",t.respondReflect],["motivate",t.respondMotivate],["advise",t.respondAdvise]] as const).map(([id, label]) => (
                   <Pill key={id} label={label} disabled={!enabled}
                     active={(toneContext?.user?.responseStyle ?? "auto") === id}
                     onPress={() => setUser({ responseStyle: id === "auto" ? undefined : (id as any) })}
@@ -427,11 +437,11 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
 
             {/* ══ ARC CADENCE ══ */}
             <Card>
-              <CardTitle>Emotional arc cadence</CardTitle>
-              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>How often your emotional journey narrative is generated</Text>
+              <CardTitle>{t.arcTitle}</CardTitle>
+              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>{t.arcDesc}</Text>
               <View style={styles.pills}>
                 {([7,14,30,60] as const).map((d) => (
-                  <Pill key={d} label={d===7?"1 week":d===14?"2 weeks":d===30?"Monthly":"2 months"} active={arcDays===d}
+                  <Pill key={d} label={cadenceLabel(d)} active={arcDays===d}
                     onPress={async () => { setArcDays(d); await AsyncStorage.setItem(ARC_CADENCE_KEY, String(d)).catch(() => {}); }}
                   />
                 ))}
@@ -440,11 +450,11 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
 
             {/* ══ LETTER CADENCE ══ */}
             <Card>
-              <CardTitle>Companion letter cadence</CardTitle>
-              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>How often your companion writes you a personal letter</Text>
+              <CardTitle>{t.letterTitle}</CardTitle>
+              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>{t.letterDesc}</Text>
               <View style={styles.pills}>
                 {([7,14,30,60] as const).map((d) => (
-                  <Pill key={d} label={d===7?"1 week":d===14?"2 weeks":d===30?"Monthly":"2 months"} active={letterDays===d}
+                  <Pill key={d} label={cadenceLabel(d)} active={letterDays===d}
                     onPress={async () => { setLetterDays(d); await AsyncStorage.setItem(LETTER_CADENCE_KEY, String(d)).catch(() => {}); }}
                   />
                 ))}
@@ -453,8 +463,8 @@ export function CompanionQuickPanel({ visible, onClose, toneContext, setToneCont
 
             {/* ══ MEMORY LIMIT ══ */}
             <Card>
-              <CardTitle>Memory limit</CardTitle>
-              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>Maximum number of facts your companion remembers about you</Text>
+              <CardTitle>{t.memoryLimitTitle}</CardTitle>
+              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>{t.memoryLimitDesc}</Text>
               <View style={styles.pills}>
                 {([6,12,20,30] as const).map((n) => (
                   <Pill key={n} label={String(n)} active={memMax===n}

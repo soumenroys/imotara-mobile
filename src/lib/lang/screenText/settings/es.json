@@ -520,5 +520,13 @@
   "howFooter1": "No tienes que saber qué decir.",
   "howFooter2": "Solo empieza — Imotara te acompaña desde donde estás.",
   "searchPlaceholder": "Busca en ajustes o describe lo que necesitas...",
-  "searchNoResults": "No se encontraron ajustes para «{query}»"
+  "searchNoResults": "No se encontraron ajustes para «{query}»",
+  "panelPlanTitle": "Plan y apoyo",
+  "currentPlanLabel": "Plan actual",
+  "planFreeHint": "Mejora tu plan para tener respuestas ilimitadas, historial ilimitado y elegir la voz.",
+  "sectionUpgrade": "Mejorar",
+  "sectionInsights": "Información",
+  "voicePreviewYours": "🔊 Escuchar tu voz",
+  "preferredLanguage": "Idioma preferido",
+  "companionPersona": "Estilo del compañero"
 }

@@ -520,5 +520,13 @@
   "howFooter1": "काय बोलायचे हे तुम्हाला माहीत असण्याची गरज नाही.",
   "howFooter2": "फक्त सुरुवात करा — तुम्ही जिथे आहात तिथेच Imotara तुम्हाला भेटते.",
   "searchPlaceholder": "सेटिंग्ज शोधा किंवा तुम्हाला काय हवे ते सांगा...",
-  "searchNoResults": "\"{query}\" साठी कोणतीही सेटिंग सापडली नाही"
+  "searchNoResults": "\"{query}\" साठी कोणतीही सेटिंग सापडली नाही",
+  "panelPlanTitle": "प्लॅन आणि सहाय्य",
+  "currentPlanLabel": "सध्याचा प्लॅन",
+  "planFreeHint": "अमर्याद उत्तरे, अमर्याद इतिहास आणि तुमच्या आवडीच्या आवाजासाठी अपग्रेड करा.",
+  "sectionUpgrade": "अपग्रेड",
+  "sectionInsights": "झलक",
+  "voicePreviewYours": "🔊 तुमचा आवाज ऐकून पाहा",
+  "preferredLanguage": "आवडती भाषा",
+  "companionPersona": "साथीदाराचा स्वभाव"
 }
