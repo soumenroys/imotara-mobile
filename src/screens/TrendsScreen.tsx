@@ -5,7 +5,8 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { concreteLang } from "../api/aiClient";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
-import { View, Text, ScrollView, TouchableOpacity, Share, TextInput, RefreshControl, useWindowDimensions, Modal, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Share, TextInput, RefreshControl, useWindowDimensions, Modal } from "react-native";
+import { StatusFallback } from "../components/imotara/StatusLine";
 import { haptic } from "../lib/haptics";
 import CompanionLetterCard from "../components/imotara/CompanionLetterCard";
 import FeatureDiscoveryCard from "../components/imotara/FeatureDiscoveryCard";
@@ -1245,7 +1246,7 @@ export default function TrendsScreen() {
   if (!screenReady) {
     return (
       <View style={{ flex: 1, backgroundColor: colors_early.background, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator size="small" color={colors_early.primary} />
+        <StatusFallback k="loadingTrends" />
       </View>
     );
   }

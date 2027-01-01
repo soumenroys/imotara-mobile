@@ -7,7 +7,8 @@
 // • "Talk about this story with Imotara" ⇒ the app's chat with the line in the box (nothing is sent by itself).
 // • Android (phone + TV): the Back key steps back inside the page (story ⇒ list ⇒ leave).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { BackHandler, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { StatusFallback } from "../../components/imotara/StatusLine";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -171,7 +172,7 @@ function StoriesForOnePerson() {
                     startInLoadingState
                     renderLoading={() => (
                         <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: bg } as any}>
-                            <ActivityIndicator color={colors?.primary} />
+                            <StatusFallback k="loading" />
                         </View>
                     )}
                     onError={() => setFailed(true)}
@@ -180,7 +181,7 @@ function StoriesForOnePerson() {
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
                     {failed
                         ? <Text style={{ color: colors?.textSecondary ?? "#d4d4d8", textAlign: "center" }}>{t.yogaRetry}</Text>
-                        : <ActivityIndicator color={colors?.primary} />}
+                        : <StatusFallback k="loading" />}
                 </View>
             )}
         </View>

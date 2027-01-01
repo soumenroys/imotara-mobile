@@ -8,7 +8,8 @@
 // • "Talk about this with Imotara" ⇒ the app's chat, first line in the box (never sent by itself).
 // • "Recharge" / "See Plus" ⇒ Settings → Your plan (the phone's own payment flow).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { StatusFallback } from "../../components/imotara/StatusLine";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -233,7 +234,7 @@ function StarsForOnePerson() {
                     startInLoadingState
                     renderLoading={() => (
                         <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: bg } as any}>
-                            <ActivityIndicator color="#a78bfa" />
+                            <StatusFallback k="openingStars" />
                         </View>
                     )}
                     onError={() => setFailed(true)}
@@ -242,7 +243,7 @@ function StarsForOnePerson() {
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
                     {failed
                         ? <Text style={{ color: dark ? "#d4d4d8" : "#3f3f46", textAlign: "center" }}>Your stars could not load. Please check your connection and tap ↻.</Text>
-                        : <ActivityIndicator color="#a78bfa" />}
+                        : <StatusFallback k="openingStars" />}
                 </View>
             )}
         </View>

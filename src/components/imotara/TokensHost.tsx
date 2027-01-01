@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { localDigits } from "../../lib/lang/localDigits";
 import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { StatusFallback } from "./StatusLine";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../../theme/ThemeContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -53,10 +54,11 @@ function TokensScreen({ onClose }: { onClose: () => void }) {
     const { accessToken, anonymousAccessToken, signInWithGoogle, signInWithApple, appleSignInAvailable } = useAuth() as any;
     const { t, lang } = useScreenText("tokens", TOKENS_EN);
     const [status, setStatus] = useState<TokenStatus | null>(null);
+    const [statusTried, setStatusTried] = useState(false); // #371: the loading line never stays after a failed load
     const [lines, setLines] = useState<TokenHistoryLine[] | null | undefined>(undefined);
 
     const reload = useCallback(() => {
-        void fetchTokenStatus(accessToken ?? anonymousAccessToken ?? null).then((s) => { if (s) setStatus(s); });
+        void fetchTokenStatus(accessToken ?? anonymousAccessToken ?? null).then((s) => { if (s) setStatus(s); setStatusTried(true); });
         if (accessToken) void fetchTokenHistory(accessToken, 20).then(setLines); else setLines(undefined);
     }, [accessToken, anonymousAccessToken]);
     useEffect(() => { reload(); }, [reload]);
@@ -83,6 +85,8 @@ function TokensScreen({ onClose }: { onClose: () => void }) {
                 </View>
                 <ScrollView contentContainerStyle={{ paddingHorizontal: 16 * (tv ? 3 : 1), paddingBottom: 32 + insets.bottom, maxWidth: tv ? 1100 : 640, width: "100%", alignSelf: "center" }}>
                     {status && !status.enabled ? <Text style={sub(15)}>{t.notYet}</Text> : null}
+                    {/* #371: a live line while the balance loads (it showed "—" with no sign of work) */}
+                    {status === null && !statusTried ? <StatusFallback k="loadingTokens" testID="tokens-status" /> : null}
 
                     {/* balance */}
                     {!tv ? (

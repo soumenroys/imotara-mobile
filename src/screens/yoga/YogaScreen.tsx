@@ -6,7 +6,8 @@
 // • Only our own /embed/ pages load inside; mail and other links open outside.
 // • "Talk to Imotara" ⇒ the app's chat (nothing is sent by itself).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { BackHandler, Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { StatusFallback } from "../../components/imotara/StatusLine";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -169,7 +170,7 @@ function YogaForOnePerson() {
                     startInLoadingState
                     renderLoading={() => (
                         <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: bg } as any}>
-                            <ActivityIndicator color={colors?.primary} />
+                            <StatusFallback k="loading" />
                         </View>
                     )}
                     onError={() => setFailed(true)}
@@ -178,7 +179,7 @@ function YogaForOnePerson() {
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
                     {failed
                         ? <Text style={{ color: colors?.textSecondary ?? "#d4d4d8", textAlign: "center" }}>{t.yogaRetry}</Text>
-                        : <ActivityIndicator color={colors?.primary} />}
+                        : <StatusFallback k="loading" />}
                 </View>
             )}
         </View>

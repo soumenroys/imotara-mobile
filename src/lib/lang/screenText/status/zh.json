@@ -1,0 +1,18 @@
+{
+  "openingImotara": "正在打开 Imotara…",
+  "loadingChats": "正在载入你的聊天…",
+  "openingStars": "正在打开你的星盘…",
+  "workingChart": "正在推算你的星盘…",
+  "writingReading": "正在撰写你的解读…",
+  "writingAnswer": "正在撰写回答…",
+  "writingReply": "正在撰写回复…",
+  "understanding": "正在理解你说的话…",
+  "listening": "正在聆听…",
+  "voiceReady": "正在准备语音…",
+  "speaking": "正在朗读 · 轻触停止",
+  "readingAloud": "正在朗读 · 轻触停止",
+  "loadingTokens": "正在载入你的代币…",
+  "loadingHistory": "正在载入你的历史…",
+  "loadingTrends": "正在载入你的趋势…",
+  "loading": "正在载入…"
+}

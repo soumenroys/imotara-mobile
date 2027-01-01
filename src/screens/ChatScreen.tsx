@@ -136,6 +136,7 @@ import { setPendingStarsDraft, takePendingChatDraft } from "../lib/chatDraft";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { savePendingInsight } from "../lib/pendingInsights";
 import { ImotaraTypingIndicator } from "../components/imotara/ImotaraTypingIndicator";
+import StatusLine, { useStatusText, useSteps } from "../components/imotara/StatusLine";
 import { Toast, type ToastHandle } from "../components/ui/Toast";
 import { CompanionQuickPanel } from "../components/imotara/CompanionQuickPanel";
 import { PlanSupportQuickPanel } from "../components/imotara/PlanSupportQuickPanel";
@@ -1978,6 +1979,9 @@ export default function ChatScreen() {
   const latestInputRef = useRef("");
   const [inputHeight, setInputHeight] = useState(40);
   const [isTyping, setIsTyping] = useState(false);
+  // #371 (owner 01 Jan, look A): a live line next to the dots — "Understanding…" then "Writing a reply…"
+  const statusT = useStatusText();
+  const replyStep = useSteps(isTyping, [statusT.understanding, statusT.writingReply], 1500);
   // Mirror for the [] -deps callbacks below (startHandsfreeIfIdle), which must
   // read the live value rather than the one captured when they were created.
   const isTypingRef = useRef(false);
@@ -3751,6 +3755,7 @@ export default function ChatScreen() {
 
   // ITEM 2: track initial mount so we can show a spinner instead of starters
   const [initialLoadDone, setInitialLoadDone] = useState(false);
+  const openStep = useSteps(!initialLoadDone, [statusT.openingImotara, statusT.loadingChats], 1200);
   useEffect(() => {
     // After one render cycle, mark load as done (messages are hydrated from storage by then)
     const t = setTimeout(() => {
@@ -7145,7 +7150,8 @@ export default function ChatScreen() {
           ListHeaderComponent={<View>
           {messages.length === 0 && !initialLoadDone && (
             <View style={{ paddingVertical: 40, alignItems: "center" }}>
-              <ActivityIndicator size="small" color={colors.textSecondary} />
+              {/* #371: "Opening Imotara…" then "Loading your chats…" instead of a bare spinner */}
+              <StatusLine text={openStep} testID="chat-open-status" />
             </View>
           )}
           {messages.length === 0 && initialLoadDone && (
@@ -7584,6 +7590,9 @@ export default function ChatScreen() {
                   >
                     <ImotaraTypingIndicator speed={chatTypingSpeed} />
                   </Animated.View>
+                )}
+                {isTyping && (
+                  <StatusLine text={replyStep} testID="chat-reply-status" style={{ alignSelf: "flex-start", marginLeft: 12, marginTop: 2, marginBottom: 6 }} />
                 )}
                 {showIntake && (
                   <View style={{ marginHorizontal: 12, marginTop: 8, marginBottom: 6, borderRadius: 14, borderWidth: 1, borderColor: "rgba(99,102,241,0.3)", backgroundColor: colors.surface, padding: 14 }}>

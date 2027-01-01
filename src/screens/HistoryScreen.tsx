@@ -1,6 +1,7 @@
 // src/screens/HistoryScreen.tsx
 import React from "react";
-import { View, Text, FlatList, TouchableOpacity, TextInput, Modal, ScrollView, RefreshControl, Animated, PanResponder, Share, ActivityIndicator } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, TextInput, Modal, ScrollView, RefreshControl, Animated, PanResponder, Share } from "react-native";
+import { StatusFallback } from "../components/imotara/StatusLine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { buildApiUrl } from "../config/api";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
@@ -393,7 +394,7 @@ export default function HistoryScreen() {
     if (!screenReady) {
         return (
             <View style={{ flex: 1, backgroundColor: colors_early.background, alignItems: "center", justifyContent: "center" }}>
-                <ActivityIndicator size="small" color={colors_early.primary} />
+                <StatusFallback k="loadingHistory" />
             </View>
         );
     }
