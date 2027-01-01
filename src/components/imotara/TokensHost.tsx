@@ -42,8 +42,14 @@ export default function TokensHost() {
         return () => setTokensOpener(null);
     }, []);
 
-    if (!visible) return null;
-    return <TokensScreen onClose={() => setVisible(false)} />;
+    // 🔴 iPhone (owner 01 Jan, TestFlight 1.8.2): the window stays mounted and is HIDDEN with visible={false}.
+    // Removing a window while it is still showing left a dead window on top on iOS, and then no menu opened.
+    const close = () => setVisible(false);
+    return (
+        <Modal visible={visible} animationType={Platform.isTV ? "fade" : "slide"} onRequestClose={close} supportedOrientations={["portrait", "landscape"]}>
+            {visible ? <TokensScreen onClose={close} /> : null}
+        </Modal>
+    );
 }
 
 function TokensScreen({ onClose }: { onClose: () => void }) {
@@ -74,7 +80,7 @@ function TokensScreen({ onClose }: { onClose: () => void }) {
     const card = { backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 16, padding: 14 * fs, marginTop: 12 * fs };
 
     return (
-        <Modal visible animationType={tv ? "fade" : "slide"} onRequestClose={onClose} supportedOrientations={["portrait", "landscape"]}>
+        <>
             <View testID="tokens-screen" style={{ flex: 1, backgroundColor: c.background, paddingTop: insets.top }}>
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10 }}>
                     <Pressable testID="tokens-back" accessibilityRole="button" focusable onPress={onClose} hitSlop={12}
@@ -171,6 +177,6 @@ function TokensScreen({ onClose }: { onClose: () => void }) {
                     ) : null}
                 </ScrollView>
             </View>
-        </Modal>
+        </>
     );
 }

@@ -19,7 +19,9 @@ export default function ChangesNoticeModal() {
     const [n, setN] = useState<ChangesNotice | null>(getChangesNotice());
     useEffect(() => subscribeChangesNotice((x) => { setN(x); if (!x) setOpen(false); }), []);
     useEffect(() => subscribeOpenChangesNotice(() => setOpen(true)), []);
-    if (!n || !open) return null;
+    // 🔴 iPhone (owner 01 Jan, TestFlight 1.8.2): the window stays mounted and is hidden with visible={false} —
+    // removing a window while it was still showing left a dead window on top on iOS (no menu opened after).
+    if (!n) return <Modal visible={false} onRequestClose={() => setOpen(false)} supportedOrientations={["portrait", "landscape"]}><View /></Modal>;
 
     const tv = Platform.isTV;
     const rtl = RTL_LANGS.includes(n.lang);
@@ -29,7 +31,7 @@ export default function ChangesNoticeModal() {
     const close = () => setOpen(false);
 
     return (
-        <Modal visible animationType="slide" onRequestClose={close} supportedOrientations={["portrait", "landscape"]}>
+        <Modal visible={open} animationType="slide" onRequestClose={close} supportedOrientations={["portrait", "landscape"]}>
             <View testID="changes-notice-screen" style={{ flex: 1, backgroundColor: isDark ? "#0b0a12" : "#ffffff", paddingTop: insets.top, paddingBottom: insets.bottom }}>
                 <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
                     <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={n.card.got} testID="changes-notice-close"

@@ -5,7 +5,7 @@
 // Tapping it opens the account card (name, email, plan, Settings & account, Sign out) or the sign-in choices.
 // It is the tab navigator's own tabBar (tabBarPosition "top"), so every screen stays registered and
 // every existing navigate("History") etc. keeps working. TV keeps its old bottom bar (unchanged).
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { useTokensOn } from "../payments/useTokensOn";
 import { TOKENS_EN } from "../payments/tokenStatus";
 import { openTokens } from "../payments/tokensBus";
@@ -54,6 +54,17 @@ export default function TopSwitchBar({
     const [menuOpen, setMenuOpen] = useState(false);
     const [cardOpen, setCardOpen] = useState(false);
     const [langOpen, setLangOpen] = useState(false);
+    // 🔴 iPhone (owner 01 Jan, TestFlight 1.8.2): iOS cannot show a new window (language list, Tokens, a sign-in
+    // sheet, the notice, the browser) while the ☰ menu or the account card is still open or still closing — the
+    // refused window stayed stuck, invisible, on top, and after that NO tap opened anything. So: close first, and
+    // open the next thing only once the menu has really gone (Modal onDismiss on iOS; a short wait as a backstop).
+    const afterClose = useRef<null | (() => void)>(null);
+    const runAfterClose = useCallback(() => { const f = afterClose.current; afterClose.current = null; f?.(); }, []);
+    const closeThen = (fn: () => void) => {
+        afterClose.current = fn;
+        setMenuOpen(false); setCardOpen(false);
+        setTimeout(() => { if (afterClose.current === fn) runAfterClose(); }, Platform.OS === "ios" ? 700 : 0);
+    };
     const { user, signOut, signInWithGoogle, signInWithApple, appleSignInAvailable } = useAuth() as any;
     const { displayLicenseTier } = useHistoryStore() as any;
     const { toneContext, setToneContext, licenseExpiresAt } = useSettings() as any;
@@ -71,8 +82,8 @@ export default function TopSwitchBar({
     const tokensOnNow = useTokensOn();
     const noticeLabel = useChangesNoticeMenu(); // #361 step 32: "What's changing" until Day 30
     const go = (route: string) => {
+        if (route === TOKENS_ROUTE) { closeThen(() => { void openTokens(); }); return; }
         setMenuOpen(false); setCardOpen(false);
-        if (route === TOKENS_ROUTE) { void openTokens(); return; }
         if (route !== current) navigation.navigate(route as never);
     };
     const entries = menuEntries({ trendsBadge, t, m, tokensLabel: tokensOnNow ? screenText("tokens", lang, TOKENS_EN).menuTokens : undefined });
@@ -86,9 +97,8 @@ export default function TopSwitchBar({
     };
     const openTile = (tile: ExploreTile) => {
         if (tile.key !== "breathing") { go(tile.route); return; }
-        setMenuOpen(false);
         if (current !== "Chat") navigation.navigate("Chat" as never);
-        setTimeout(() => { openChatBreathing(); }, current === "Chat" ? 0 : 350);
+        closeThen(() => { setTimeout(() => { openChatBreathing(); }, current === "Chat" ? 0 : 350); });
     };
     const sectionHead = (label: string, testID?: string) => (
         <Text testID={testID} style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: colors.textSecondary }}>{label}</Text>
@@ -119,9 +129,8 @@ export default function TopSwitchBar({
         ]);
     };
     const upgrade = () => {
-        setMenuOpen(false);
         if (current !== "Chat") navigation.navigate("Chat" as never);
-        setTimeout(() => { if (!openChatUpgrade()) navigation.navigate("Settings" as never); }, current === "Chat" ? 0 : 350);
+        closeThen(() => { setTimeout(() => { if (!openChatUpgrade()) navigation.navigate("Settings" as never); }, current === "Chat" ? 0 : 350); });
     };
 
     return (
@@ -183,7 +192,7 @@ export default function TopSwitchBar({
             </View>
 
             {/* ☰ — mock-up: "Plan: Free · Upgrade ›" on top, then History · Trends · Connect (when on) · Settings & account */}
-            <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)} supportedOrientations={["portrait", "landscape"]}>
+            <Modal visible={menuOpen} transparent animationType="fade" onDismiss={runAfterClose} onRequestClose={() => setMenuOpen(false)} supportedOrientations={["portrait", "landscape"]}>
                 <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu">
                     <Pressable onPress={() => {}} testID="topbar-menu-panel" style={{ marginTop: insets.top + TOP_BAR_HEIGHT, marginLeft: insets.left + 10, width: Math.min(312, width - 20), maxHeight: height - insets.top - insets.bottom - TOP_BAR_HEIGHT - 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: cardBg, overflow: "hidden" }}>
                         <ScrollView contentContainerStyle={{ paddingVertical: 6 }} bounces={false}>
@@ -197,7 +206,7 @@ export default function TopSwitchBar({
                             ) : null}
                         </View>
                         {/* #362/#364: the language first — one change here changes all of Imotara */}
-                        <Pressable onPress={() => setLangOpen(true)} testID="topbar-menu-language" accessibilityRole="button" accessibilityLabel={`${ls.language}: ${langLabel}`}
+                        <Pressable onPress={() => closeThen(() => setLangOpen(true))} testID="topbar-menu-language" accessibilityRole="button" accessibilityLabel={`${ls.language}: ${langLabel}`}
                             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 10, marginTop: 10, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: isDark ? "rgba(139,92,246,0.45)" : "rgba(109,40,217,0.35)", backgroundColor: pressed ? (isDark ? "rgba(139,92,246,0.18)" : "rgba(109,40,217,0.08)") : (isDark ? "rgba(139,92,246,0.10)" : "rgba(109,40,217,0.04)") })}>
                             <Text style={{ fontSize: 17 }}>🌐</Text>
                             <Text style={{ flex: 1, fontSize: 15, fontWeight: "600", color: colors.textPrimary }}>{ls.language}</Text>
@@ -240,7 +249,7 @@ export default function TopSwitchBar({
                         <View style={{ height: 0.5, backgroundColor: colors.border, marginTop: 4 }} />
                         {sectionHead(m.helpSafety)}
                         {noticeLabel ? (
-                            <Pressable onPress={() => { setMenuOpen(false); setTimeout(() => { openChangesNotice(); }, 250); }}
+                            <Pressable onPress={() => closeThen(() => { openChangesNotice(); })}
                                 accessibilityRole="button" accessibilityLabel={noticeLabel} testID="topbar-menu-whats-changing"
                                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
                                 <Ionicons name="megaphone-outline" size={22} color={colors.textPrimary} />
@@ -248,7 +257,7 @@ export default function TopSwitchBar({
                             </Pressable>
                         ) : null}
                         {/* #344 ③ (owner 28 Dec, WA ESHB 2225 §5): the published crisis & self-harm protocol, opened inside the app */}
-                        <Pressable onPress={() => { setMenuOpen(false); void WebBrowser.openBrowserAsync(CRISIS_PROTOCOL_URL); }}
+                        <Pressable onPress={() => closeThen(() => { void WebBrowser.openBrowserAsync(CRISIS_PROTOCOL_URL); })}
                             accessibilityRole="link" accessibilityLabel={m.crisis} testID="topbar-menu-crisis-protocol"
                             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
                             <Text style={{ fontSize: 20, width: 22, textAlign: "center" }}>🛟</Text>
@@ -285,7 +294,7 @@ export default function TopSwitchBar({
 
             {/* Account card — mock-up acct354: signed in = avatar + who + plan box + Settings & account · Switch account · Sign out (red);
                 not signed in = person icon + "chats stay on this phone" + plan box + Google (blue) · Apple (iOS) · email */}
-            <Modal visible={cardOpen} transparent animationType="fade" onRequestClose={() => setCardOpen(false)} supportedOrientations={["portrait", "landscape"]}>
+            <Modal visible={cardOpen} transparent animationType="fade" onDismiss={runAfterClose} onRequestClose={() => setCardOpen(false)} supportedOrientations={["portrait", "landscape"]}>
                 <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} onPress={() => setCardOpen(false)} accessibilityLabel="Close">
                     <Pressable onPress={() => {}} testID="topbar-account-card" style={{ marginTop: insets.top + TOP_BAR_HEIGHT, alignSelf: "flex-end", marginRight: insets.right + 10, width: Math.min(330, width - 20), borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: cardBg, padding: 14 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 }}>
@@ -326,17 +335,17 @@ export default function TopSwitchBar({
                             </>
                         ) : (
                             <>
-                                <Pressable onPress={() => { setCardOpen(false); void signInWithGoogle?.(); }} testID="topbar-card-google" accessibilityRole="button" style={bigBtn(true)}>
+                                <Pressable onPress={() => closeThen(() => { void signInWithGoogle?.(); })} testID="topbar-card-google" accessibilityRole="button" style={bigBtn(true)}>
                                     <Ionicons name="logo-google" size={18} color="#fff" />
                                     <Text style={{ fontSize: 15, fontWeight: "600", color: "#fff" }}>{t.google}</Text>
                                 </Pressable>
                                 {Platform.OS === "ios" && appleSignInAvailable ? (
-                                    <Pressable onPress={() => { setCardOpen(false); void signInWithApple?.(); }} testID="topbar-card-apple" accessibilityRole="button" style={bigBtn(false)}>
+                                    <Pressable onPress={() => closeThen(() => { void signInWithApple?.(); })} testID="topbar-card-apple" accessibilityRole="button" style={bigBtn(false)}>
                                         <Ionicons name="logo-apple" size={18} color={colors.textPrimary} />
                                         <Text style={{ fontSize: 15, fontWeight: "600", color: colors.textPrimary }}>{t.apple}</Text>
                                     </Pressable>
                                 ) : null}
-                                <Pressable onPress={() => { setCardOpen(false); openEmailSignIn(); }} testID="topbar-card-email" accessibilityRole="button" style={bigBtn(false)}>
+                                <Pressable onPress={() => closeThen(() => { openEmailSignIn(); })} testID="topbar-card-email" accessibilityRole="button" style={bigBtn(false)}>
                                     <Ionicons name="mail-outline" size={18} color={colors.textPrimary} />
                                     <Text style={{ fontSize: 15, fontWeight: "600", color: colors.textPrimary }}>{t.email}</Text>
                                 </Pressable>
