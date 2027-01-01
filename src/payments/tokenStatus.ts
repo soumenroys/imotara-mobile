@@ -36,15 +36,46 @@ export type TokenHistoryLine = { at: string; delta: number; kind: string; reason
 
 let onMemo: { at: number; on: boolean } | null = null;
 let answered = false;
+// #361 step 30 (owner 01 Jan): a signed-in REAL account asks /api/tokens/on?me=1 with its token, so the
+// server can open the token screens early for our internal accounts (IMOTARA_TOKENS=internal). Guests and
+// signed-out devices ask the plain shared answer, as before. A change of account forgets the old answer.
+let onBearer: string | null = null;
+let onAccount: string | null = null;
+let lastOn = false; // the last answer shown, kept across account changes (so a sign-out is noticed)
+const changeListeners = new Set<(on: boolean) => void>();
+export function setTokensOnAccount(bearer: string | null, accountId: string | null): void {
+    onBearer = bearer && accountId ? bearer : null;
+    const id = onBearer ? accountId : null;
+    if (id === onAccount) return;
+    onAccount = id;
+    onMemo = null;
+    void tokensOn();
+}
+/** Called whenever the answer changes (e.g. after sign-in). */
+export function onTokensOnChange(fn: (on: boolean) => void): () => void {
+    changeListeners.add(fn);
+    return () => { changeListeners.delete(fn); };
+}
 const answerListeners = new Set<() => void>();
 /** Is the tokens switch on? (60 s memo; a failed read ⇒ the last answer, else off.) */
 export async function tokensOn(now: number = Date.now()): Promise<boolean> {
     if (onMemo && now - onMemo.at < 60_000) return onMemo.on;
     let on = onMemo?.on ?? false;
     try {
-        const res = await fetchWithTimeout(buildApiUrl("/api/tokens/on"), {}, 8_000);
+        const bearer = onBearer;
+        const res = await fetchWithTimeout(
+            buildApiUrl(bearer ? "/api/tokens/on?me=1" : "/api/tokens/on"),
+            bearer ? { headers: { Authorization: `Bearer ${bearer}` } } : {},
+            8_000,
+        );
         const j = await res.json().catch(() => null);
-        if (res.ok && j && typeof j.on === "boolean") { onMemo = { at: now, on: j.on }; on = j.on; }
+        // An answer for an account that has since signed out / changed is dropped.
+        if (res.ok && j && typeof j.on === "boolean" && bearer === onBearer) {
+            const changed = lastOn !== j.on;
+            lastOn = j.on;
+            onMemo = { at: now, on: j.on }; on = j.on;
+            if (changed) changeListeners.forEach((l) => l(j.on));
+        }
     } catch { /* offline */ }
     setTokensAllFeatures(on); // #361: tokens on ⇒ every feature open (featureGates.ts)
     if (!answered) { answered = true; answerListeners.forEach((l) => l()); }
@@ -56,7 +87,7 @@ export function onTokensAnswered(fn: () => void): () => void {
     answerListeners.add(fn);
     return () => { answerListeners.delete(fn); };
 }
-export function __resetTokensOnMemo() { onMemo = null; answered = false; setTokensAllFeatures(false); }
+export function __resetTokensOnMemo() { onMemo = null; answered = false; onBearer = null; onAccount = null; lastOn = false; changeListeners.clear(); setTokensAllFeatures(false); }
 
 export async function fetchTokenStatus(bearer: string | null): Promise<TokenStatus | null> {
     try {

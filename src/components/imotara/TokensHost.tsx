@@ -18,7 +18,7 @@ import { useTokenBuying } from "../../payments/useTokenBuying";
 import { checkUnfinishedTokenPurchases, setTokenStoreAccount, startTokenStore } from "../../payments/tokenStore";
 import { setTokensOpener, tokensChanged } from "../../payments/tokensBus";
 import {
-    TOKENS_EN, fetchTokenHistory, fetchTokenStatus, tokenFmt, tokenLineWhen, tokenReasonLabel,
+    TOKENS_EN, fetchTokenHistory, fetchTokenStatus, setTokensOnAccount, tokenFmt, tokenLineWhen, tokenReasonLabel,
     type TokenHistoryLine, type TokenStatus,
 } from "../../payments/tokenStatus";
 
@@ -31,7 +31,10 @@ export default function TokensHost() {
 
     // The store listener runs for the whole app life; the account follows sign-in / sign-out.
     useEffect(() => { startTokenStore(); }, []);
-    useEffect(() => { setTokenStoreAccount(accessToken ?? null, accessToken ? (user?.id ?? null) : null); }, [accessToken, user?.id]);
+    useEffect(() => {
+        setTokenStoreAccount(accessToken ?? null, accessToken ? (user?.id ?? null) : null);
+        setTokensOnAccount(accessToken ?? null, accessToken ? (user?.id ?? null) : null); // #361 step 30
+    }, [accessToken, user?.id]);
     useEffect(() => {
         setTokensOpener(() => setVisible(true));
         return () => setTokensOpener(null);
