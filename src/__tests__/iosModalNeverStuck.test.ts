@@ -47,4 +47,14 @@ describe("iPhone windows never get stuck", () => {
         });
         expect(direct.map((p) => p.replace(SRC, ""))).toEqual([]);
     });
+    // owner 01 Jan 2027 (3rd report): panel → View plans still froze on iPhone. The panel's Apple tip jar
+    // (useIAP) ENDED the app-wide store connection when the panel closed, just as Tokens opened on it.
+    it("no screen closing ends the app-wide store connection (expo-iap patched)", () => {
+        const root = join(SRC, "..");
+        const patch = readFileSync(join(root, "patches/expo-iap+3.4.13.patch"), "utf8");
+        expect(patch).toMatch(/^-\s+endConnection\(\);/m);
+        const built = readFileSync(join(root, "node_modules/expo-iap/build/useIAP.js"), "utf8");
+        const cleanup = built.slice(built.indexOf("initIapWithSubscriptions();"), built.indexOf("}, [initIapWithSubscriptions]);"));
+        expect(cleanup).not.toMatch(/^\s*endConnection\(\);/m);
+    });
 });
