@@ -74,6 +74,7 @@
   "signIn": "Iniciar sesión",
   "notNow": "Ahora no",
   "free": "Gratis",
+  "extrasFree": "Historial, exportación y análisis: gratis",
   "seeReading": "Ver lectura · {n} tokens",
   "readingShort": "No hay suficientes tokens: esta lectura usa {n}.",
   "questionShort": "No hay suficientes tokens: una pregunta usa {n}.",

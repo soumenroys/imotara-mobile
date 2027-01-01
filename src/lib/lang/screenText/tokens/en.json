@@ -74,6 +74,7 @@
   "signIn": "Sign in",
   "notNow": "Not now",
   "free": "Free",
+  "extrasFree": "History, export and insights: free",
   "seeReading": "See reading · {n} tokens",
   "readingShort": "Not enough tokens — this reading uses {n}.",
   "questionShort": "Not enough tokens — a question uses {n}.",

@@ -74,6 +74,7 @@
   "signIn": "Se connecter",
   "notNow": "Pas maintenant",
   "free": "Gratuit",
+  "extrasFree": "Historique, export et analyses : gratuits",
   "seeReading": "Voir la lecture · {n} jetons",
   "readingShort": "Pas assez de jetons — cette lecture en utilise {n}.",
   "questionShort": "Pas assez de jetons — une question en utilise {n}.",

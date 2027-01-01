@@ -2458,7 +2458,7 @@ function SettingsScreenContent() {
                                 on. Web has a plain "Sign in" in the header; mobile did not, which made
                                 this the parity gap. Restoration is kept in the label because it is
                                 still what signing in does for a returning subscriber. */}
-                            <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600", flex: 1 }}>{Platform.isTV ? t.signInWithPhone : t.signInOrRestore}</Text>
+                            <Text style={{ fontSize: 13, color: colors.primary, fontWeight: "600", flex: 1 }}>{Platform.isTV ? t.signInWithPhone : tokensOnNow ? t.signInOrRestorePurchases : t.signInOrRestore /* #361 step 33: no plans with tokens */}</Text>
                             <Text style={{ fontSize: 13, color: colors.primary }}>→</Text>
                         </TouchableOpacity>
                         </View>

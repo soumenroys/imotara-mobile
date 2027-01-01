@@ -9,6 +9,7 @@
 //    app looks exactly as before.
 
 import { buildApiUrl } from "../config/api";
+import { localDigits } from "../lib/lang/localDigits";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import TOKENS_EN from "../lib/lang/screenText/tokens/en.json";
 import { setTokensAllFeatures } from "../licensing/featureGates";
@@ -144,7 +145,12 @@ export function tokenLineWhen(iso: string, now: Date = new Date(), t: TokensText
 
 /** The quiet line under the chat box (web mock-up screens 2 and 3). null ⇒ show nothing. */
 export type TokenLine = { text: string; amber: boolean; action: "buy" | "sign_in" | null; actionLabel: string };
-export function tokenChatLine(s: TokenStatus | null, t: TokensText = TOKENS_EN): TokenLine | null {
+export function tokenChatLine(s: TokenStatus | null, t: TokensText = TOKENS_EN, lang?: string): TokenLine | null {
+    const line = tokenChatLineRaw(s, t);
+    // #361 step 33: the person's own digits (Bengali ৬ …) — see localDigits.
+    return line && lang ? { ...line, text: localDigits(line.text, lang), actionLabel: localDigits(line.actionLabel, lang) } : line;
+}
+function tokenChatLineRaw(s: TokenStatus | null, t: TokensText): TokenLine | null {
     if (!s?.enabled) return null;
     const reply = s.prices?.chatReply ?? 6;
     if (!s.signedIn || s.guest) {

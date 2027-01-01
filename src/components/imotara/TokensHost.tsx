@@ -7,6 +7,7 @@
 //    the old upgrade sheet stays as it is. Never a web or rupee payment: Google Play / App Store only.
 // ⛔ The TV shows no donate button, no "manage subscription" and no web links (it has no browser).
 import React, { useCallback, useEffect, useState } from "react";
+import { localDigits } from "../../lib/lang/localDigits";
 import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../../theme/ThemeContext";
@@ -88,15 +89,15 @@ function TokensScreen({ onClose }: { onClose: () => void }) {
                         <View style={card}>
                             <Text style={sub()}>{t.yourBalance}</Text>
                             <Text testID="tokens-balance" style={h(28, { fontWeight: "800", marginTop: 2 })}>
-                                {signedIn && status?.balances ? tokenFmt(t.nTokens, { n: status.balances.total.toLocaleString("en-IN") }) : "—"}
+                                {signedIn && status?.balances ? localDigits(tokenFmt(t.nTokens, { n: status.balances.total.toLocaleString("en-IN") }), lang) : "—"}
                             </Text>
                             {signedIn && status?.unlimitedToday ? <Text style={sub()}>{t.noLimitToday}</Text> : null}
                             {signedIn && !status?.unlimitedToday && status?.freeRepliesLeft != null && status?.dailyFreeReplies != null ? (
-                                <Text style={sub()}>{tokenFmt(t.freeTodayLeft, { left: status.freeRepliesLeft, total: status.dailyFreeReplies, p: reply })}</Text>
+                                <Text style={sub()}>{localDigits(tokenFmt(t.freeTodayLeft, { left: status.freeRepliesLeft, total: status.dailyFreeReplies, p: reply }), lang)}</Text>
                             ) : null}
                         </View>
                     ) : status?.freeRepliesLeft != null && status?.dailyFreeReplies != null ? (
-                        <Text style={sub(15)}>{tokenFmt(t.lineGuest, { left: status.freeRepliesLeft, total: status.dailyFreeReplies })}</Text>
+                        <Text style={sub(15)}>{localDigits(tokenFmt(t.lineGuest, { left: status.freeRepliesLeft, total: status.dailyFreeReplies }), lang)}</Text>
                     ) : null}
 
                     {/* buy — or sign in first (a purchase never lands on a guest) */}

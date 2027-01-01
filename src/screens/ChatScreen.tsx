@@ -3404,7 +3404,7 @@ export default function ChatScreen() {
   useEffect(() => onTokensChanged(() => {
     void fetchTokenStatus(accessToken ?? anonymousAccessToken ?? null).then((st) => { if (st) setTokStatus(st); });
   }), [accessToken, anonymousAccessToken]);
-  const tokLine = tokensOnNow && !orgId ? tokenChatLine(tokStatus, tokT) : null;
+  const tokLine = tokensOnNow && !orgId ? tokenChatLine(tokStatus, tokT, composerLangOf(toneContext?.user?.preferredLang)) : null;
   /** "Top up" / "Get Plus" / "Buy" / "Add tokens": the Tokens screen while tokens are on, else the old sheet. */
   const openBuy = () => { if (tokensOnNow) { void openTokens().then((ok) => { if (!ok) setShowUpgradeSheet(true); }); } else setShowUpgradeSheet(true); };
   openBuyRef.current = openBuy;
