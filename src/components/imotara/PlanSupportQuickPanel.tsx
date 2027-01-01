@@ -1,6 +1,7 @@
 // src/components/imotara/PlanSupportQuickPanel.tsx
 import { useTokensOn } from "../../payments/useTokensOn";
-import { openTokensAfterClose } from "../../payments/tokensBus";
+import { TokensScreen } from "./TokensHost";
+import { openEmailSignIn } from "../../auth/emailSignInBus";
 import React, { useRef, useEffect, useState } from "react";
 import {
     Animated, Easing, Modal, View, Text, TouchableOpacity,
@@ -82,6 +83,10 @@ export function PlanSupportQuickPanel({
 
   const slideAnim = useRef(new Animated.Value(PANEL_WIDTH)).current;
   const [showUpgrade, setShowUpgrade] = useState(false);
+  // #372 (owner 01 Jan 2027): Tokens opens INSIDE this panel's window — never a second window on top
+  // (iPhone refused it; the invisible window froze every tap). Back returns to the panel.
+  const [showTokens, setShowTokens] = useState(false);
+  useEffect(() => { if (!visible) setShowTokens(false); }, [visible]);
   const [donating, setDonating] = useState(false);
   // #38 (8 Nov 2026): the amounts for THIS donor's country, as Settings shows
   // them (fetchDonationPresets, mobile bf43f28). This panel kept India's fixed
@@ -143,7 +148,7 @@ export function PlanSupportQuickPanel({
   const isFree = String(licenseTier ?? "FREE").toUpperCase() === "FREE";
 
   return (
-    <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} transparent animationType="none" onRequestClose={() => (showTokens ? setShowTokens(false) : onClose())}>
       {/* Backdrop */}
       <TouchableOpacity
         {...tvNotFocusable}
@@ -243,7 +248,7 @@ export function PlanSupportQuickPanel({
                   Unlock unlimited replies, unlimited history, your choice of voice, and more.
                 </Text>
                 <TouchableOpacity
-                  onPress={() => { if (tokensOnNow) void openTokensAfterClose(onClose, Platform.OS === "ios" ? 700 : 0).then((ok) => { if (!ok) setShowUpgrade(true); }); else setShowUpgrade(true); }}
+                  onPress={() => { if (tokensOnNow) setShowTokens(true); else setShowUpgrade(true); }}
                   style={{
                     alignSelf: "flex-start",
                     paddingHorizontal: 16, paddingVertical: 8,
@@ -335,6 +340,19 @@ export function PlanSupportQuickPanel({
           />
         )}
       </Animated.View>
+
+      {/* Tokens — inside this same window, over the whole screen */}
+      {showTokens ? (
+        <View testID="plan-panel-tokens" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+          <TokensScreen
+            onClose={() => setShowTokens(false)}
+            onEmailSignIn={() => {
+              setShowTokens(false); onClose();
+              setTimeout(() => { openEmailSignIn(); }, Platform.OS === "ios" ? 700 : 0);
+            }}
+          />
+        </View>
+      ) : null}
     </Modal>
   );
 }

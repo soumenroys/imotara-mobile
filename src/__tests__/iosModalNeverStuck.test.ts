@@ -35,8 +35,10 @@ describe("iPhone windows never get stuck", () => {
     // owner 01 Jan 2027 (2nd report): swipe-in plan panel → top-up froze the app on iPhone.
     it("Tokens is never opened from inside another window without closing it first", () => {
         const panel = readFileSync(join(SRC, "components/imotara/PlanSupportQuickPanel.tsx"), "utf8");
-        expect(panel).toContain('openTokensAfterClose(onClose, Platform.OS === "ios" ? 700 : 0)');
-        expect(panel).not.toMatch(/openTokens\(\)/);
+        // 3rd report (screen recording): even close-then-open failed there — Tokens now lives INSIDE the panel's window
+        expect(panel).toContain("onPress={() => { if (tokensOnNow) setShowTokens(true); else setShowUpgrade(true); }}");
+        expect(panel).toContain("<TokensScreen");
+        expect(panel).not.toMatch(/openTokens(AfterClose)?\(/);
         const chat = readFileSync(join(SRC, "screens/ChatScreen.tsx"), "utf8");
         expect(chat).toContain('setBellOpen(false); setTimeout(() => openBuy(), Platform.OS === "ios" ? 700 : 350);');
         // every file that opens Tokens AND has its own window must go through a close-first path

@@ -52,7 +52,10 @@ export default function TokensHost() {
     );
 }
 
-function TokensScreen({ onClose }: { onClose: () => void }) {
+// #372 (owner 01 Jan 2027, screen recording): exported so a window that is already open (the swipe-in plan
+// panel) can show Tokens INSIDE itself — iPhone refused a second window on top and the invisible one froze
+// every tap. onEmailSignIn lets that host close itself first before the email sign-in window opens.
+export function TokensScreen({ onClose, onEmailSignIn }: { onClose: () => void; onEmailSignIn?: () => void }) {
     const c = useColors();
     const insets = useSafeAreaInsets();
     const tv = Platform.isTV;
@@ -138,7 +141,7 @@ function TokensScreen({ onClose }: { onClose: () => void }) {
                                             <Text style={{ color: c.background, fontWeight: "700" }}>Apple</Text>
                                         </Pressable>
                                     ) : null}
-                                    <Pressable accessibilityRole="button" focusable hasTVPreferredFocus={tv} onPress={() => { onClose(); openEmailSignIn(); }}
+                                    <Pressable accessibilityRole="button" focusable hasTVPreferredFocus={tv} onPress={() => { if (onEmailSignIn) { onEmailSignIn(); return; } onClose(); openEmailSignIn(); }}
                                         style={({ focused }: any) => ({ borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, borderWidth: focused ? 3 : 1, borderColor: c.primary })}>
                                         <Text style={{ color: c.primary, fontWeight: "700", fontSize: 14 * fs }}>{t.signIn}</Text>
                                     </Pressable>
