@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "requireFullScreen": false,
       "bundleIdentifier": "com.imotara.imotara",
-      "buildNumber": "182",
+      "buildNumber": "183",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "Imotara uses the microphone so you can share how you feel by speaking instead of typing, and to talk in audio and video calls you join.",
@@ -114,7 +114,7 @@
     },
     "android": {
       "package": "com.imotara.imotara",
-      "versionCode": 182,
+      "versionCode": 183,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
