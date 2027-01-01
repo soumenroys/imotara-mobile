@@ -43,3 +43,6 @@ coverage
 # docs
 *.md
 docs
+
+# local iOS signing file: eas-cli reads it on this Mac; never upload it
+credentials.json
