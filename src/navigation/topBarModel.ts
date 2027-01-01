@@ -22,15 +22,21 @@ export function topBarBottom(insetTop: number): number {
     return insetTop + TOP_BAR_HEIGHT + 1;
 }
 
+/** The ☰ row that opens the Tokens screen (not a navigator route). */
+export const TOKENS_ROUTE = "Tokens";
+
 export type MenuEntry = { route: string; label: string; icon: keyof typeof Ionicons.glyphMap; badge?: number };
 
 /** #364 (owner 31 Dec 2026, menu design A = the website): the ☰ "Your space" rows — History · Trends · Settings.
  *  Yoga, Stories and Connect moved up into the Explore tiles (exploreTiles). */
-export function menuEntries(opts: { showConnect?: boolean; trendsBadge: number; t?: TopBarStrings; m?: MenuUi }): MenuEntry[] {
+export function menuEntries(opts: { showConnect?: boolean; trendsBadge: number; t?: TopBarStrings; m?: MenuUi; tokensLabel?: string }): MenuEntry[] {
     const t = opts.t ?? topBarStrings("en");
     const m = opts.m ?? menuStrings("en");
     return [
         { route: "History", label: m.history, icon: "time-outline" },
+        // #361 step 28: "Tokens" after History, as on the website — only while the tokens switch is on.
+        // Not a tab: "Tokens" opens the Tokens screen (TokensHost.openTokens).
+        ...(opts.tokensLabel ? [{ route: TOKENS_ROUTE, label: opts.tokensLabel, icon: "wallet-outline" as const }] : []),
         { route: "Trends", label: t.trends, icon: "bar-chart-outline", badge: opts.trendsBadge > 0 ? opts.trendsBadge : undefined },
         { route: "Settings", label: m.settings, icon: "settings-outline" },
     ];

@@ -17,7 +17,10 @@ import { menuStrings, IMOTARA_LANGS, nativeName } from "../../navigation/menuStr
 import { topBarStrings } from "../../navigation/topBarStrings";
 import { langSheetStrings } from "../../navigation/langSheetStrings";
 import { tvMenuStrings } from "../../navigation/tvMenuStrings";
-import { exploreTiles, menuEntries, type ExploreTile } from "../../navigation/topBarModel";
+import { TOKENS_ROUTE, exploreTiles, menuEntries, type ExploreTile } from "../../navigation/topBarModel";
+import { useTokensOn } from "../../payments/useTokensOn";
+import { TOKENS_EN } from "../../payments/tokenStatus";
+import { openTokens } from "../../payments/tokensBus";
 import { useTvMenuFlags } from "../../navigation/tvMenuFlags";
 import { screenText } from "../../lib/lang/screenText";
 import { shareCopy } from "../../lib/growth/shareImotara";
@@ -75,7 +78,9 @@ export default function TvMenuPanel(p: Props) {
     const chosen = String(lang ?? "auto");
     const langLabel = chosen === "auto" ? "Auto" : nativeName(chosen);
     const tiles = exploreTiles({ starsAllowed: flags.starsAllowed, showYoga: flags.showYoga, showStories: flags.showStories, showConnect: flags.showConnect, m });
-    const entries = menuEntries({ trendsBadge: flags.trendsBadge, t, m });
+    // #361 step 28: tokens on ⇒ a "Tokens" row (the TV Tokens page, mock-up G) and no "Upgrade".
+    const tokensOnNow = useTokensOn();
+    const entries = menuEntries({ trendsBadge: flags.trendsBadge, t, m, tokensLabel: tokensOnNow ? screenText("tokens", lang, TOKENS_EN).menuTokens : undefined });
     const cardBg = isDark ? "#16131f" : "#ffffff";
     const fg = colors.textPrimary;
     const close = () => { setLangOpen(false); p.onClose(); };
@@ -131,7 +136,7 @@ export default function TvMenuPanel(p: Props) {
                             <View testID="tvmenu-plan" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingBottom: 8, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
                                 <Text style={{ fontSize: 16, color: colors.textSecondary }}>{t.plan}:</Text>
                                 <Text style={{ fontSize: 16, fontWeight: "700", color: fg }}>{p.paid ? `★ ${p.planName}` : p.planName}</Text>
-                                {!p.paid ? (
+                                {!p.paid && !tokensOnNow ? (
                                     <TvItem onPress={then(p.onUpgrade)} testID="tvmenu-upgrade" label={t.upgrade}>
                                         <Text style={{ fontSize: 16, fontWeight: "600", color: colors.primary, paddingHorizontal: 6, paddingVertical: 2 }}>· {t.upgrade} ›</Text>
                                     </TvItem>
@@ -170,7 +175,7 @@ export default function TvMenuPanel(p: Props) {
 
                             {head(m.yourSpace, "tvmenu-yourspace")}
                             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 2 }}>
-                                {entries.map((e) => row(e.route.toLowerCase(), ic(e.icon, p.current === e.route ? colors.primary : fg), e.badge ? `${e.label} (${e.badge})` : e.label, then(() => p.onNavigate(e.route)), p.current === e.route ? colors.primary : fg))}
+                                {entries.map((e) => row(e.route.toLowerCase(), ic(e.icon, p.current === e.route ? colors.primary : fg), e.badge ? `${e.label} (${e.badge})` : e.label, then(() => (e.route === TOKENS_ROUTE ? void openTokens() : p.onNavigate(e.route))), p.current === e.route ? colors.primary : fg))}
                                 {row("unsent", ic("pencil-outline"), tv.unsent, then(p.onUnsent))}
                                 {row("grief", ic("heart-outline", p.griefMode ? "#e11d48" : fg), p.griefMode ? tv.griefExit : tv.grief, then(p.onGrief))}
                                 {row("share", ic("share-social-outline"), shareCopy(lang).menu, then(p.onShare))}

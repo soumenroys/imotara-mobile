@@ -103,6 +103,9 @@ import { tvUrduStyle } from "../lib/tv/tvUrduFont";
 import { nativeName } from "../navigation/menuStrings";
 import { fmt, useScreenText } from "../lib/lang/screenText";
 import EN_SETTINGS from "../lib/lang/screenText/settings/en.json";
+import { useTokensOn } from "../payments/useTokensOn";
+import { TOKENS_EN } from "../payments/tokenStatus";
+import { openTokens } from "../payments/tokensBus";
 
 /**
  * ✅ TS FIX:
@@ -961,6 +964,9 @@ function SettingsScreenContent() {
 
     // ── Accordion section open/closed state ─────────────────────────────────
     const [showUpgradeSheet, setShowUpgradeSheet] = React.useState(false);
+    // #361 step 28: tokens on ⇒ "Tokens" instead of Plus plans; TV shows no donate / manage subscription.
+    const tokensOnNow = useTokensOn();
+    const { t: tokT } = useScreenText("tokens", TOKENS_EN);
     const [sectionAccount, setSectionAccount] = React.useState(false);
     const [sectionAppearance, setSectionAppearance] = React.useState(false);
     const [sectionCompanion, setSectionCompanion] = React.useState(false);
@@ -2528,7 +2534,8 @@ function SettingsScreenContent() {
                 )}
 
                 {/* D4: Subscription cancel/manage — visible for paid personal plans */}
-                {!orgId && licenseTier && licenseTier !== "FREE" && (
+                {/* #361 step 28: not on the TV while tokens are on (mock-up G — no "manage subscription" there) */}
+                {!orgId && licenseTier && licenseTier !== "FREE" && !(Platform.isTV && tokensOnNow) && (
                     <AppSurface style={{ marginBottom: 16 }}>
                         <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>{t.subManageTitle}</Text>
                         <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 10 }}>
@@ -2552,15 +2559,17 @@ function SettingsScreenContent() {
                 )}
 
                 {/* Upgrade Plan card — hidden when user is on org plan (org manages license) */}
+                {/* #361 step 28: tokens on ⇒ this card is "Tokens" and opens the Tokens screen (no Plus is sold). */}
                 {!orgId && <AppSurface style={{ marginBottom: 16 }}>
                     <Text style={{ fontSize: 14, color: colors.textPrimary, fontWeight: "600", marginBottom: 4 }}>
-                        {t.upgradeTitle}
+                        {tokensOnNow ? tokT.title : t.upgradeTitle}
                     </Text>
                     <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
-                        {t.upgradeBody}
+                        {tokensOnNow ? tokT.alwaysFree : t.upgradeBody}
                     </Text>
                     <TouchableOpacity
-                        onPress={() => setShowUpgradeSheet(true)}
+                        testID="settings-upgrade-or-tokens"
+                        onPress={() => { if (tokensOnNow) void openTokens().then((ok) => { if (!ok) setShowUpgradeSheet(true); }); else setShowUpgradeSheet(true); }}
                         style={{
                             alignSelf: "flex-start",
                             paddingHorizontal: 16,
@@ -2572,7 +2581,7 @@ function SettingsScreenContent() {
                         }}
                     >
                         <Text style={{ fontSize: 13, fontWeight: "700", color: colors.primary }}>
-                            {t.upgradeViewPlans}
+                            {tokensOnNow ? tokT.addTokens : t.upgradeViewPlans}
                         </Text>
                     </TouchableOpacity>
                 </AppSurface>}
@@ -2580,7 +2589,8 @@ function SettingsScreenContent() {
                 {/* Support / Donation card
                     - iOS: Apple IAP "tip jar" via StoreKit 2 (guideline 3.1.1 compliant)
                     - Android: existing Razorpay preset buttons */}
-                <AppSurface style={{ marginBottom: 16 }}>
+                {/* #361 step 28: no donate button on the TV while tokens are on (mock-up G) */}
+                {!(Platform.isTV && tokensOnNow) && <AppSurface style={{ marginBottom: 16 }}>
                     <Text
                         style={{
                             fontSize: 14,
@@ -2656,7 +2666,7 @@ function SettingsScreenContent() {
                             </Text>
                         </View>
                     )}
-                </AppSurface>
+                </AppSurface>}
 
                 </View>
                 )}

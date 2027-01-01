@@ -21,7 +21,7 @@ import { useColors, useTheme } from "../../theme/ThemeContext";
 import { buildApiUrl } from "../../config/api";
 import { originOf, tokenScript } from "../connect/calls/CallScreenModal";
 import { setPendingChatDraft } from "../../lib/chatDraft";
-import { isAllowedStarsUrl, opensOutside, starsToken, tokenPerson } from "../stars/StarsScreen";
+import { isAllowedStarsUrl, isBuyPage, openBuyFromPage, opensOutside, starsToken, tokenPerson } from "../stars/StarsScreen";
 import { useVoiceInput } from "../../hooks/useVoiceInput";
 import { useTvMicInput } from "../../hooks/useTvMicInput";
 
@@ -34,7 +34,9 @@ type WebHandle = { postMessage(m: string): void; reload(): void };
 export type StoriesPageEvent =
     | { type: "ready" } | { type: "talk"; text: string }
     // TV only: the remote's mic, and "Back pressed on the page's first screen" (leave the tab)
-    | { type: "voice"; lang: string } | { type: "voiceStop" } | { type: "leave" };
+    | { type: "voice"; lang: string } | { type: "voiceStop" } | { type: "leave" }
+    // #361 step 28: the page's "Buy" (natural voice / guided voice) ⇒ the app's Tokens screen
+    | { type: "upgrade" };
 
 /** The page in the person's language (two-letter code only; anything else ⇒ English). TV adds tv=1. */
 export function storiesPageUrl(lang: string | null | undefined, isTV: boolean = Platform.isTV === true, theme?: "light" | "dark"): string {
@@ -53,6 +55,7 @@ export function parseStoriesEvent(raw: string): StoriesPageEvent | null {
         if (m.type === "voice") { const l = String(m.lang ?? "").toLowerCase(); return { type: "voice", lang: /^[a-z]{2}$/.test(l) ? l : "en" }; }
         if (m.type === "voiceStop") return { type: "voiceStop" };
         if (m.type === "leave") return { type: "leave" };
+        if (m.type === "upgrade") return { type: "upgrade" };
         return null;
     } catch {
         return null;
@@ -118,6 +121,7 @@ function StoriesForOnePerson() {
         const e = parseStoriesEvent(ev.nativeEvent.data);
         if (!e) return;
         if (e.type === "talk") { if (e.text) setPendingChatDraft(e.text); navigation.navigate("Chat"); }
+        else if (e.type === "upgrade") openBuyFromPage(navigation);
         else if (e.type === "leave") { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate("Chat"); }
         else if (e.type === "voice" && Platform.isTV) {
             setVoiceLang(e.lang);
@@ -130,9 +134,10 @@ function StoriesForOnePerson() {
 
     const onRequest = useCallback((req: ShouldStartLoadRequest) => {
         if (isAllowedStarsUrl(req.url, origin)) return true;
+        if (isBuyPage(req.url, origin)) { openBuyFromPage(navigation); return false; } // #361 step 28
         if (opensOutside(req.url)) void Linking.openURL(req.url).catch(() => {});
         return false;
-    }, [origin]);
+    }, [origin, navigation]);
 
     const bg = colors?.background ?? "#0b0b10";
     const first = firstToken.current;

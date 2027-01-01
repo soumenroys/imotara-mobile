@@ -180,6 +180,12 @@ import { isEnabled as isFeatureEnabled, normaliseTier, prettyTier } from "../lic
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { topBarBottom, useScreenTopInset } from "../navigation/topBarModel";
 import { registerChatActions, setChatTipsWaiting } from "../navigation/chatBridge";
+import { useTokensOn } from "../payments/useTokensOn";
+import { TOKENS_EN, fetchTokenStatus, tokenChatLine, tokenFmt, type TokenStatus } from "../payments/tokenStatus";
+import { onTokensChanged, openTokens } from "../payments/tokensBus";
+import { useScreenText } from "../lib/lang/screenText";
+import { openPage } from "../lib/tv/openPage";
+import { CRISIS_PROTOCOL_URL } from "../navigation/TopSwitchBar";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
 import { isMinorAgeRange, softwareNoticeBefore, softwareNoticeIsRtl, softwareNoticeText } from "../lib/legal/softwareNotice";
 
@@ -2031,12 +2037,14 @@ export default function ChatScreen() {
   // #354 (owner 28 Dec 2026): on phones the top bar's ⋯ and its Imotara pill open the chat's menu / companion panel.
   // Setters are stable; setCompanionPanelVisible is declared further down, so register in an effect.
   const phoneTopBar = !Platform.isTV;
+  // #361 step 28: set below to openBuy (Tokens screen while tokens are on, else the upgrade sheet).
+  const openBuyRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!phoneTopBar) return;
     return registerChatActions({
       openMenu: () => setShowHeaderMenu(true),
       openCompanion: () => setCompanionPanelVisible(true),
-      openUpgrade: () => setShowUpgradeSheet(true),
+      openUpgrade: () => openBuyRef.current(),
       // #364: the ☰ "Breathing" tile opens the chat's breathing exercise (as the website's ☰ does)
       openBreathing: () => setBreathingVisible(true),
     });
@@ -3377,6 +3385,27 @@ export default function ChatScreen() {
   // #163: true while replies are simpler because today's free replies are used.
   // Cleared by the next cloud reply (credits bought, Plus, or the daily reset).
   const [quotaLimited, setQuotaLimited] = useState(false);
+  // #361 step 28 (mock-ups C + H): tokens on ⇒ the token words, the line under the box, and every
+  // "Top up / Get Plus" opens the Tokens screen. Off (production today) ⇒ everything below is unused.
+  const tokensOnNow = useTokensOn();
+  const { t: tokT } = useScreenText("tokens", TOKENS_EN);
+  const [tokStatus, setTokStatus] = useState<TokenStatus | null>(null);
+  const [tokCardDismissed, setTokCardDismissed] = useState<Record<string, boolean>>({});
+  const tokenStatusKey = messages.length;
+  useEffect(() => {
+    if (!tokensOnNow) return;
+    const bearer = accessToken ?? anonymousAccessToken ?? null;
+    const timer = setTimeout(() => { void fetchTokenStatus(bearer).then((st) => { if (st) setTokStatus(st); }); }, tokStatus ? 1200 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tokensOnNow, tokenStatusKey, accessToken, anonymousAccessToken]);
+  useEffect(() => onTokensChanged(() => {
+    void fetchTokenStatus(accessToken ?? anonymousAccessToken ?? null).then((st) => { if (st) setTokStatus(st); });
+  }), [accessToken, anonymousAccessToken]);
+  const tokLine = tokensOnNow && !orgId ? tokenChatLine(tokStatus, tokT) : null;
+  /** "Top up" / "Get Plus" / "Buy" / "Add tokens": the Tokens screen while tokens are on, else the old sheet. */
+  const openBuy = () => { if (tokensOnNow) { void openTokens().then((ok) => { if (!ok) setShowUpgradeSheet(true); }); } else setShowUpgradeSheet(true); };
+  openBuyRef.current = openBuy;
   // Once per app run at most; the stored state makes it once EVER ⇒ checkInInvite.
   const inviteOfferedRef = useRef(false);
   const exitAskedRef = useRef(false);
@@ -5354,6 +5383,8 @@ export default function ChatScreen() {
           else if (source === "cloud") setQuotaLimited(false);
           if (cloudQuotaHit && !quotaCardShown) {
             setQuotaCardShown(true);
+            // #361 step 28 (mock-up H): voice-first TV says it once, short.
+            if (tokensOnNow && tvVoiceOn) void speakReplyIfEnabled({ id: `quota-voice-${Date.now()}`, text: tokT.tvOutSpoken }, undefined);
             extraMessages.push({
               id: `quota-notice-${Date.now()}`,
               from: "bot",
@@ -6288,7 +6319,7 @@ export default function ChatScreen() {
                 {fillCapsule(capsuleUi.trialAfter, { name: effectiveCompanionName })}
               </Text>
               <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
-                onPress={() => { setBellOpen(false); setTimeout(() => setShowUpgradeSheet(true), 350); }}
+                onPress={() => { setBellOpen(false); setTimeout(() => openBuy(), 350); }}
                 style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: isDark ? "rgba(245,158,11,0.20)" : "rgba(217,119,6,0.12)", borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.40)" : "rgba(217,119,6,0.35)" }}
               >
                 <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontSize: 12, fontWeight: "600" }}>{capsuleUi.trialUpgrade}</Text>
@@ -6896,6 +6927,37 @@ export default function ChatScreen() {
                   onDone={({ text, kind }) => { retire(); if (text) toastRef.current?.show(text, kind); }}
                   onChooseTime={() => { retire(); navigation.navigate("Settings", { focus: "checkin_reminder" }); }}
                 />
+              );
+            }
+            if (message.isQuotaNotice && tokensOnNow) {
+              // #361 step 28 (mock-ups C phone / H TV): out of today's free replies, tokens on.
+              if (tokCardDismissed[message.id]) return null;
+              const guestNow = !accessToken || tokStatus?.guest === true || tokStatus?.signedIn === false;
+              const freeN = tokStatus?.dailyFreeReplies ?? tokStatus?.prices?.freeRepliesPerDay ?? 6;
+              const crisisParts = tokT.crisisHelp.split("{link}");
+              return (
+                <View testID="chat-tokens-out-card" style={{ marginHorizontal: 16, marginVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: "rgba(139,92,246,0.30)", backgroundColor: colors.surface, padding: 16 }}>
+                  <Text style={{ fontSize: Platform.isTV ? 20 : 15, fontWeight: "700", color: colors.textPrimary, marginBottom: 6 }}>{tokenFmt(tokT.outTitle, { n: freeN })}</Text>
+                  <Text style={{ fontSize: Platform.isTV ? 17 : 13, color: colors.textSecondary, lineHeight: Platform.isTV ? 24 : 19, marginBottom: 12 }}>{Platform.isTV ? tokT.tvOutBody : tokT.outBody}</Text>
+                  {!orgId && (
+                    <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                      <TouchableOpacity testID="chat-tokens-add" onPress={openBuy} accessibilityRole="button" hasTVPreferredFocus={Platform.isTV}
+                        style={{ borderRadius: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: "#7c3aed" }}>
+                        <Text style={{ fontSize: Platform.isTV ? 17 : 13, fontWeight: "700", color: "#ffffff" }}>{guestNow ? tokenFmt(tokT.signInGetWelcome, { w: tokStatus?.prices?.welcomeTokens ?? 60 }) : tokT.addTokens}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity testID="chat-tokens-tomorrow" onPress={() => setTokCardDismissed((d) => ({ ...d, [message.id]: true }))} accessibilityRole="button"
+                        style={{ borderRadius: 12, paddingHorizontal: 16, paddingVertical: 9, borderWidth: 1, borderColor: "rgba(139,92,246,0.55)" }}>
+                        <Text style={{ fontSize: Platform.isTV ? 17 : 13, fontWeight: "600", color: colors.textPrimary }}>{tokT.tomorrowFine}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  {/* Crisis help is always free and always shown. */}
+                  <Text style={{ fontSize: Platform.isTV ? 16 : 12, color: colors.textSecondary, lineHeight: 18, marginTop: 12 }}>
+                    {crisisParts[0]}
+                    <Text testID="chat-tokens-crisis" accessibilityRole="link" onPress={() => openPage(CRISIS_PROTOCOL_URL)} style={{ color: colors.primary, textDecorationLine: "underline" }}>{tokT.seeCrisisLines}</Text>
+                    {crisisParts[1] ?? ""}
+                  </Text>
+                </View>
               );
             }
             return message.isQuotaNotice ? (
@@ -7580,7 +7642,18 @@ export default function ChatScreen() {
 
       {/* #163 (owner, 21 Nov 2026): while today's free replies are used up, say so
           plainly where the person is typing — not "Offline mode" on every bubble. */}
-      {quotaLimited && !orgId && (
+      {/* #361 step 28 (mock-up C): tokens on ⇒ the quiet token line under the box replaces the strip below. */}
+      {tokLine && (tokLine.text || tokLine.action) ? (
+        <View testID="chat-token-line" style={{ marginHorizontal: 12, marginBottom: 6, flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", paddingHorizontal: 4 }}>
+          {tokLine.text ? <Text style={{ flexShrink: 1, fontSize: Platform.isTV ? 15 : 12, color: tokLine.amber ? colors.warningStrong : colors.textSecondary }}>{tokLine.text}</Text> : null}
+          {tokLine.action ? (
+            <TouchableOpacity testID="chat-token-line-action" onPress={openBuy} accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}>
+              <Text style={{ fontSize: Platform.isTV ? 15 : 12, fontWeight: "700", color: "#8b5cf6" }}>{tokLine.actionLabel}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+      {quotaLimited && !orgId && !tokensOnNow && (
         <View style={{
           marginHorizontal: 12, marginBottom: 6,
           flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap",
@@ -7961,7 +8034,7 @@ export default function ChatScreen() {
           )}
           planName={prettyTier(displayLicenseTier ?? "FREE")}
           paid={String(displayLicenseTier ?? "FREE").toUpperCase() !== "FREE"}
-          onUpgrade={() => setTimeout(() => setShowUpgradeSheet(true), 350)}
+          onUpgrade={() => setTimeout(() => openBuy(), 350)}
         />
       ) : null}
       {/* ── Header overflow menu ─────────────────────────────────────── */}

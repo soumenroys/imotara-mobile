@@ -42,6 +42,7 @@ import {
     recoverAndroidPurchases,
 } from "../../payments/androidPurchaseSafety";
 import { appAlert } from "../../lib/tv/appAlert";
+import { isTokenStoreBuying, isTokenV2Sku } from "../../payments/tokenStore";
 let _iapMod: typeof import("expo-iap") | null = null;
 try { _iapMod = require("expo-iap"); } catch { /* not available in dev builds */ }
 const useIAP: typeof import("expo-iap")["useIAP"] = _iapMod?.useIAP ?? (() => ({ connected: false, products: [], subscriptions: [], availablePurchases: [], currentPurchase: undefined, currentPurchaseError: undefined, finishTransaction: async () => {}, getProducts: async () => {}, getSubscriptions: async () => {}, requestPurchase: async () => {}, requestSubscription: async () => {} } as any));
@@ -309,6 +310,10 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
         onPurchaseSuccess: async (purchase: Purchase) => {
             // Handles BOTH iOS and Android
             if (DEBUG_UI_ENABLED) console.log("[IAP] onPurchaseSuccess:", purchase.productId, "gate=", purchaseOutcomeHandledRef.current);
+            // 🔴 #361 step 28: a Day-0 token pack (tokens_v2_*) belongs to the app-wide token store
+            // (payments/tokenStore.ts) — it may be for a FAMILY balance. Never verified, never finished
+            // (consumed) here, and it does not take this sheet's gate.
+            if (isTokenV2Sku(purchase.productId)) return;
             // Gate check first — whichever callback fires first (success or error) claims the gate.
             if (purchaseOutcomeHandledRef.current) return;
             purchaseOutcomeHandledRef.current = true;
@@ -477,6 +482,8 @@ export default function UpgradeSheet({ visible, onClose, onPurchaseComplete, cur
             const code = (error as any).code ?? "";
             const msg = (error as any).message ?? "";
             if (DEBUG_UI_ENABLED) console.log("[IAP] onPurchaseError:", code, msg, "gate=", purchaseOutcomeHandledRef.current);
+            // #361 step 28: an error while the token store is buying is the token store's to show.
+            if (isTokenStoreBuying() || isTokenV2Sku((error as any).productId)) return;
             // Gate check FIRST — if onPurchaseSuccess already claimed the gate, return
             // immediately without clearing the spinner (success handler owns it now).
             if (purchaseOutcomeHandledRef.current) return;

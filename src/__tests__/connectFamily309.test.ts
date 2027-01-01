@@ -20,8 +20,8 @@ const ORIGIN = "https://www.imotara.com";
 
 describe("the Family page address", () => {
     it("Android opens the list (money allowed), iPhone with ?pay=0", () => {
-        expect(familyPageUrl(null, "android")).toBe(`${ORIGIN}/embed/family`);
-        expect(familyPageUrl(null, "ios")).toBe(`${ORIGIN}/embed/family?pay=0`);
+        expect(familyPageUrl(null, "android")).toBe(`${ORIGIN}/embed/family?store=1`); // #361 step 28: ?store=1 = this app buys token packs in its store
+        expect(familyPageUrl(null, "ios")).toBe(`${ORIGIN}/embed/family?pay=0&store=1`);
     });
     it("a ring tap opens that one conversation", () => {
         expect(familyPageUrl("11111111-2222-3333-4444-555555555555", "android"))
@@ -138,7 +138,7 @@ describe("Family on TV: the remote can answer every question (24 Dec TV emulator
         expect((src.match(/Alert\.alert\(/g) ?? []).length).toBe(2);
     });
     it("Back closes an open TV question first", () => {
-        expect(src).toMatch(/onRequestClose=\{\(\) => \(tvAsk \? setTvAsk\(null\) : goBack\(\)\)\}/);
+        expect(src).toMatch(/onRequestClose=\{\(\) => \(addTokensFor \? \(setAddTokensFor\(null\), send\(\{ type: "tokens-result" \}\)\) : tvAsk \? setTvAsk\(null\) : goBack\(\)\)\}/); // #361 step 28: the token sheet closes first
     });
     it("End stays red on iPhone", () => {
         expect(src).toMatch(/"End", main: true, destructive: true/);
@@ -178,9 +178,9 @@ describe("screen stays on during a family conversation (owner OK 24 Dec)", () =>
 
 describe("rings on every device (owner 24 Dec): the TV page says how to hear calls", () => {
     it("the TV opens Family with ?tv=1 (Android TV pays, so no pay=0)", () => {
-        expect(familyPageUrl(null, "android", true)).toBe(`${ORIGIN}/embed/family?tv=1`);
-        expect(familyPageUrl(null, "android", false)).toBe(`${ORIGIN}/embed/family`);
-        expect(familyPageUrl(null, "ios", false)).toBe(`${ORIGIN}/embed/family?pay=0`);
+        expect(familyPageUrl(null, "android", true)).toBe(`${ORIGIN}/embed/family?tv=1&store=1`);
+        expect(familyPageUrl(null, "android", false)).toBe(`${ORIGIN}/embed/family?store=1`);
+        expect(familyPageUrl(null, "ios", false)).toBe(`${ORIGIN}/embed/family?pay=0&store=1`);
     });
     it("every device that opens Family saves its ring address", () => {
         const cs = require("fs").readFileSync(require("path").join(__dirname, "../screens/connect/ConnectScreen.tsx"), "utf8");

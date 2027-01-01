@@ -6,6 +6,10 @@
 // It is the tab navigator's own tabBar (tabBarPosition "top"), so every screen stays registered and
 // every existing navigate("History") etc. keeps working. TV keeps its old bottom bar (unchanged).
 import React, { useState } from "react";
+import { useTokensOn } from "../payments/useTokensOn";
+import { TOKENS_EN } from "../payments/tokenStatus";
+import { openTokens } from "../payments/tokensBus";
+import { screenText } from "../lib/lang/screenText";
 import { Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
@@ -22,7 +26,7 @@ import { openChatBreathing, openChatCompanion, openChatMenu, openChatUpgrade, us
 import { IMOTARA_LANGS, menuStrings, nativeName } from "./menuStrings";
 import { langSheetStrings } from "./langSheetStrings";
 
-import { TOP_BAR_HEIGHT, exploreTiles, menuEntries, switchEntries, type ExploreTile } from "./topBarModel";
+import { TOKENS_ROUTE, TOP_BAR_HEIGHT, exploreTiles, menuEntries, switchEntries, type ExploreTile } from "./topBarModel";
 
 type Colors = { background: string; surfaceSoft: string; border: string; primary: string; onPrimary: string; textPrimary: string; textSecondary: string };
 
@@ -62,8 +66,14 @@ export default function TopSwitchBar({
     const langLabel = chosenLang === "auto" ? "Auto" : nativeName(chosenLang);
     const companionName = String(toneContext?.companion?.name ?? "").trim() || "Imotara";
     const current = state.routes[state.index]?.name;
-    const go = (route: string) => { setMenuOpen(false); setCardOpen(false); if (route !== current) navigation.navigate(route as never); };
-    const entries = menuEntries({ trendsBadge, t, m });
+    // #361 step 28: tokens on ⇒ a "Tokens" row, and no "Upgrade" (Plus is not sold with tokens).
+    const tokensOnNow = useTokensOn();
+    const go = (route: string) => {
+        setMenuOpen(false); setCardOpen(false);
+        if (route === TOKENS_ROUTE) { void openTokens(); return; }
+        if (route !== current) navigation.navigate(route as never);
+    };
+    const entries = menuEntries({ trendsBadge, t, m, tokensLabel: tokensOnNow ? screenText("tokens", lang, TOKENS_EN).menuTokens : undefined });
     const tiles = exploreTiles({ starsAllowed, showYoga, showStories, showConnect, m });
     const menuActive = entries.some((e) => e.route === current) || ["Yoga", "Stories", "Connect"].includes(String(current));
     const pickLang = (code: string) => {
@@ -178,7 +188,7 @@ export default function TopSwitchBar({
                         <View testID="topbar-menu-plan" style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
                             <Text style={{ fontSize: 15, color: colors.textSecondary }}>{t.plan}:</Text>
                             <Text style={{ fontSize: 15, fontWeight: "700", color: paid ? GOLD : colors.textPrimary }}>{paid ? `★ ${planName}` : planName}</Text>
-                            {!paid ? (
+                            {!paid && !tokensOnNow ? (
                                 <Pressable onPress={upgrade} testID="topbar-menu-upgrade" accessibilityRole="button" hitSlop={8}>
                                     <Text style={{ fontSize: 15, color: colors.primary, fontWeight: "600" }}>· {t.upgrade} ›</Text>
                                 </Pressable>

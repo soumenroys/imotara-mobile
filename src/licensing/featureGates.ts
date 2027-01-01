@@ -231,6 +231,15 @@ const ALL: Record<LicenseTier, Set<FeatureKey>> = {
 // still shows the truth) — only feature *checks* are bypassed. Flip to false
 // once tiers are actually sold and enforcement should start for real.
 export const SOFT_LAUNCH_BYPASS_ALL_GATES = false;
+
+// 🔑 #361 step 28 (tokens only, owner 30–31 Dec 2026): while the server's tokens switch is ON, nothing is
+// sold as Plus any more — every feature is open to everyone (paid things cost tokens instead), and the
+// phone history is never cut to 7 days. Set from payments/tokenStatus.ts when the server answers; off
+// (production today) ⇒ the tier table below decides, exactly as before. Institutional entitlements
+// (family / school / company dashboards) still follow their real tiers.
+let TOKENS_ALL_FEATURES = false;
+export function setTokensAllFeatures(on: boolean): void { TOKENS_ALL_FEATURES = on; }
+export function tokensAllFeatures(): boolean { return TOKENS_ALL_FEATURES; }
 const SOFT_LAUNCH_EFFECTIVE_TIER: LicenseTier = "PLUS";
 
 // Institutional entitlements that must NOT be affected by the soft-launch
@@ -275,7 +284,7 @@ export function gate(
     // index ALL[] as undefined and grant nothing to a paying subscriber.
     const realTier: LicenseTier = normaliseTier(tier);
     const t: LicenseTier =
-        SOFT_LAUNCH_BYPASS_ALL_GATES && !INSTITUTIONAL_FEATURES.has(feature)
+        (SOFT_LAUNCH_BYPASS_ALL_GATES || TOKENS_ALL_FEATURES) && !INSTITUTIONAL_FEATURES.has(feature)
             ? SOFT_LAUNCH_EFFECTIVE_TIER
             : realTier;
 

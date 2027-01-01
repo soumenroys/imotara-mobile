@@ -87,7 +87,7 @@ describe("stage 2 — history is never pruned off a default tier", () => {
   });
 
   it("re-runs when confirmation arrives", () => {
-    expect(CTX()).toMatch(/\[hydrated,\s*effectiveLicenseTier,\s*tierConfirmed\]/);
+    expect(CTX()).toMatch(/\[hydrated,\s*effectiveLicenseTier,\s*tierConfirmed(,\s*tokensKnown)?\]/); // #361 step 28: also waits for the tokens answer
   });
 
   it("a server answer confirms it", () => {

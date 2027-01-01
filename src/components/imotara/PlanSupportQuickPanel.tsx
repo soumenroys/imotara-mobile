@@ -1,4 +1,6 @@
 // src/components/imotara/PlanSupportQuickPanel.tsx
+import { useTokensOn } from "../../payments/useTokensOn";
+import { openTokens } from "../../payments/tokensBus";
 import React, { useRef, useEffect, useState } from "react";
 import {
     Animated, Easing, Modal, View, Text, TouchableOpacity,
@@ -73,6 +75,7 @@ export function PlanSupportQuickPanel({
   refreshLicense, setLicenseTier,
   orgId, orgName, orgRole, orgBillingType,
 }: Props) {
+  const tokensOnNow = useTokensOn(); // #361 step 28
   const colors = useColors();
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -240,7 +243,7 @@ export function PlanSupportQuickPanel({
                   Unlock unlimited replies, unlimited history, your choice of voice, and more.
                 </Text>
                 <TouchableOpacity
-                  onPress={() => setShowUpgrade(true)}
+                  onPress={() => { if (tokensOnNow) void openTokens().then((ok) => { if (!ok) setShowUpgrade(true); }); else setShowUpgrade(true); }}
                   style={{
                     alignSelf: "flex-start",
                     paddingHorizontal: 16, paddingVertical: 8,
@@ -276,9 +279,9 @@ export function PlanSupportQuickPanel({
             </Text>
           </Card>
 
-          {/* ── Support ── */}
-          <SectionTitle label="Support Imotara" colors={colors} />
-          <Card colors={colors}>
+          {/* ── Support ── (#361 step 28: not on the TV while tokens are on) */}
+          {!(Platform.isTV && tokensOnNow) && <SectionTitle label="Support Imotara" colors={colors} />}
+          {!(Platform.isTV && tokensOnNow) && <Card colors={colors}>
             <Text style={{ fontSize: 14, fontWeight: "500", color: colors.textPrimary, marginBottom: 6 }}>
               Support Imotara 🇮🇳
             </Text>
@@ -311,7 +314,7 @@ export function PlanSupportQuickPanel({
                 ))}
               </View>
             )}
-          </Card>
+          </Card>}
         </ScrollView>
 
         {/* Upgrade sheet — layered on top of the panel */}

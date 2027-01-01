@@ -37,7 +37,9 @@ describe("the Yoga page", () => {
         expect(parseYogaEvent('{"type":"ready"}')).toEqual({ type: "ready" });
         expect(parseYogaEvent('{"type":"talk","text":""}')).toEqual({ type: "talk", text: "" });
         expect((parseYogaEvent(JSON.stringify({ type: "talk", text: "a".repeat(900) })) as any).text).toHaveLength(600);
-        expect(parseYogaEvent('{"type":"upgrade","to":"plus"}')).toBeNull();
+        // #361 step 28: the page's "Buy" (guided voice) opens the app's own Tokens screen.
+        expect(parseYogaEvent('{"type":"upgrade","to":"plus"}')).toEqual({ type: "upgrade" });
+        expect(parseYogaEvent('{"type":"pay"}')).toBeNull();
         expect(parseYogaEvent("not json")).toBeNull();
     });
     it("shows only when the website says { on: true }", () => {

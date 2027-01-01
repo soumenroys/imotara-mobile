@@ -31,10 +31,19 @@ import { tvFirstFocus } from "../../../lib/tv/tvFocus";
 const Web = WebView as unknown as React.ComponentType<Record<string, unknown> & { ref?: React.Ref<WebHandle> }>;
 type WebHandle = { postMessage(m: string): void };
 
+// #361 step 28: loaded only when "Add tokens" is pressed (it pulls in the app's language + store code).
+function FamilyTokensSheetLazy(p: { linkId: string; onDone: () => void }) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Sheet = require("./FamilyTokensSheet").default as React.ComponentType<{ linkId: string; onDone: () => void }>;
+    return <Sheet {...p} />;
+}
+
 export type FamilyPageEvent =
     | { type: "ready"; callId?: string }
     | { type: "register" }
     | { type: "pay"; order: { key: string; orderId: string; amountPaise: number }; description: string }
+    // #361 step 28: tokens on ⇒ the page asks for the app's own store sheet for this link
+    | { type: "addTokens"; linkId: string }
     | { type: "need-media"; mode: "audio" | "video" }
     | { type: "family-status"; status: string }
     | { type: "phase"; phase: string }
@@ -48,7 +57,8 @@ export function familyPaysHere(os: string = Platform.OS): boolean {
 /** The page to open: the Family list, or one conversation (from a ring). */
 export function familyPageUrl(callId?: string | null, os: string = Platform.OS, isTV: boolean = Platform.isTV === true): string {
     // ?pay=0 iPhone (no Add money) · ?tv=1 TV (owner 24 Dec: "keep Imotara open to hear calls")
-    const parts = [familyPaysHere(os) ? "" : "pay=0", isTV ? "tv=1" : ""].filter(Boolean);
+    // ?store=1 (#361 step 28): this app buys token packs with its own store (FamilyTokensSheet)
+    const parts = [familyPaysHere(os) ? "" : "pay=0", isTV ? "tv=1" : "", callId ? "" : "store=1"].filter(Boolean);
     const q = parts.length ? `?${parts.join("&")}` : "";
     return buildApiUrl(callId ? `/embed/family/call/${encodeURIComponent(callId)}${q}` : `/embed/family${q}`);
 }
@@ -70,6 +80,10 @@ export function parseFamilyEvent(raw: string): FamilyPageEvent | null {
             const o = m.order;
             if (!o || typeof o.key !== "string" || typeof o.orderId !== "string" || !Number.isFinite(o.amountPaise) || o.amountPaise <= 0) return null;
             return { type: "pay", order: { key: o.key, orderId: o.orderId, amountPaise: Math.round(o.amountPaise) }, description: String(m.description ?? "").slice(0, 120) };
+        }
+        if (m.type === "addTokens") {
+            const id = String(m.linkId ?? "");
+            return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? { type: "addTokens", linkId: id } : null;
         }
         if (m.type === "need-media") return m.mode === "video" || m.mode === "audio" ? { type: "need-media", mode: m.mode } : null;
         if (["ready", "register", "family-status", "phase", "media-refused"].includes(m.type)) return m as FamilyPageEvent;
@@ -134,6 +148,7 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
     const origin = useMemo(() => originOf(startUrl), [startUrl]);
     const [pageUrl, setPageUrl] = useState(startUrl);
     const [status, setStatus] = useState<string>("");
+    const [addTokensFor, setAddTokensFor] = useState<string | null>(null);
     const paying = useRef(false);
     // The token at the moment the page opens; later ones are sent as messages.
     const firstToken = useRef<string | null>(null);
@@ -208,6 +223,7 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
         const e = parseFamilyEvent(ev.nativeEvent.data);
         if (!e) return;
         if (e.type === "pay") void pay(e.order, e.description);
+        else if (e.type === "addTokens") setAddTokensFor(e.linkId);
         else if (e.type === "register") { onClose(); onRegister(); }
         else if (e.type === "family-status") setStatus(e.status);
         else if (e.type === "need-media") {
@@ -252,7 +268,7 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
     const onCall = isCallPage(pageUrl);
 
     return (
-        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (tvAsk ? setTvAsk(null) : goBack())}>
+        <Modal supportedOrientations={["portrait", "landscape"]} visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (addTokensFor ? (setAddTokensFor(null), send({ type: "tokens-result" })) : tvAsk ? setTvAsk(null) : goBack())}>
             <View style={{ flex: 1, backgroundColor: "#0b0b10", paddingTop: insets.top }}>
                 <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
                     <TouchableOpacity
@@ -301,6 +317,9 @@ export default function FamilyModal({ visible, callId = null, accessToken, color
                     </View>
                 )}
                 <View style={{ height: insets.bottom }} />
+                {addTokensFor ? (
+                    <FamilyTokensSheetLazy linkId={addTokensFor} onDone={() => { setAddTokensFor(null); send({ type: "tokens-result" }); }} />
+                ) : null}
                 {tvAsk && (
                     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" }}>
                         <View accessibilityRole="alert" style={{ width: "60%", maxWidth: 720, backgroundColor: "#1c1c24", borderRadius: 16, padding: 28, gap: 14 }}>

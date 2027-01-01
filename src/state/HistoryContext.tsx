@@ -10,6 +10,7 @@ import React, {
     type ReactNode,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { onTokensAnswered, tokensAnswered, tokensOn } from "../payments/tokenStatus";
 import { useCloudBackup } from "../lib/cloudBackup";
 import {
     pushRemoteHistory,
@@ -405,6 +406,14 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
     // and has never synced will not be pruned. Keeping too much history is
     // recoverable; deleting someone's conversations is not.
     const [tierConfirmed, setTierConfirmed] = useState(false);
+    // #361 step 28: has the tokens switch been asked this launch? (see the retention effect)
+    const [tokensKnown, setTokensKnown] = useState(tokensAnswered());
+    useEffect(() => {
+        if (tokensKnown) return;
+        const off = onTokensAnswered(() => setTokensKnown(true));
+        void tokensOn();
+        return off;
+    }, [tokensKnown]);
 
 
     // ── Thread state ──────────────────────────────────────────────────────────
@@ -861,6 +870,9 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
         // would otherwise prune a SIGNED-OUT user's history to seven days, and
         // synced items are only recoverable from a server they cannot reach.
         if (!tierConfirmed) return;
+        // 🔴 #361 step 28: never prune before the app knows whether tokens are on — with tokens on there
+        // is no 7-day limit at all (featureGates TOKENS_ALL_FEATURES), and a prune can't be undone.
+        if (!tokensKnown) return;
 
         const g = gate("HISTORY_DAYS_LIMIT", effectiveLicenseTier);
         const daysRaw =
@@ -891,7 +903,7 @@ export default function HistoryProvider({ children }: { children: ReactNode }) {
         if (pruned.length !== current.length) {
             setHistory(pruned);
         }
-    }, [hydrated, effectiveLicenseTier, tierConfirmed]);
+    }, [hydrated, effectiveLicenseTier, tierConfirmed, tokensKnown]);
 
     // Persist to AsyncStorage whenever history changes (after hydration)
     useEffect(() => {

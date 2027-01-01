@@ -23,6 +23,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { useSettings } from "../../state/SettingsContext";
 import { menuStrings } from "../../navigation/menuStrings";
 import { useTvMicInput } from "../../hooks/useTvMicInput";
+import { openTokens } from "../../payments/tokensBus";
 
 // #334 TV (owner 26 Dec 2026, mock-up option A): on a TV the page shows its remote-friendly layout and asks
 // the app to listen; the TV's own mic (USB, else the remote — the same recorder the TV chat uses) hears the
@@ -60,6 +61,19 @@ export function isAllowedStarsUrl(url: string, origin: string): boolean {
     if (url === "about:blank") return true;
     if (originOf(url) !== origin) return false;
     return url.slice(origin.length).startsWith("/embed/");
+}
+
+/** #361 step 28: an Imotara page that BUYS (tokens, upgrade, pricing, donate) is never opened from a page
+ *  inside the app — not in it, not in the browser (store rule for digital goods). The app's own Tokens
+ *  screen opens instead. */
+export function isBuyPage(url: string, origin: string): boolean {
+    if (originOf(url) !== origin) return false;
+    return /^\/(tokens|upgrade|pricing|donate|checkout)(\/|\?|#|$)/.test(url.slice(origin.length));
+}
+
+/** The page's "Buy" / "Top up" / "See Plus": the Tokens screen while tokens are on, else Settings' plan row (as before). */
+export function openBuyFromPage(navigation: { navigate: (...a: any[]) => void }): void {
+    void openTokens().then((ok) => { if (!ok) navigation.navigate("Settings", { focus: "upgrade_plan" }); });
 }
 
 /** Links the page may open OUTSIDE the app: mail to us, and http(s) pages (e.g. the map credit). */
@@ -170,7 +184,7 @@ function StarsForOnePerson() {
         const e = parseStarsEvent(ev.nativeEvent.data);
         if (!e) return;
         if (e.type === "talk") { setPendingChatDraft(e.text); navigation.navigate("Chat"); }
-        else if (e.type === "upgrade") navigation.navigate("Settings", { focus: "upgrade_plan" });
+        else if (e.type === "upgrade") openBuyFromPage(navigation);
         else if (e.type === "voice" && Platform.isTV) {
             setVoiceLang(e.lang);
             tell({ type: "voiceState", listening: true });
@@ -182,9 +196,10 @@ function StarsForOnePerson() {
 
     const onRequest = useCallback((req: ShouldStartLoadRequest) => {
         if (isAllowedStarsUrl(req.url, origin)) return true;
+        if (isBuyPage(req.url, origin)) { openBuyFromPage(navigation); return false; } // #361 step 28
         if (opensOutside(req.url)) void Linking.openURL(req.url).catch(() => {});
         return false;
-    }, [origin]);
+    }, [origin, navigation]);
 
     const first = firstToken.current;
     return (

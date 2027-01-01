@@ -131,7 +131,9 @@ describe("#354 top bar", () => {
     expect(at('testID="chatmenu-tips"')).toBeLessThan(at("{/* Search */}"));
     expect(at("{/* Unsent Letter */}")).toBeLessThan(at("{/* #196 (owner, 1 Dec 2026): Share Imotara"));
     expect(at("{/* Clear chat */}")).toBeLessThan(at('testID="chatmenu-why"'));
-    expect(chat).toMatch(/openUpgrade: \(\) => setShowUpgradeSheet\(true\)/);
+    // #361 step 28: ☰ "Upgrade" goes through openBuy — the Tokens screen while tokens are on, else the same sheet.
+        expect(chat).toMatch(/openUpgrade: \(\) => openBuyRef\.current\(\)/);
+        expect(chat).toMatch(/const openBuy = \(\) => \{ if \(tokensOnNow\)[^\n]*else setShowUpgradeSheet\(true\); \};/);
     expect(chat).toMatch(/setChatTipsWaiting\(phoneTopBar \? bellItems\.length : 0\)/);
   });
 });
