@@ -14,6 +14,18 @@ export async function openTokens(): Promise<boolean> {
     opener();
     return true;
 }
+/**
+ * 🔴 iPhone (owner 01 Jan 2027, TestFlight 1.8.2): opening Tokens from INSIDE another window (the swipe-in
+ * plan panel, the 🔔 list) froze the whole app — iOS cannot show a new window while another is open or still
+ * closing; the refused one stayed stuck, invisible, on top and took every tap. So: close the caller's window
+ * first, then open Tokens after `waitMs` (callers pass 700 on iOS, 0 elsewhere). false ⇒ nothing was closed.
+ */
+export async function openTokensAfterClose(close: () => void, waitMs: number): Promise<boolean> {
+    if (!opener || !(await tokensOn())) return false;
+    close();
+    setTimeout(() => { opener?.(); }, waitMs);
+    return true;
+}
 /** Screens that show a balance re-read it after a purchase. */
 export function onTokensChanged(fn: () => void): () => void {
     changeListeners.add(fn);

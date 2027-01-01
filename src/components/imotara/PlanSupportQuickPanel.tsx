@@ -1,6 +1,6 @@
 // src/components/imotara/PlanSupportQuickPanel.tsx
 import { useTokensOn } from "../../payments/useTokensOn";
-import { openTokens } from "../../payments/tokensBus";
+import { openTokensAfterClose } from "../../payments/tokensBus";
 import React, { useRef, useEffect, useState } from "react";
 import {
     Animated, Easing, Modal, View, Text, TouchableOpacity,
@@ -243,7 +243,7 @@ export function PlanSupportQuickPanel({
                   Unlock unlimited replies, unlimited history, your choice of voice, and more.
                 </Text>
                 <TouchableOpacity
-                  onPress={() => { if (tokensOnNow) void openTokens().then((ok) => { if (!ok) setShowUpgrade(true); }); else setShowUpgrade(true); }}
+                  onPress={() => { if (tokensOnNow) void openTokensAfterClose(onClose, Platform.OS === "ios" ? 700 : 0).then((ok) => { if (!ok) setShowUpgrade(true); }); else setShowUpgrade(true); }}
                   style={{
                     alignSelf: "flex-start",
                     paddingHorizontal: 16, paddingVertical: 8,

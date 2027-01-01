@@ -6355,7 +6355,7 @@ export default function ChatScreen() {
                 {fillCapsule(capsuleUi.trialAfter, { name: effectiveCompanionName })}
               </Text>
               <TouchableOpacity delayLongPress={400} onLongPress={swallowHold}
-                onPress={() => { setBellOpen(false); setTimeout(() => openBuy(), 350); }}
+                onPress={() => { setBellOpen(false); setTimeout(() => openBuy(), Platform.OS === "ios" ? 700 : 350); }}
                 style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: isDark ? "rgba(245,158,11,0.20)" : "rgba(217,119,6,0.12)", borderWidth: 1, borderColor: isDark ? "rgba(245,158,11,0.40)" : "rgba(217,119,6,0.35)" }}
               >
                 <Text style={{ color: isDark ? "#fcd34d" : "#92400e", fontSize: 12, fontWeight: "600" }}>{capsuleUi.trialUpgrade}</Text>

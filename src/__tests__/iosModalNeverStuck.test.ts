@@ -32,4 +32,19 @@ describe("iPhone windows never get stuck", () => {
         expect((s.match(/onDismiss=\{runAfterClose\}/g) ?? []).length).toBe(2);
         expect(s).not.toMatch(/onPress=\{\(\) => setLangOpen\(true\)\}/);
     });
+    // owner 01 Jan 2027 (2nd report): swipe-in plan panel → top-up froze the app on iPhone.
+    it("Tokens is never opened from inside another window without closing it first", () => {
+        const panel = readFileSync(join(SRC, "components/imotara/PlanSupportQuickPanel.tsx"), "utf8");
+        expect(panel).toContain('openTokensAfterClose(onClose, Platform.OS === "ios" ? 700 : 0)');
+        expect(panel).not.toMatch(/openTokens\(\)/);
+        const chat = readFileSync(join(SRC, "screens/ChatScreen.tsx"), "utf8");
+        expect(chat).toContain('setBellOpen(false); setTimeout(() => openBuy(), Platform.OS === "ios" ? 700 : 350);');
+        // every file that opens Tokens AND has its own window must go through a close-first path
+        // (checked by hand: TopSwitchBar closeThen · TvMenuPanel then() · ChatScreen/Settings buttons sit on the screen, not in a window)
+        const direct = files(SRC).filter((p) => {
+            const t = readFileSync(p, "utf8");
+            return /void openTokens\(\)/.test(t) && /<Modal/.test(t) && !/TopSwitchBar|TvMenuPanel|ChatScreen|SettingsScreen/.test(p);
+        });
+        expect(direct.map((p) => p.replace(SRC, ""))).toEqual([]);
+    });
 });
