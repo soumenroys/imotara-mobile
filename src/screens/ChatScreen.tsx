@@ -184,6 +184,8 @@ import { useTokensOn } from "../payments/useTokensOn";
 import { TOKENS_EN, fetchTokenStatus, tokenChatLine, tokenFmt, type TokenStatus } from "../payments/tokenStatus";
 import { onTokensChanged, openTokens } from "../payments/tokensBus";
 import { useScreenText } from "../lib/lang/screenText";
+import { APP_VERSION } from "../config/appVersion";
+import { fetchChangesNotice, markNoticeSeen, noticeSeen, openChangesNotice, setChangesNotice, showChangesCard, RTL_LANGS, type ChangesNotice } from "../notice/changesNotice";
 import { openPage } from "../lib/tv/openPage";
 import { CRISIS_PROTOCOL_URL } from "../navigation/TopSwitchBar";
 import { tvNotFocusable } from "../lib/tv/tvFocus";
@@ -3406,6 +3408,35 @@ export default function ChatScreen() {
   /** "Top up" / "Get Plus" / "Buy" / "Add tokens": the Tokens screen while tokens are on, else the old sheet. */
   const openBuy = () => { if (tokensOnNow) { void openTokens().then((ok) => { if (!ok) setShowUpgradeSheet(true); }); } else setShowUpgradeSheet(true); };
   openBuyRef.current = openBuy;
+  // #361 step 32 (owner 01 Jan 2027, card design A): the 30-day "What's changing" notice. The website builds
+  // the words for THIS person (their language, their lines); outside the window it says show:false ⇒ nothing.
+  // Asked again when the account or language changes. Card = top of the chat until "Got it" / "See what
+  // changes" or until the person writes; the menu rows + full notice read the same shared answer.
+  const noticeLang = composerLangOf(toneContext?.user?.preferredLang);
+  const [changesNotice, setChangesNoticeLocal] = useState<ChangesNotice | null>(null);
+  const [changesSeen, setChangesSeen] = useState(true);
+  const [changesShownAt, setChangesShownAt] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    const bearer = accessToken ?? anonymousAccessToken ?? null;
+    let tz = "Asia/Kolkata";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch { /* keep India time */ }
+    void fetchChangesNotice({ bearer, lang: noticeLang, tz, app: APP_VERSION, preview: __DEV__ }).then(async (n) => {
+      if (!live) return;
+      setChangesNotice(n);
+      setChangesNoticeLocal(n);
+      if (n) setChangesSeen(await noticeSeen(n.version));
+    });
+    return () => { live = false; };
+  }, [accessToken, anonymousAccessToken, noticeLang]);
+  useEffect(() => {
+    if (changesNotice && changesShownAt === null) setChangesShownAt(Date.now());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changesNotice]);
+  // Old messages loading later must not hide it — only something the person sends after it appeared.
+  const lastUserAt = useMemo(() => messages.reduce((t, m) => (m.from === "user" && typeof m.timestamp === "number" && m.timestamp > t ? m.timestamp : t), 0), [messages]);
+  const changesCardOn = showChangesCard({ notice: changesNotice, seen: changesSeen, shownAt: changesShownAt, lastUserAt });
+  const dismissChanges = () => { if (changesNotice) markNoticeSeen(changesNotice.version); setChangesSeen(true); };
   // Once per app run at most; the stored state makes it once EVER ⇒ checkInInvite.
   const inviteOfferedRef = useRef(false);
   const exitAskedRef = useRef(false);
@@ -6884,6 +6915,38 @@ export default function ChatScreen() {
             Scrolling is unaffected for the same reason: once a finger moves,
             the ScrollView takes the responder and the press is cancelled
             before the long-press delay elapses. */}
+        {/* #361 step 32 (owner 01 Jan 2027, card design A): "What's changing" — top of the chat, phone/tablet/TV */}
+        {changesCardOn && changesNotice && (() => {
+          const c = changesNotice.card;
+          const tv = Platform.isTV;
+          const rtl = RTL_LANGS.includes(changesNotice.lang);
+          const dir = { writingDirection: rtl ? ("rtl" as const) : ("ltr" as const), textAlign: rtl ? ("right" as const) : ("left" as const) };
+          return (
+            <View testID="changes-notice-card" accessibilityRole="summary"
+              style={{ marginHorizontal: tv ? 32 : 12, marginTop: 8, marginBottom: 4, borderRadius: 18, borderWidth: 1, borderColor: "rgba(139,92,246,0.40)", backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 12 }}>
+              <Text style={[{ fontSize: tv ? 18 : 15, fontWeight: "700", color: colors.textPrimary, marginBottom: 4 }, dir]}>{c.title}</Text>
+              <Text style={[{ fontSize: tv ? 15 : 13, lineHeight: tv ? 21 : 19, color: colors.textPrimary }, dir]}>{c.lead}</Text>
+              {/* TV: the chat column is short — "now free for everyone" stays in the full notice */}
+              {!tv ? <Text style={[{ fontSize: 13, lineHeight: 19, color: colors.textPrimary, marginTop: 4 }, dir]}>{c.free}</Text> : null}
+              {c.mine ? (
+                <View style={{ marginTop: 8, borderRadius: 12, backgroundColor: "rgba(139,92,246,0.14)", paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={[{ fontSize: tv ? 15 : 13, lineHeight: tv ? 21 : 19, color: colors.textPrimary }, dir]}>{c.mine}</Text>
+                </View>
+              ) : null}
+              <View style={{ flexDirection: rtl ? "row-reverse" : "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                <TouchableOpacity testID="changes-notice-see" accessibilityRole="button" hasTVPreferredFocus={tv}
+                  onPress={() => { dismissChanges(); openChangesNotice(); }}
+                  style={{ borderRadius: 12, paddingHorizontal: 14, paddingVertical: tv ? 6 : 8, backgroundColor: "#7c3aed" }}>
+                  <Text style={{ fontSize: tv ? 15 : 13, fontWeight: "600", color: "#ffffff" }}>{c.see}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity testID="changes-notice-got" accessibilityRole="button" onPress={dismissChanges}
+                  style={{ borderRadius: 12, paddingHorizontal: 14, paddingVertical: tv ? 6 : 8, borderWidth: 1, borderColor: "rgba(139,92,246,0.40)" }}>
+                  <Text style={{ fontSize: tv ? 15 : 13, fontWeight: "600", color: colors.textPrimary }}>{c.got}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })()}
         <Pressable
           onLongPress={() => { haptic.tap(); setShowHeaderMenu(true); }}
           delayLongPress={400}
@@ -7737,7 +7800,8 @@ export default function ChatScreen() {
       )}
 
       {/* 🌿 #16 C: "Welcome back" — a card above the message box, never part of a reply */}
-      {chatCard === "welcomeBack" && welcomeBack && (() => {
+      {/* #361 step 32: one card at a time (owner 18 Dec, A–G) — "welcome back" waits while the notice card shows */}
+      {chatCard === "welcomeBack" && welcomeBack && !changesCardOn && (() => {
         const pref = toneContext?.user?.preferredLang;
         const w = welcomeBackText(pref && pref !== "auto" ? pref : (welcomeBack.lang ?? "en"), welcomeBack.topic);
         const wb = welcomeBack;

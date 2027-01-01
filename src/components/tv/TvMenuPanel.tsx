@@ -19,6 +19,7 @@ import { langSheetStrings } from "../../navigation/langSheetStrings";
 import { tvMenuStrings } from "../../navigation/tvMenuStrings";
 import { TOKENS_ROUTE, exploreTiles, menuEntries, type ExploreTile } from "../../navigation/topBarModel";
 import { useTokensOn } from "../../payments/useTokensOn";
+import { openChangesNotice, useChangesNoticeMenu } from "../../notice/changesNotice";
 import { TOKENS_EN } from "../../payments/tokenStatus";
 import { openTokens } from "../../payments/tokensBus";
 import { useTvMenuFlags } from "../../navigation/tvMenuFlags";
@@ -80,6 +81,7 @@ export default function TvMenuPanel(p: Props) {
     const tiles = exploreTiles({ starsAllowed: flags.starsAllowed, showYoga: flags.showYoga, showStories: flags.showStories, showConnect: flags.showConnect, m });
     // #361 step 28: tokens on ⇒ a "Tokens" row (the TV Tokens page, mock-up G) and no "Upgrade".
     const tokensOnNow = useTokensOn();
+    const noticeLabel = useChangesNoticeMenu(); // #361 step 32: "What's changing" until Day 30
     const entries = menuEntries({ trendsBadge: flags.trendsBadge, t, m, tokensLabel: tokensOnNow ? screenText("tokens", lang, TOKENS_EN).menuTokens : undefined });
     const cardBg = isDark ? "#16131f" : "#ffffff";
     const fg = colors.textPrimary;
@@ -183,6 +185,14 @@ export default function TvMenuPanel(p: Props) {
                             </View>
 
                             {head(m.helpSafety)}
+                            {noticeLabel ? (
+                                <TvItem onPress={then(() => { openChangesNotice(); })} testID="tvmenu-whats-changing" label={noticeLabel}>
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 10 }}>
+                                        <Text style={{ fontSize: 19 }}>📣</Text>
+                                        <Text style={{ fontSize: 16, color: fg }}>{noticeLabel}</Text>
+                                    </View>
+                                </TvItem>
+                            ) : null}
                             <TvItem onPress={then(() => openPage(TV_CRISIS_PROTOCOL_URL))} testID="tvmenu-crisis-protocol" label={m.crisis}>
                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 10 }}>
                                     <Text style={{ fontSize: 19 }}>🛟</Text>

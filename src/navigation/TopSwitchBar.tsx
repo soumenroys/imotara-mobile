@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { useTokensOn } from "../payments/useTokensOn";
 import { TOKENS_EN } from "../payments/tokenStatus";
 import { openTokens } from "../payments/tokensBus";
+import { openChangesNotice, useChangesNoticeMenu } from "../notice/changesNotice";
 import { screenText } from "../lib/lang/screenText";
 import { Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -68,6 +69,7 @@ export default function TopSwitchBar({
     const current = state.routes[state.index]?.name;
     // #361 step 28: tokens on ⇒ a "Tokens" row, and no "Upgrade" (Plus is not sold with tokens).
     const tokensOnNow = useTokensOn();
+    const noticeLabel = useChangesNoticeMenu(); // #361 step 32: "What's changing" until Day 30
     const go = (route: string) => {
         setMenuOpen(false); setCardOpen(false);
         if (route === TOKENS_ROUTE) { void openTokens(); return; }
@@ -237,6 +239,14 @@ export default function TopSwitchBar({
                         })}
                         <View style={{ height: 0.5, backgroundColor: colors.border, marginTop: 4 }} />
                         {sectionHead(m.helpSafety)}
+                        {noticeLabel ? (
+                            <Pressable onPress={() => { setMenuOpen(false); setTimeout(() => { openChangesNotice(); }, 250); }}
+                                accessibilityRole="button" accessibilityLabel={noticeLabel} testID="topbar-menu-whats-changing"
+                                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                                <Ionicons name="megaphone-outline" size={22} color={colors.textPrimary} />
+                                <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: colors.textPrimary }}>{noticeLabel}</Text>
+                            </Pressable>
+                        ) : null}
                         {/* #344 ③ (owner 28 Dec, WA ESHB 2225 §5): the published crisis & self-harm protocol, opened inside the app */}
                         <Pressable onPress={() => { setMenuOpen(false); void WebBrowser.openBrowserAsync(CRISIS_PROTOCOL_URL); }}
                             accessibilityRole="link" accessibilityLabel={m.crisis} testID="topbar-menu-crisis-protocol"

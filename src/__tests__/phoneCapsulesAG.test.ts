@@ -55,7 +55,7 @@ describe("the chat screen", () => {
         expect(chat).toMatch(/!handsfreeRef\.current && !exitAskedRef\.current && pastFirstDayRef\.current\) \{/);
     });
     it("A · B — one card; the welcome card only as that card; invite/survey removed on send", () => {
-        expect(chat).toMatch(/\{chatCard === "welcomeBack" && welcomeBack && \(\(\) => \{/);
+        expect(chat).toMatch(/\{chatCard === "welcomeBack" && welcomeBack && (?:!changesCardOn && )?\(\(\) => \{/);
         expect(chat).toMatch(/welcomeBack: Boolean\(welcomeBack\) && pastFirstDay,/);
         expect(chat).toMatch(/data=\{listMessages\}/);
         expect(chat).toMatch(/void noteMessageSent\(\);\n[^\n]*\n\s*setMessages\(\(prev\) => \(prev\.some\(\(m\) => m\.isCheckInInvite \|\| m\.isExitQuestion\)/);
