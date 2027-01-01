@@ -1,0 +1,15 @@
+{
+  "newConversation": "新しい会話",
+  "allConversations": "すべての会話",
+  "tipsUpdates": "ヒントとお知らせ（{n}）",
+  "searchMessages": "メッセージを検索",
+  "closeSearch": "検索を閉じる",
+  "showBookmarks": "ブックマークを表示",
+  "showAll": "すべてのメッセージを表示",
+  "breathingExercise": "呼吸エクササイズ",
+  "switchLight": "ライトモードに切り替え",
+  "switchDark": "ダークモードに切り替え",
+  "clearChat": "チャットを消去",
+  "cloudActive": "クラウドモード オン",
+  "onDevice": "端末内の返信 — あなたのスマホで作成"
+}

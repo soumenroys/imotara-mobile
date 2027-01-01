@@ -1,0 +1,15 @@
+{
+  "newConversation": "新对话",
+  "allConversations": "全部对话",
+  "tipsUpdates": "提示与更新（{n}）",
+  "searchMessages": "搜索消息",
+  "closeSearch": "关闭搜索",
+  "showBookmarks": "显示书签",
+  "showAll": "显示全部消息",
+  "breathingExercise": "呼吸练习",
+  "switchLight": "切换到浅色模式",
+  "switchDark": "切换到深色模式",
+  "clearChat": "清空聊天",
+  "cloudActive": "云端模式已开启",
+  "onDevice": "设备内回复 — 在你的手机上生成"
+}

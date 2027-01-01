@@ -1,0 +1,15 @@
+{
+  "newConversation": "Новый разговор",
+  "allConversations": "Все разговоры",
+  "tipsUpdates": "Советы и новости ({n})",
+  "searchMessages": "Поиск по сообщениям",
+  "closeSearch": "Закрыть поиск",
+  "showBookmarks": "Показать закладки",
+  "showAll": "Показать все сообщения",
+  "breathingExercise": "Дыхательное упражнение",
+  "switchLight": "Светлая тема",
+  "switchDark": "Тёмная тема",
+  "clearChat": "Очистить чат",
+  "cloudActive": "Облачный режим включён",
+  "onDevice": "Ответы на устройстве — создаются на вашем телефоне"
+}

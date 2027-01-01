@@ -185,6 +185,9 @@ import { useTokensOn } from "../payments/useTokensOn";
 import { TOKENS_EN, fetchTokenStatus, tokenChatLine, tokenFmt, type TokenStatus } from "../payments/tokenStatus";
 import { onTokensChanged, openTokens } from "../payments/tokensBus";
 import { useScreenText } from "../lib/lang/screenText";
+// #372 (owner 02 Jan 2027): the ⋯ menu follows the ONE Imotara language (22 languages).
+import CHATMENU_EN from "../lib/lang/screenText/chatMenu/en.json";
+import { tvMenuStrings } from "../navigation/tvMenuStrings";
 import { APP_VERSION } from "../config/appVersion";
 import { fetchChangesNotice, markNoticeSeen, noticeSeen, openChangesNotice, setChangesNotice, showChangesCard, RTL_LANGS, type ChangesNotice } from "../notice/changesNotice";
 import { openPage } from "../lib/tv/openPage";
@@ -3395,6 +3398,8 @@ export default function ChatScreen() {
   // "Top up / Get Plus" opens the Tokens screen. Off (production today) ⇒ everything below is unused.
   const tokensOnNow = useTokensOn();
   const { t: tokT } = useScreenText("tokens", TOKENS_EN);
+  const { t: cmT, lang: cmLang } = useScreenText("chatMenu", CHATMENU_EN);
+  const cmTv = tvMenuStrings(cmLang);
   const [tokStatus, setTokStatus] = useState<TokenStatus | null>(null);
   const [tokCardDismissed, setTokCardDismissed] = useState<Record<string, boolean>>({});
   const tokenStatusKey = messages.length;
@@ -8149,7 +8154,7 @@ export default function ChatScreen() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
                 <Ionicons name="add-circle-outline" size={17} color={colors.primary} />
-                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>New conversation</Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.newConversation}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 testID="chatmenu-threads"
@@ -8158,7 +8163,7 @@ export default function ChatScreen() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
                 <Ionicons name="albums-outline" size={17} color={colors.textSecondary} />
-                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>All conversations</Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.allConversations}</Text>
               </TouchableOpacity>
               {bellItems.length > 0 ? (
                 <TouchableOpacity
@@ -8168,7 +8173,7 @@ export default function ChatScreen() {
                   style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
                 >
                   <Ionicons name="notifications-outline" size={17} color={colors.textSecondary} />
-                  <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{`Tips & updates (${bellItems.length})`}</Text>
+                  <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.tipsUpdates.replace("{n}", String(bellItems.length))}</Text>
                 </TouchableOpacity>
               ) : null}
             </>) : null}
@@ -8177,7 +8182,7 @@ export default function ChatScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
               <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: analysisMode === "local" ? "#a78bfa" : "#60a5fa" }} />
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                {analysisMode === "local" ? "On-device replies — made on your phone" : "Cloud mode active"}
+                {analysisMode === "local" ? cmT.onDevice : cmT.cloudActive}
               </Text>
             </View>
 
@@ -8241,7 +8246,7 @@ export default function ChatScreen() {
               >
                 <Ionicons name={showSearch ? "search" : "search-outline"} size={17} color={showSearch ? colors.primary : colors.textSecondary} />
                 <Text style={{ color: showSearch ? colors.primary : colors.textPrimary, fontSize: 14 }}>
-                  {showSearch ? "Close search" : "Search messages"}
+                  {showSearch ? cmT.closeSearch : cmT.searchMessages}
                 </Text>
               </TouchableOpacity>
             )}
@@ -8254,7 +8259,7 @@ export default function ChatScreen() {
               >
                 <Ionicons name={showBookmarksOnly ? "star" : "star-outline"} size={17} color={showBookmarksOnly ? "#fde68a" : colors.textSecondary} />
                 <Text style={{ color: showBookmarksOnly ? "#fde68a" : colors.textPrimary, fontSize: 14 }}>
-                  {showBookmarksOnly ? "Show all messages" : "Show bookmarks"}
+                  {showBookmarksOnly ? cmT.showAll : cmT.showBookmarks}
                 </Text>
               </TouchableOpacity>
             )}
@@ -8265,7 +8270,7 @@ export default function ChatScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
               <Ionicons name="pulse-outline" size={17} color={colors.textSecondary} />
-              <Text style={{ color: colors.textPrimary, fontSize: 14 }}>Breathing exercise</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.breathingExercise}</Text>
             </TouchableOpacity>
 
             {/* Unsent Letter */}
@@ -8279,7 +8284,7 @@ export default function ChatScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
               <Ionicons name="pencil-outline" size={17} color={unsentLetterSetup ? "#a78bfa" : colors.textSecondary} />
-              <Text style={{ color: unsentLetterSetup ? "#a78bfa" : colors.textPrimary, fontSize: 14 }}>Unsent letter</Text>
+              <Text style={{ color: unsentLetterSetup ? "#a78bfa" : colors.textPrimary, fontSize: 14 }}>{cmTv.unsent}</Text>
             </TouchableOpacity>
 
             {/* #196 (owner, 1 Dec 2026): Share Imotara — always here, share without being asked */}
@@ -8294,11 +8299,11 @@ export default function ChatScreen() {
                 setTimeout(() => { void shareImotara(pref && pref !== "auto" ? pref : "en"); }, 450);
               }}
               accessibilityRole="button"
-              accessibilityLabel={shareCopy("en").menu}
+              accessibilityLabel={shareCopy(cmLang).menu}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
               <Ionicons name="share-social-outline" size={17} color={colors.textSecondary} />
-              <Text style={{ color: colors.textPrimary, fontSize: 14 }} numberOfLines={1}>{shareCopy("en").menu}</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 14 }} numberOfLines={1}>{shareCopy(cmLang).menu}</Text>
             </TouchableOpacity>
 
             {/* NF-2 — Grief & Loss space */}
@@ -8310,7 +8315,7 @@ export default function ChatScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
               <Ionicons name="heart-outline" size={17} color={griefMode ? "#fda4af" : colors.textSecondary} />
-              <Text style={{ color: griefMode ? "#fda4af" : colors.textPrimary, fontSize: 14 }}>{griefMode ? "Exit grief & loss space" : "Grief & loss space"}</Text>
+              <Text style={{ color: griefMode ? "#fda4af" : colors.textPrimary, fontSize: 14 }}>{griefMode ? cmTv.griefExit : cmTv.grief}</Text>
             </TouchableOpacity>
 
             {/* Dark / Light mode toggle */}
@@ -8319,7 +8324,7 @@ export default function ChatScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
               <Ionicons name={isDark ? "sunny-outline" : "moon-outline"} size={17} color={colors.textSecondary} />
-              <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{isDark ? "Switch to light mode" : "Switch to dark mode"}</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{isDark ? cmT.switchLight : cmT.switchDark}</Text>
             </TouchableOpacity>
 
             {/* Clear chat */}
@@ -8329,7 +8334,7 @@ export default function ChatScreen() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13 }}
               >
                 <Ionicons name="trash-outline" size={17} color={colors.danger} />
-                <Text style={{ color: colors.danger, fontSize: 14 }}>Clear chat</Text>
+                <Text style={{ color: colors.danger, fontSize: 14 }}>{cmT.clearChat}</Text>
               </TouchableOpacity>
             )}
             {/* #354 mock-up: cloud/on-device line, then "Why Imotara is different" last */}
@@ -8338,7 +8343,7 @@ export default function ChatScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 0.5, borderTopColor: colors.border, borderBottomWidth: 0.5, borderBottomColor: colors.border }}>
               <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: analysisMode === "local" ? "#a78bfa" : "#60a5fa" }} />
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                {analysisMode === "local" ? "On-device replies — made on your phone" : "Cloud mode active"}
+                {analysisMode === "local" ? cmT.onDevice : cmT.cloudActive}
               </Text>
             </View>
 
@@ -8349,7 +8354,7 @@ export default function ChatScreen() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
                 <Ionicons name="information-circle-outline" size={17} color={colors.textSecondary} />
-                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>Why Imotara is different</Text>
+                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{getDifferentStrings(cmLang).tipTitle}</Text>
               </TouchableOpacity>
             </>) : null}
           </ScrollView>
