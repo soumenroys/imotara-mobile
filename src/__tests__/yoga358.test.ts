@@ -113,3 +113,14 @@ describe("wiring", () => {
         expect(strip(read("screens/yoga/useYogaAllowed.ts"))).not.toMatch(/ensureGuestToken|Authorization/);
     });
 });
+
+// Owner 02 Jan 2027 (#358): a teen (Settings age 13–17 / under 13) gets the web page's gentle set.
+describe("Yoga page gets the under-18 age", () => {
+    it("sends age only for the two under-18 values", () => {
+        expect(yogaPageUrl("bn", false, undefined, "13_17")).toBe(`${ORIGIN}/embed/yoga?lang=bn&age=13_17`);
+        expect(yogaPageUrl("hi", true, "dark", "under_13")).toBe(`${ORIGIN}/embed/yoga?lang=hi&tv=1&theme=dark&age=under_13`);
+        for (const a of ["18_24", "25_34", "prefer_not", "", null, undefined]) {
+            expect(yogaPageUrl("en", false, undefined, a as any)).toBe(`${ORIGIN}/embed/yoga?lang=en`);
+        }
+    });
+});

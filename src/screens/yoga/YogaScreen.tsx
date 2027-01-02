@@ -38,10 +38,13 @@ export type YogaPageEvent =
     | { type: "upgrade" };
 
 /** The page in the person's language (two-letter code only; anything else ⇒ the page's own English). TV adds tv=1. */
-export function yogaPageUrl(lang: string | null | undefined, isTV: boolean = Platform.isTV === true, theme?: "light" | "dark"): string {
+export function yogaPageUrl(lang: string | null | undefined, isTV: boolean = Platform.isTV === true, theme?: "light" | "dark", ageRange?: string | null): string {
     const l = String(lang ?? "").trim().toLowerCase();
+    // Owner 02 Jan 2027 (#358): under 18 ⇒ the page shows only the gentle set. Only the two under-18
+    // values are ever sent (nothing for adults or "prefer not to say").
+    const age = ageRange === "13_17" || ageRange === "under_13" ? ageRange : "";
     // Owner 31 Dec 2026: the page follows the APP's light/dark (never mixed); TV is always dark.
-    const q = [/^[a-z]{2}$/.test(l) ? `lang=${l}` : "", isTV ? "tv=1" : "", theme ? `theme=${theme}` : ""].filter(Boolean).join("&");
+    const q = [/^[a-z]{2}$/.test(l) ? `lang=${l}` : "", isTV ? "tv=1" : "", theme ? `theme=${theme}` : "", age ? `age=${age}` : ""].filter(Boolean).join("&");
     return buildApiUrl(q ? `/embed/yoga?${q}` : "/embed/yoga");
 }
 
@@ -80,12 +83,13 @@ function YogaForOnePerson() {
     const { accessToken, anonymousAccessToken } = useAuth() as any;
     const { toneContext } = useSettings() as any;
     const lang = toneContext?.user?.preferredLang;
+    const ageRange = toneContext?.user?.ageRange ?? toneContext?.user?.ageTone;
     const t = topBarStrings(lang);
     const token = starsToken(accessToken ?? null, anonymousAccessToken ?? null);
     const webRef = useRef<WebHandle | null>(null);
     const { isDark } = useTheme() as any;
     const theme = isDark === false ? "light" : "dark";
-    const startUrl = useMemo(() => yogaPageUrl(lang, Platform.isTV === true, theme), [lang, theme]);
+    const startUrl = useMemo(() => yogaPageUrl(lang, Platform.isTV === true, theme, ageRange), [lang, theme, ageRange]);
     const origin = useMemo(() => originOf(startUrl), [startUrl]);
     const [failed, setFailed] = useState(false);
     const firstToken = useRef<string | null>(null);
