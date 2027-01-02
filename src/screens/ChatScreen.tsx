@@ -187,6 +187,7 @@ import { onTokensChanged, openTokens } from "../payments/tokensBus";
 import { useScreenText } from "../lib/lang/screenText";
 // #372 (owner 02 Jan 2027): the ⋯ menu follows the ONE Imotara language (22 languages).
 import CHATMENU_EN from "../lib/lang/screenText/chatMenu/en.json";
+import { menuColours } from "../navigation/menuColors";
 import { tvMenuStrings } from "../navigation/tvMenuStrings";
 import { APP_VERSION } from "../config/appVersion";
 import { fetchChangesNotice, markNoticeSeen, noticeSeen, openChangesNotice, setChangesNotice, showChangesCard, RTL_LANGS, type ChangesNotice } from "../notice/changesNotice";
@@ -3399,6 +3400,15 @@ export default function ChatScreen() {
   const tokensOnNow = useTokensOn();
   const { t: tokT } = useScreenText("tokens", TOKENS_EN);
   const { t: cmT, lang: cmLang } = useScreenText("chatMenu", CHATMENU_EN);
+  // owner 02 Jan 2027: the ⋯ menu gets the same coloured icon squares as the ☰ menu (pick B, menuColors.ts)
+  const dotMenuIcon = (key: string, name: keyof typeof Ionicons.glyphMap) => {
+    const c = menuColours(key, isDark);
+    return (
+      <View style={{ width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.chip }}>
+        <Ionicons name={name} size={17} color={c.icon} />
+      </View>
+    );
+  };
   const cmTv = tvMenuStrings(cmLang);
   const [tokStatus, setTokStatus] = useState<TokenStatus | null>(null);
   const [tokCardDismissed, setTokCardDismissed] = useState<Record<string, boolean>>({});
@@ -8153,7 +8163,7 @@ export default function ChatScreen() {
                 accessibilityRole="button"
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
-                <Ionicons name="add-circle-outline" size={17} color={colors.primary} />
+                {dotMenuIcon("newChat", "add-circle-outline")}
                 <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.newConversation}</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -8162,7 +8172,7 @@ export default function ChatScreen() {
                 accessibilityRole="button"
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
-                <Ionicons name="albums-outline" size={17} color={colors.textSecondary} />
+                {dotMenuIcon("allChats", "albums-outline")}
                 <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.allConversations}</Text>
               </TouchableOpacity>
               {bellItems.length > 0 ? (
@@ -8172,7 +8182,7 @@ export default function ChatScreen() {
                   accessibilityRole="button"
                   style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
                 >
-                  <Ionicons name="notifications-outline" size={17} color={colors.textSecondary} />
+                  {dotMenuIcon("tips", "notifications-outline")}
                   <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.tipsUpdates.replace("{n}", String(bellItems.length))}</Text>
                 </TouchableOpacity>
               ) : null}
@@ -8220,11 +8230,7 @@ export default function ChatScreen() {
               accessibilityLabel={user ? "Sign out" : "Sign in"}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
-              <Ionicons
-                name={user ? "log-out-outline" : "log-in-outline"}
-                size={17}
-                color={user ? colors.textSecondary : colors.primary}
-              />
+              {dotMenuIcon(user ? "account" : "newChat", user ? "log-out-outline" : "log-in-outline")}
               <Text style={{ color: user ? colors.textPrimary : colors.primary, fontSize: 14 }} numberOfLines={1}>
                 {user ? `Sign out${user.email ? ` (${user.email})` : ""}` : "Sign in"}
               </Text>
@@ -8244,7 +8250,7 @@ export default function ChatScreen() {
                 }}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
-                <Ionicons name={showSearch ? "search" : "search-outline"} size={17} color={showSearch ? colors.primary : colors.textSecondary} />
+                {dotMenuIcon("search", showSearch ? "search" : "search-outline")}
                 <Text style={{ color: showSearch ? colors.primary : colors.textPrimary, fontSize: 14 }}>
                   {showSearch ? cmT.closeSearch : cmT.searchMessages}
                 </Text>
@@ -8257,7 +8263,7 @@ export default function ChatScreen() {
                 onPress={() => { setShowHeaderMenu(false); setShowBookmarksOnly((v) => !v); }}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
-                <Ionicons name={showBookmarksOnly ? "star" : "star-outline"} size={17} color={showBookmarksOnly ? "#fde68a" : colors.textSecondary} />
+                {dotMenuIcon("bookmarks", showBookmarksOnly ? "star" : "star-outline")}
                 <Text style={{ color: showBookmarksOnly ? "#fde68a" : colors.textPrimary, fontSize: 14 }}>
                   {showBookmarksOnly ? cmT.showAll : cmT.showBookmarks}
                 </Text>
@@ -8269,7 +8275,7 @@ export default function ChatScreen() {
               onPress={() => { setShowHeaderMenu(false); setBreathingVisible(true); }}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
-              <Ionicons name="pulse-outline" size={17} color={colors.textSecondary} />
+              {dotMenuIcon("breathing", "pulse-outline")}
               <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{cmT.breathingExercise}</Text>
             </TouchableOpacity>
 
@@ -8283,7 +8289,7 @@ export default function ChatScreen() {
               }}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
-              <Ionicons name="pencil-outline" size={17} color={unsentLetterSetup ? "#a78bfa" : colors.textSecondary} />
+              {dotMenuIcon("unsent", "pencil-outline")}
               <Text style={{ color: unsentLetterSetup ? "#a78bfa" : colors.textPrimary, fontSize: 14 }}>{cmTv.unsent}</Text>
             </TouchableOpacity>
 
@@ -8302,7 +8308,7 @@ export default function ChatScreen() {
               accessibilityLabel={shareCopy(cmLang).menu}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
-              <Ionicons name="share-social-outline" size={17} color={colors.textSecondary} />
+              {dotMenuIcon("share", "share-social-outline")}
               <Text style={{ color: colors.textPrimary, fontSize: 14 }} numberOfLines={1}>{shareCopy(cmLang).menu}</Text>
             </TouchableOpacity>
 
@@ -8314,7 +8320,7 @@ export default function ChatScreen() {
               }}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
-              <Ionicons name="heart-outline" size={17} color={griefMode ? "#fda4af" : colors.textSecondary} />
+              {dotMenuIcon("grief", "heart-outline")}
               <Text style={{ color: griefMode ? "#fda4af" : colors.textPrimary, fontSize: 14 }}>{griefMode ? cmTv.griefExit : cmTv.grief}</Text>
             </TouchableOpacity>
 
@@ -8323,7 +8329,7 @@ export default function ChatScreen() {
               onPress={() => { setShowHeaderMenu(false); toggleTheme(); }}
               style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
             >
-              <Ionicons name={isDark ? "sunny-outline" : "moon-outline"} size={17} color={colors.textSecondary} />
+              {dotMenuIcon("theme", isDark ? "sunny-outline" : "moon-outline")}
               <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{isDark ? cmT.switchLight : cmT.switchDark}</Text>
             </TouchableOpacity>
 
@@ -8333,7 +8339,7 @@ export default function ChatScreen() {
                 onPress={() => { setShowHeaderMenu(false); handleClearLocalChat(); }}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13 }}
               >
-                <Ionicons name="trash-outline" size={17} color={colors.danger} />
+                {dotMenuIcon("clear", "trash-outline")}
                 <Text style={{ color: colors.danger, fontSize: 14 }}>{cmT.clearChat}</Text>
               </TouchableOpacity>
             )}
@@ -8353,7 +8359,7 @@ export default function ChatScreen() {
                 accessibilityRole="button"
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 0.5, borderBottomColor: colors.border }}
               >
-                <Ionicons name="information-circle-outline" size={17} color={colors.textSecondary} />
+                {dotMenuIcon("why", "information-circle-outline")}
                 <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{getDifferentStrings(cmLang).tipTitle}</Text>
               </TouchableOpacity>
             </>) : null}

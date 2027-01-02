@@ -29,6 +29,8 @@ const TONE_BY_KEY: Record<string, MenuTone> = {
     chat: "violet", stars: "amber", yoga: "emerald", stories: "rose", breathing: "sky", connect: "teal",
     History: "blue", Tokens: "yellow", Trends: "purple", Settings: "slate",
     notice: "fuchsia", crisis: "red", share: "pink", unsent: "indigo", grief: "rose", theme: "orange",
+    // ⋯ chat menu
+    newChat: "violet", allChats: "indigo", tips: "amber", account: "slate", search: "sky", bookmarks: "yellow", clear: "red", why: "teal",
 };
 
 export function toneFor(key: string): MenuTone {
