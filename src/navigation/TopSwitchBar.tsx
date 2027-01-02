@@ -27,6 +27,7 @@ import { openChatBreathing, openChatCompanion, openChatMenu, openChatUpgrade, us
 import { IMOTARA_LANGS, menuStrings, nativeName } from "./menuStrings";
 import { langSheetStrings } from "./langSheetStrings";
 
+import { ACTIVE_ROW, menuColours } from "./menuColors";
 import { TOKENS_ROUTE, TOP_BAR_HEIGHT, exploreTiles, menuEntries, switchEntries, type ExploreTile } from "./topBarModel";
 
 type Colors = { background: string; surfaceSoft: string; border: string; primary: string; onPrimary: string; textPrimary: string; textSecondary: string };
@@ -120,6 +121,15 @@ export default function TopSwitchBar({
     const boxBg = isDark ? "#211d30" : "#f1eff8";
     const danger = "#f87171";
     const rowStyle = ({ pressed }: { pressed: boolean }) => ({ flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 11, paddingHorizontal: 6, borderRadius: 10, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" });
+    // owner 02 Jan 2027, pick B (= website ☰): a row icon sits in a small square of its own colour
+    const chip = (key: string, icon: keyof typeof Ionicons.glyphMap | React.ReactNode, size = 18) => {
+        const c = menuColours(key, isDark);
+        return (
+            <View style={{ width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.chip }}>
+                {typeof icon === "string" ? <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={size} color={c.icon} /> : icon}
+            </View>
+        );
+    };
     const bigBtn = (primary: boolean) => ({ pressed }: { pressed: boolean }) => ({ flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "center" as const, gap: 8, marginTop: 8, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: primary ? "#2563eb" : colors.border, backgroundColor: primary ? "#2563eb" : "transparent", opacity: pressed ? 0.8 : 1 });
 
     const confirmSignOut = (then?: () => void) => {
@@ -216,11 +226,14 @@ export default function TopSwitchBar({
                         <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8, gap: 6 }}>
                             {tiles.map((tile) => {
                                 const on = tile.key !== "breathing" && tile.key !== "chat" && current === tile.route;
+                                const tc = menuColours(tile.key, isDark);
                                 return (
                                     <Pressable key={tile.key} onPress={() => openTile(tile)} accessibilityRole="button" accessibilityLabel={tile.label}
                                         testID={`topbar-tile-${tile.key}`}
-                                        style={({ pressed }) => ({ width: "31.5%", minHeight: 74, alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 12, borderWidth: 1, borderColor: on ? "rgba(139,92,246,0.6)" : colors.border, backgroundColor: on ? "rgba(139,92,246,0.15)" : pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
-                                        <Ionicons name={tile.icon} size={22} color={on ? colors.primary : colors.textPrimary} />
+                                        style={({ pressed }) => ({ width: "31.5%", minHeight: 74, alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? tc.tileBorderOn : tc.tileBorder, backgroundColor: on || pressed ? tc.tileBgOn : tc.tileBg })}>
+                                        <View style={{ padding: 5, borderRadius: 9, backgroundColor: tc.chip }}>
+                                            <Ionicons name={tile.icon} size={22} color={tc.icon} />
+                                        </View>
                                         <Text numberOfLines={2} style={{ textAlign: "center", fontSize: 12, lineHeight: 15, fontWeight: on ? "700" : "500", color: colors.textPrimary }}>
                                             {tile.label}{tile.isNew ? <Text style={{ fontSize: 9, fontWeight: "800", color: RING_FREE }}>{"  NEW"}</Text> : null}
                                         </Text>
@@ -235,14 +248,15 @@ export default function TopSwitchBar({
                             return (
                                 <Pressable key={e.route} onPress={() => go(e.route)} accessibilityRole="button" accessibilityLabel={e.label}
                                     testID={`topbar-menu-${e.route.toLowerCase()}`}
-                                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed || on ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
-                                    <Ionicons name={e.icon} size={22} color={on ? colors.primary : colors.textPrimary} />
-                                    <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? "700" : "500", color: on ? colors.primary : colors.textPrimary }}>{e.label}</Text>
+                                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: on ? ACTIVE_ROW.bg(isDark) : pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
+                                    {chip(e.route, e.icon)}
+                                    <Text style={{ flex: 1, fontSize: 16, fontWeight: on ? "700" : "500", color: colors.textPrimary }}>{e.label}</Text>
                                     {e.badge ? (
                                         <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary }}>
                                             <Text style={{ color: colors.onPrimary, fontSize: 11, fontWeight: "700" }}>{e.badge}</Text>
                                         </View>
                                     ) : null}
+                                    {on ? <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: ACTIVE_ROW.bar(isDark) }} /> : null}
                                 </Pressable>
                             );
                         })}
@@ -252,7 +266,7 @@ export default function TopSwitchBar({
                             <Pressable onPress={() => closeThen(() => { openChangesNotice(); })}
                                 accessibilityRole="button" accessibilityLabel={noticeLabel} testID="topbar-menu-whats-changing"
                                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
-                                <Ionicons name="megaphone-outline" size={22} color={colors.textPrimary} />
+                                {chip("notice", "megaphone-outline")}
                                 <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: colors.textPrimary }}>{noticeLabel}</Text>
                             </Pressable>
                         ) : null}
@@ -260,7 +274,7 @@ export default function TopSwitchBar({
                         <Pressable onPress={() => closeThen(() => { void WebBrowser.openBrowserAsync(CRISIS_PROTOCOL_URL); })}
                             accessibilityRole="link" accessibilityLabel={m.crisis} testID="topbar-menu-crisis-protocol"
                             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: pressed ? (isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)") : "transparent" })}>
-                            <Text style={{ fontSize: 20, width: 22, textAlign: "center" }}>🛟</Text>
+                            {chip("crisis", <Text style={{ fontSize: 17 }}>🛟</Text>)}
                             <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: colors.textPrimary }}>{m.crisis}</Text>
                         </Pressable>
                         </ScrollView>
@@ -321,15 +335,15 @@ export default function TopSwitchBar({
                         {signedIn ? (
                             <>
                                 <Pressable onPress={() => go("Settings")} testID="topbar-card-settings" accessibilityRole="button" style={rowStyle}>
-                                    <Ionicons name="settings-outline" size={20} color={colors.textPrimary} />
+                                    {chip("Settings", "settings-outline", 17)}
                                     <Text style={{ fontSize: 15, color: colors.textPrimary }}>{t.settings}</Text>
                                 </Pressable>
                                 <Pressable onPress={() => confirmSignOut(() => setCardOpen(true))} testID="topbar-card-switch" accessibilityRole="button" style={rowStyle}>
-                                    <Ionicons name="swap-horizontal-outline" size={20} color={colors.textPrimary} />
+                                    {chip("unsent", "swap-horizontal-outline", 17)}
                                     <Text style={{ fontSize: 15, color: colors.textPrimary }}>{t.switchAccount}</Text>
                                 </Pressable>
                                 <Pressable onPress={() => confirmSignOut()} testID="topbar-card-signout" accessibilityRole="button" style={rowStyle}>
-                                    <Ionicons name="log-out-outline" size={20} color={danger} />
+                                    {chip("crisis", "log-out-outline", 17)}
                                     <Text style={{ fontSize: 15, color: danger }}>{t.signOut}</Text>
                                 </Pressable>
                             </>

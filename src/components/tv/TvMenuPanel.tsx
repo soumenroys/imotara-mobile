@@ -10,6 +10,7 @@
 import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { ACTIVE_ROW, menuColours } from "../../navigation/menuColors";
 import { openPage } from "../../lib/tv/openPage";
 import { useColors, useTheme } from "../../theme/ThemeContext";
 import { useSettings } from "../../state/SettingsContext";
@@ -97,15 +98,30 @@ export default function TvMenuPanel(p: Props) {
     const head = (label: string, testID?: string) => (
         <Text testID={testID} style={{ marginTop: 14, marginBottom: 6, marginLeft: 4, fontSize: 12, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase", color: colors.textSecondary }}>{label}</Text>
     );
-    const row = (key: string, icon: React.ReactNode, label: string, onPress: () => void, color = fg) => (
+    // owner 02 Jan 2027, pick B (= website ☰): each row icon sits in a small square of its own colour;
+    // the open screen's row is violet with a side bar. Text stays fg (readable in light and dark).
+    const row = (key: string, icon: React.ReactNode, label: string, onPress: () => void, on = false) => (
         <TvItem key={key} onPress={onPress} testID={`tvmenu-${key}`} label={label} style={{ width: "49%" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 11, backgroundColor: on ? ACTIVE_ROW.bg(isDark) : "transparent" }}>
                 {icon}
-                <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, color }}>{label}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: on ? "700" : "400", color: fg }}>{label}</Text>
+                {on ? <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: ACTIVE_ROW.bar(isDark) }} /> : null}
             </View>
         </TvItem>
     );
-    const ic = (name: keyof typeof Ionicons.glyphMap, color = fg) => <Ionicons name={name} size={20} color={color} />;
+    const ic = (name: keyof typeof Ionicons.glyphMap, key: string) => {
+        const c = menuColours(key, isDark);
+        return (
+            <View style={{ width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.chip }}>
+                <Ionicons name={name} size={20} color={c.icon} />
+            </View>
+        );
+    };
+    const emojiChip = (emoji: string, key: string) => (
+        <View style={{ width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: menuColours(key, isDark).chip }}>
+            <Text style={{ fontSize: 18 }}>{emoji}</Text>
+        </View>
+    );
     const panelW = Math.min(520, Math.round(width * 0.56));
 
     return (
@@ -146,7 +162,7 @@ export default function TvMenuPanel(p: Props) {
                                 <View style={{ flex: 1 }} />
                                 <TvItem onPress={then(p.signedIn ? p.onSignOut : p.onSignIn)} testID={p.signedIn ? "tvmenu-signout" : "tvmenu-signin"} label={p.signedIn ? m.signOut : st.signInWithPhone}>
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-                                        {ic(p.signedIn ? "log-out-outline" : "log-in-outline", p.signedIn ? colors.textSecondary : colors.primary)}
+                                        {ic(p.signedIn ? "log-out-outline" : "log-in-outline", p.signedIn ? "Settings" : "unsent")}
                                         <Text style={{ fontSize: 16, fontWeight: "600", color: p.signedIn ? fg : colors.primary }}>{p.signedIn ? m.signOut : st.signInWithPhone}</Text>
                                     </View>
                                 </TvItem>
@@ -164,10 +180,13 @@ export default function TvMenuPanel(p: Props) {
                             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                                 {tiles.map((tile) => {
                                     const on = tile.key !== "breathing" && tile.key !== "chat" && p.current === tile.route;
+                                    const tc = menuColours(tile.key, isDark);
                                     return (
                                         <TvItem key={tile.key} onPress={then(() => openTile(tile))} testID={`tvmenu-tile-${tile.key}`} label={tile.label} style={{ width: "18.6%" }}>
-                                            <View style={{ minHeight: 76, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 11, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? (isDark ? "rgba(139,92,246,0.15)" : "rgba(109,40,217,0.08)") : "transparent" }}>
-                                                <Ionicons name={tile.icon} size={24} color={on ? colors.primary : fg} />
+                                            <View style={{ minHeight: 76, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 11, borderWidth: on ? 2 : 1, borderColor: on ? tc.tileBorderOn : tc.tileBorder, backgroundColor: on ? tc.tileBgOn : tc.tileBg }}>
+                                                <View style={{ padding: 5, borderRadius: 9, backgroundColor: tc.chip }}>
+                                                    <Ionicons name={tile.icon} size={24} color={tc.icon} />
+                                                </View>
                                                 <Text numberOfLines={2} style={{ textAlign: "center", fontSize: 13, lineHeight: 16, color: fg }}>{tile.label}</Text>
                                             </View>
                                         </TvItem>
@@ -177,25 +196,25 @@ export default function TvMenuPanel(p: Props) {
 
                             {head(m.yourSpace, "tvmenu-yourspace")}
                             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 2 }}>
-                                {entries.map((e) => row(e.route.toLowerCase(), ic(e.icon, p.current === e.route ? colors.primary : fg), e.badge ? `${e.label} (${e.badge})` : e.label, then(() => (e.route === TOKENS_ROUTE ? void openTokens() : p.onNavigate(e.route))), p.current === e.route ? colors.primary : fg))}
-                                {row("unsent", ic("pencil-outline"), tv.unsent, then(p.onUnsent))}
-                                {row("grief", ic("heart-outline", p.griefMode ? "#e11d48" : fg), p.griefMode ? tv.griefExit : tv.grief, then(p.onGrief))}
-                                {row("share", ic("share-social-outline"), shareCopy(lang).menu, then(p.onShare))}
-                                {row("theme", ic(isDark ? "sunny-outline" : "moon-outline"), `${st.themeLight} ⇄ ${st.themeDark}`, then(toggleTheme))}
+                                {entries.map((e) => row(e.route.toLowerCase(), ic(e.icon, e.route), e.badge ? `${e.label} (${e.badge})` : e.label, then(() => (e.route === TOKENS_ROUTE ? void openTokens() : p.onNavigate(e.route))), p.current === e.route))}
+                                {row("unsent", ic("pencil-outline", "unsent"), tv.unsent, then(p.onUnsent))}
+                                {row("grief", ic(p.griefMode ? "heart" : "heart-outline", "grief"), p.griefMode ? tv.griefExit : tv.grief, then(p.onGrief), p.griefMode)}
+                                {row("share", ic("share-social-outline", "share"), shareCopy(lang).menu, then(p.onShare))}
+                                {row("theme", ic(isDark ? "sunny-outline" : "moon-outline", "theme"), `${st.themeLight} ⇄ ${st.themeDark}`, then(toggleTheme))}
                             </View>
 
                             {head(m.helpSafety)}
                             {noticeLabel ? (
                                 <TvItem onPress={then(() => { openChangesNotice(); })} testID="tvmenu-whats-changing" label={noticeLabel}>
                                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 10 }}>
-                                        <Text style={{ fontSize: 19 }}>📣</Text>
+                                        {emojiChip("📣", "notice")}
                                         <Text style={{ fontSize: 16, color: fg }}>{noticeLabel}</Text>
                                     </View>
                                 </TvItem>
                             ) : null}
                             <TvItem onPress={then(() => openPage(TV_CRISIS_PROTOCOL_URL))} testID="tvmenu-crisis-protocol" label={m.crisis}>
                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 10 }}>
-                                    <Text style={{ fontSize: 19 }}>🛟</Text>
+                                    {emojiChip("🛟", "crisis")}
                                     <Text style={{ fontSize: 16, color: fg }}>{m.crisis}</Text>
                                 </View>
                             </TvItem>
